@@ -1,0 +1,36 @@
+﻿<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#c8102e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <style>
+      /* Vùng bấm tối thiểu 24x24 (WCAG 2.2 target-size) cho nút mắt ở ô mật khẩu */
+      .ant-input-password-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
+      }
+      /* Chữ thẻ màu preset của antd chưa đạt tương phản 4.5:1 (axe color-contrast) */
+      .ant-tag.ant-tag-filled.ant-tag-green { color: #237804 !important; }
+      .ant-tag.ant-tag-filled.ant-tag-gold { color: #874d00 !important; }
+      .ant-tag.ant-tag-filled.ant-tag-blue { color: #0958d9 !important; }
+      .ant-tag.ant-tag-filled.ant-tag-orange { color: #ad4e00 !important; }
+      .ant-tag.ant-tag-filled.ant-tag-red { color: #a8071a !important; }
+      /* Liên kết trong câu phải phân biệt không chỉ bằng màu (axe link-in-text-block) */
+      form a, main p a, .ant-typography a { text-decoration: underline; }
+    </style>
+    <title>PTDT nội trú THCS và THPT thành phố Quảng Ninh</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+

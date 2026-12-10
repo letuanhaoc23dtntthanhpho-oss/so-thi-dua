@@ -1,0 +1,70 @@
+import { useMemo, useState } from 'react'
+import { Empty, Input, List, Skeleton, Tag } from 'antd'
+import { foldVi, type ScoringTab, type ScoringTargetDto } from '@sotd/shared'
+import { useScoringTargets } from '../../../api/scoring'
+import { QueryErrorResult } from '../../../components/QueryState'
+
+export interface TargetListProps {
+  tab: ScoringTab
+  onPick: (t: ScoringTargetDto) => void
+}
+
+/** Danh sách đối tượng chấm của một tab; lọc tại chỗ theo tên (không dấu). */
+export function TargetList({ tab, onPick }: TargetListProps) {
+  const [q, setQ] = useState('')
+  const { data, isLoading, error, refetch } = useScoringTargets(tab)
+  const rows = useMemo(() => {
+    const key = foldVi(q.trim())
+    return (data ?? []).filter((t) => foldVi(t.name).includes(key))
+  }, [data, q])
+
+  return (
+    <div>
+      <Input.Search
+        aria-label="Tìm theo tên"
+        placeholder="Tìm theo tên"
+        allowClear
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        style={{ marginBottom: 12 }}
+      />
+      {isLoading ? (
+        <Skeleton active paragraph={{ rows: 4 }} />
+      ) : error ? (
+        <QueryErrorResult error={error} onRetry={() => void refetch()} />
+      ) : (
+        <List
+          bordered
+          dataSource={rows}
+          locale={{
+            emptyText: (
+              <Empty
+                description={
+                  q.trim()
+                    ? 'Không có đối tượng khớp tìm kiếm'
+                    : 'Chưa có đối tượng để chấm trong tab này'
+                }
+              />
+            )
+          }}
+          renderItem={(t) => (
+            <List.Item
+              key={t.id}
+              onClick={() => onPick(t)}
+              style={{ cursor: 'pointer', minHeight: 48 }}
+              actions={[
+                t.todayCount === 0 ? (
+                  <Tag key="n">chưa</Tag>
+                ) : (
+                  <Tag key="n" color="blue">{`${t.todayCount} lượt`}</Tag>
+                )
+              ]}
+            >
+              <List.Item.Meta title={t.name} description={t.className ?? undefined} />
+            </List.Item>
+          )}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,260 @@
+import Fastify, { type FastifyInstance } from 'fastify'
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider
+} from 'fastify-type-provider-zod'
+import type { Env } from './config/env'
+import type { PrismaClient } from './lib/prisma'
+import { errorsPlugin } from './plugins/errors'
+import { csrfPlugin } from './plugins/csrf'
+import cookie from '@fastify/cookie'
+import helmet from '@fastify/helmet'
+import rateLimit from '@fastify/rate-limit'
+import type { Clock } from './lib/clock'
+import type { Mailer } from './lib/mailer'
+import type { ObjectStorage } from './lib/storage'
+import type { AiClient } from './lib/ai'
+import { filesRoutes } from './modules/files/files.routes'
+import { authPlugin } from './plugins/auth'
+import { createSessionService } from './modules/auth/session.service'
+import { createOtpService } from './modules/auth/otp.service'
+import { createAuthService } from './modules/auth/auth.service'
+import { authRoutes } from './modules/auth/auth.routes'
+import { createAccountService } from './modules/account/account.service'
+import { accountRoutes } from './modules/account/account.routes'
+import { publicRoutes } from './modules/public/public.routes'
+import { createDepartmentService } from './modules/departments/departments.service'
+import { departmentRoutes } from './modules/departments/departments.routes'
+import { createCriteriaService } from './modules/criteria/criteria.service'
+import { criteriaRoutes } from './modules/criteria/criteria.routes'
+import { healthRoutes } from './modules/health/health.routes'
+import { createAdminUserService } from './modules/admin-users/admin-users.service'
+import { adminUserRoutes } from './modules/admin-users/admin-users.routes'
+import { createClassService } from './modules/classes/classes.service'
+import { classesRoutes } from './modules/classes/classes.routes'
+import { createUserApprovalService } from './modules/approvals/user-approvals.service'
+import { approvalsRoutes } from './modules/approvals/approvals.routes'
+import { createRoomService } from './modules/rooms/rooms.service'
+import { roomRoutes } from './modules/rooms/rooms.routes'
+import { createStudentService } from './modules/students/students.service'
+import { studentRoutes } from './modules/students/students.routes'
+import { createDisciplineTeacherService } from './modules/discipline-teachers/discipline-teachers.service'
+import { disciplineTeacherRoutes } from './modules/discipline-teachers/discipline-teachers.routes'
+import { createClassChangeService } from './modules/class-change/class-change.service'
+import { classChangeRoutes } from './modules/class-change/class-change.routes'
+
+import { importRoutes } from './modules/import/import.routes'
+import { scoringRoutes } from './modules/scoring/scoring.routes'
+import { resultsRoutes } from './modules/results/results.routes'
+import { appealsRoutes } from './modules/appeals/appeals.routes'
+import { reportsRoutes } from './modules/reports/reports.routes'
+import { timetableRoutes } from './modules/timetable/timetable.routes'
+import { announcementsRoutes } from './modules/announcements/announcements.routes'
+import { leaveRoutes } from './modules/leave/leave.routes'
+import type { PushSender } from './lib/push'
+import { createNotifier } from './modules/push/notifier'
+import { pushRoutes } from './modules/push/push.routes'
+
+export type RouteInfo = { method: string; url: string }
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    routeTable: RouteInfo[]
+  }
+}
+
+export type AppDeps = {
+  env: Env
+  prisma: PrismaClient
+  mailer: Mailer
+  clock: Clock
+  storage: ObjectStorage
+  ai: AiClient
+  push: PushSender
+}
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const app = Fastify({
+    trustProxy: deps.env.TRUST_PROXY,
+    logger:
+      deps.env.NODE_ENV === 'test'
+        ? false
+        : {
+            redact: ['req.headers.authorization', 'req.headers.cookie']
+          }
+  }).withTypeProvider<ZodTypeProvider>()
+
+  const routes: RouteInfo[] = []
+  app.decorate('routeTable', routes)
+  app.addHook('onRoute', (route) => {
+    for (const method of [route.method].flat()) routes.push({ method, url: route.url })
+  })
+
+  app.setValidatorCompiler(validatorCompiler)
+  app.setSerializerCompiler(serializerCompiler)
+
+  errorsPlugin(app)
+  csrfPlugin(app)
+
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    referrerPolicy: { policy: 'no-referrer' }
+  })
+  await app.register(cookie)
+  await app.register(rateLimit, { global: false })
+
+  const sessions = createSessionService({ prisma: deps.prisma, clock: deps.clock })
+  const otp = createOtpService({
+    prisma: deps.prisma,
+    mailer: deps.mailer,
+    clock: deps.clock,
+    secret: deps.env.OTP_SECRET
+  })
+  const auth = createAuthService({ prisma: deps.prisma, clock: deps.clock, sessions, otp })
+  const account = createAccountService({ prisma: deps.prisma, clock: deps.clock, sessions })
+  authPlugin(app, { prisma: deps.prisma, sessions })
+  // Dùng bởi các module gửi thông báo.
+  const notifier = createNotifier({
+    prisma: deps.prisma,
+    push: deps.push,
+    logger: { warn: (o, m) => app.log.warn(o, m) }
+  })
+
+  app.addHook('onClose', async () => {
+    await deps.prisma.$disconnect()
+  })
+
+  await app.register(healthRoutes(deps), { prefix: '/api/v1' })
+  await app.register(pushRoutes({ prisma: deps.prisma, push: deps.push, clock: deps.clock }), {
+    prefix: '/api/v1'
+  })
+  await app.register(authRoutes({ env: deps.env, auth }), { prefix: '/api/v1' })
+  await app.register(accountRoutes({ auth, account }), { prefix: '/api/v1' })
+  await app.register(publicRoutes(deps), { prefix: '/api/v1' })
+  await app.register(
+    adminUserRoutes({
+      adminUsers: createAdminUserService({ prisma: deps.prisma, clock: deps.clock, sessions }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    classesRoutes({
+      clock: deps.clock,
+      classes: createClassService({
+        prisma: deps.prisma,
+        clock: deps.clock,
+        mailer: deps.mailer,
+        sessions,
+        logger: { warn: (obj, msg) => app.log.warn(obj, msg) }
+      })
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    departmentRoutes({
+      departments: createDepartmentService({ prisma: deps.prisma }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    approvalsRoutes({
+      users: createUserApprovalService({ prisma: deps.prisma, clock: deps.clock, notifier }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    roomRoutes({
+      rooms: createRoomService({
+        prisma: deps.prisma,
+        storage: deps.storage,
+        logger: { warn: (o, m) => app.log.warn(o, m) }
+      }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    criteriaRoutes({
+      criteria: createCriteriaService({ prisma: deps.prisma }),
+      clock: deps.clock
+    }),
+    {
+      prefix: '/api/v1'
+    }
+  )
+  await app.register(
+    studentRoutes({
+      students: createStudentService({ prisma: deps.prisma }),
+      clock: deps.clock
+    }),
+    {
+      prefix: '/api/v1'
+    }
+  )
+  await app.register(
+    disciplineTeacherRoutes({
+      disciplineTeachers: createDisciplineTeacherService({ prisma: deps.prisma }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    classChangeRoutes({
+      classChanges: createClassChangeService({ prisma: deps.prisma, clock: deps.clock, notifier }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(
+    filesRoutes({ storage: deps.storage, secret: deps.env.FILE_URL_SECRET, clock: deps.clock }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(importRoutes({ prisma: deps.prisma }), { prefix: '/api/v1' })
+  await app.register(
+    scoringRoutes({
+      prisma: deps.prisma,
+      clock: deps.clock,
+      storage: deps.storage,
+      ai: deps.ai,
+      logger: { warn: (o, m) => app.log.warn(o, m) }
+    }),
+    { prefix: '/api/v1' }
+  )
+
+  await app.register(
+    resultsRoutes({ prisma: deps.prisma, clock: deps.clock, storage: deps.storage }),
+    { prefix: '/api/v1' }
+  )
+
+  await app.register(
+    appealsRoutes({
+      prisma: deps.prisma,
+      clock: deps.clock,
+      storage: deps.storage,
+      notifier,
+      logger: { warn: (o, m) => app.log.warn(o, m) }
+    }),
+    { prefix: '/api/v1' }
+  )
+
+  await app.register(reportsRoutes({ prisma: deps.prisma, clock: deps.clock }), {
+    prefix: '/api/v1'
+  })
+
+  await app.register(timetableRoutes({ prisma: deps.prisma }), { prefix: '/api/v1' })
+
+  await app.register(announcementsRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
+
+  await app.register(leaveRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
+
+  return app
+}

@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { Alert, Button, Form, Input, Typography } from 'antd'
+import { Link, useNavigate } from 'react-router'
+import { useLogin } from '../../api/auth'
+import { consumeAuthLostMessage } from '../../lib/auth-lost'
+import { ApiError, errorMessage } from '../../lib/errors'
+import { routeForUser } from '../../auth/route-for-user'
+
+interface LoginValues {
+  email: string
+  password: string
+}
+
+export function LoginPage() {
+  const navigate = useNavigate()
+  const login = useLogin()
+  const [lostMessage] = useState(consumeAuthLostMessage)
+
+  const onFinish = (v: LoginValues) =>
+    login.mutate(
+      { email: v.email.trim().toLowerCase(), password: v.password },
+      { onSuccess: (me) => navigate(routeForUser(me) ?? '/', { replace: true }) }
+    )
+
+  return (
+    <Form<LoginValues> name="login" layout="vertical" onFinish={onFinish} requiredMark={false}>
+      <Typography.Title level={4}>Đăng nhập</Typography.Title>
+      {lostMessage && (
+        <Alert type="warning" showIcon title={lostMessage} style={{ marginBottom: 16 }} />
+      )}
+      {login.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title={errorMessage(login.error)}
+          description={
+            login.error instanceof ApiError && login.error.code === 'class_deleted'
+              ? 'Hãy báo quản trị mở lại lớp để tiếp tục sử dụng.'
+              : undefined
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Form.Item
+        label="Email"
+        name="email"
+        rules={[
+          { required: true, message: 'Vui lòng nhập email' },
+          { type: 'email', message: 'Email không hợp lệ' }
+        ]}
+      >
+        <Input autoComplete="username" inputMode="email" />
+      </Form.Item>
+      <Form.Item
+        label="Mật khẩu"
+        name="password"
+        rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}
+      >
+        <Input.Password autoComplete="current-password" />
+      </Form.Item>
+      <div style={{ marginBottom: 16, textAlign: 'right' }}>
+        <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+      </div>
+      <Button type="primary" htmlType="submit" block loading={login.isPending}>
+        Đăng nhập
+      </Button>
+      <div style={{ marginTop: 16, textAlign: 'center' }}>
+        Chưa có tài khoản? <Link to="/dang-ky">Đăng ký</Link>
+      </div>
+    </Form>
+  )
+}

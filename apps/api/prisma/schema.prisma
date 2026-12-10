@@ -1,0 +1,417 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  VICE_PRINCIPAL
+  PRINCIPAL
+  ADMIN
+  GUARD
+}
+
+enum ScoringTab {
+  DORM
+  AREA
+  CLASS
+}
+
+enum RoomKind {
+  DORM
+  FUNCTIONAL
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserStatus {
+  UNVERIFIED
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+model User {
+  id                  String      @id @default(uuid()) @db.Uuid
+  email               String      @unique // luôn lưu lowercase + trim
+  passwordHash        String
+  fullName            String
+  role                Role        @default(STUDENT)
+  status              UserStatus  @default(UNVERIFIED)
+  isRedFlag           Boolean     @default(false)
+  isDisciplineTeacher Boolean     @default(false) // GV phụ trách nề nếp — chỉ TEACHER (CHECK user_discipline_teacher, D-49)
+  classId             String?     @db.Uuid
+  class               Class?      @relation("ClassStudents", fields: [classId], references: [id], onDelete: SetNull)
+  autoScore           Boolean     @default(true) // "Chấm tự động" ở Tài khoản
+  rejectCount         Int         @default(0)
+  lastRejectedAt      DateTime?
+  emailVerifiedAt     DateTime?
+  privacyAcceptedAt   DateTime? // đồng ý Chính sách quyền riêng tư lúc đăng ký
+  lockedAt            DateTime?
+  deletedAt           DateTime?
+  departmentId        String?     @db.Uuid
+  department          Department? @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  sessions            AuthSession[]
+  otps                EmailOtp[]
+  homeroomClasses     Class[]              @relation("ClassHomeroom")
+  monitorOf           Class?               @relation("ClassMonitor")
+  leadsDepartment     Department?          @relation("DepartmentLeader")
+  classChangeRequests ClassChangeRequest[] @relation("CCRStudent")
+  decidedClassChanges ClassChangeRequest[] @relation("CCRDecider")
+  evaluations         Evaluation[]         @relation("EvaluationScorer")
+  aiUsages            AiUsage[]
+  submittedAppeals    Appeal[]             @relation("AppealSubmitter")
+  resolvedAppeals     Appeal[]             @relation("AppealResolver")
+  pushSubscriptions   PushSubscription[]
+  leaveRequests       LeaveRequest[]       @relation("LeaveStudent")
+  announcementReads   AnnouncementRead[]
+
+  @@index([status])
+  @@index([classId])
+  @@index([departmentId])
+}
+
+model EmailOtp {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String // HMAC-SHA256(OTP_SECRET, code)
+  expiresAt  DateTime // createdAt + 10 phút
+  attempts   Int        @default(0) // tối đa 5
+  consumedAt DateTime?
+  purpose    OtpPurpose @default(VERIFY_EMAIL)
+  createdAt  DateTime   @default(now())
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+enum OtpPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model AuthSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique // sha256(token); token gốc chỉ nằm trong cookie
+  expiresAt  DateTime // createdAt + 30 ngày
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  leaderId  String?  @unique @db.Uuid
+  leader    User?    @relation("DepartmentLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  members   User[]   @relation("DepartmentMembers")
+  createdAt DateTime @default(now())
+}
+
+model Class {
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String // duy nhất trong các lớp CHƯA xóa (index SQL class_name_active)
+  deletedAt          DateTime? // xóa mềm (D-06)
+  deletedById        String?              @db.Uuid
+  homeroomTeacherId  String?              @db.Uuid
+  homeroomTeacher    User?                @relation("ClassHomeroom", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  monitorId          String?              @unique @db.Uuid
+  monitor            User?                @relation("ClassMonitor", fields: [monitorId], references: [id], onDelete: SetNull)
+  students           User[]               @relation("ClassStudents")
+  rooms              Room[]
+  areas              Area[]
+  classChangeTargets ClassChangeRequest[] @relation("CCRTo")
+  classChangeSources ClassChangeRequest[] @relation("CCRFrom")
+  evaluations        Evaluation[]
+  appeals            Appeal[]
+  timetableSlots     TimetableSlot[]
+  leaveRequests      LeaveRequest[]
+  announcements      Announcement[]
+  createdAt          DateTime             @default(now())
+}
+
+model Room {
+  id             String       @id @default(uuid()) @db.Uuid
+  name           String       @unique
+  kind           RoomKind     @default(DORM)
+  evaluations    Evaluation[]
+  scoringEnabled Boolean      @default(true)
+  classId        String?      @db.Uuid
+  class          Class?       @relation(fields: [classId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+}
+
+model Area {
+  evaluations Evaluation[]
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique
+  classId     String?      @db.Uuid
+  class       Class?       @relation(fields: [classId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+}
+
+model Criterion {
+  id        String     @id @default(uuid()) @db.Uuid
+  tab       ScoringTab
+  name      String
+  maxScore  Decimal    @db.Decimal(4, 1) // > 0, ≤ 100, bội số 0.5 (CHECK criterion_max)
+  createdAt DateTime   @default(now())
+
+  evaluations Evaluation[]
+
+  @@unique([tab, name])
+}
+
+model ClassChangeRequest {
+  id          String        @id @default(uuid()) @db.Uuid
+  studentId   String        @db.Uuid
+  student     User          @relation("CCRStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  fromClassId String?       @db.Uuid
+  fromClass   Class?        @relation("CCRFrom", fields: [fromClassId], references: [id], onDelete: SetNull)
+  toClassId   String        @db.Uuid
+  toClass     Class         @relation("CCRTo", fields: [toClassId], references: [id], onDelete: Cascade)
+  status      RequestStatus @default(PENDING)
+  decidedById String?       @db.Uuid
+  decidedBy   User?         @relation("CCRDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([toClassId, status])
+}
+
+enum EvaluationSource {
+  AI
+  MANUAL
+  SKIP
+  REMINDER
+}
+
+enum AiUsageKind {
+  SCORING
+}
+
+// 1 lần bấm Lưu = 1 batch; id do client sinh (idempotency). createdAt luôn ghi bằng clock.now().
+model ScoringBatch {
+  id          String       @id @db.Uuid
+  scorerId    String?      @db.Uuid
+  createdAt   DateTime     @default(now())
+  evaluations Evaluation[]
+
+  @@index([createdAt])
+}
+
+// 1 dòng = 1 tiêu chí (hoặc 1 Nhắc nhở) của 1 đối tượng. CHECK evaluation_target / evaluation_score viết tay trong migration.
+model Evaluation {
+  id            String           @id @default(uuid()) @db.Uuid
+  batchId       String           @db.Uuid
+  batch         ScoringBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  tab           ScoringTab
+  source        EvaluationSource
+  criterionId   String?          @db.Uuid
+  criterion     Criterion?       @relation(fields: [criterionId], references: [id], onDelete: SetNull)
+  criterionName String // bản chụp ("Nhắc nhở" với REMINDER)
+  maxScore      Decimal          @db.Decimal(4, 1) // bản chụp (0 với REMINDER)
+  classId       String?          @db.Uuid
+  class         Class?           @relation(fields: [classId], references: [id], onDelete: Cascade)
+  roomId        String?          @db.Uuid
+  room          Room?            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  areaId        String?          @db.Uuid
+  area          Area?            @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  score         Decimal          @db.Decimal(4, 1)
+  note          String?
+  photoKeys     String[]         @default([])
+  scorerId      String?          @db.Uuid
+  scorer        User?            @relation("EvaluationScorer", fields: [scorerId], references: [id], onDelete: SetNull)
+  scorerName    String // bản chụp
+  appeals       Appeal[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([createdAt])
+  @@index([classId, createdAt])
+  @@index([roomId, createdAt])
+  @@index([areaId, createdAt])
+  @@index([scorerId, createdAt])
+  @@index([batchId])
+  @@index([photoKeys], type: Gin)
+}
+
+// đếm lượt gọi AI cho rate limit bền (qua restart)
+model AiUsage {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      AiUsageKind
+  createdAt DateTime    @default(now())
+
+  @@index([userId, kind, createdAt])
+  @@index([createdAt])
+}
+
+enum AppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+enum AppealSubmitterKind {
+  HOMEROOM
+  MONITOR
+}
+
+// "Đề nghị xem lại" (D-47..D-56). Mỗi dòng tối đa 1 đề nghị OPEN: index một phần appeal_one_open (viết tay).
+model Appeal {
+  id                String              @id @default(uuid()) @db.Uuid
+  evaluationId      String              @db.Uuid
+  evaluation        Evaluation          @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  classId           String?             @db.Uuid // bản chụp lớp sở hữu dòng lúc gửi
+  class             Class?              @relation(fields: [classId], references: [id], onDelete: SetNull)
+  submittedById     String?             @db.Uuid
+  submittedBy       User?               @relation("AppealSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedByName   String // bản chụp
+  submitterKind     AppealSubmitterKind // bản chụp
+  reason            String
+  evidenceKey       String?
+  status            AppealStatus        @default(OPEN)
+  originalScore     Decimal             @db.Decimal(4, 1)
+  newScore          Decimal?            @db.Decimal(4, 1)
+  resolutionNote    String?
+  resolvedById      String?             @db.Uuid
+  resolvedBy        User?               @relation("AppealResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt        DateTime?
+  overdueNotifiedAt DateTime?
+  createdAt         DateTime            @default(now()) // luôn ghi bằng clock.now()
+  updatedAt         DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([classId, createdAt])
+  @@index([evaluationId])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum DaySession {
+  MORNING
+  AFTERNOON
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model TimetableSlot {
+  id          String     @id @default(uuid()) @db.Uuid
+  classId     String     @db.Uuid
+  class       Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int // 2..7 (Thứ 2..Thứ 7)
+  session     DaySession // MORNING (tiết 1..5) | AFTERNOON (tiết 1..4)
+  period      Int
+  subject     String
+  teacherId   String?    @db.Uuid // GV dạy (tùy chọn) — chỉ để hiển thị, không gắn quyền
+  teacherName String? // bản chụp tên GV
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([classId, dayOfWeek, session, period])
+}
+
+model LeaveRequest {
+  id                    String      @id @default(uuid()) @db.Uuid
+  studentId             String      @db.Uuid
+  student               User        @relation("LeaveStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  classId               String?     @db.Uuid // bản chụp lớp của HS lúc tạo
+  class                 Class?      @relation(fields: [classId], references: [id], onDelete: SetNull)
+  reason                String
+  plannedOutAt          DateTime
+  plannedReturnAt       DateTime
+  status                LeaveStatus @default(PENDING)
+  isAdHoc               Boolean     @default(false)
+  createdById           String?     @db.Uuid
+  createdByName         String
+  decidedById           String?     @db.Uuid
+  decidedByName         String?
+  decidedAt             DateTime?
+  decisionNote          String?
+  cancelledById         String?     @db.Uuid
+  cancelledAt           DateTime?
+  outAt                 DateTime?
+  outConfirmedById      String?     @db.Uuid
+  outConfirmedByName    String?
+  returnedAt            DateTime?
+  returnConfirmedAt     DateTime?
+  returnConfirmedById   String?     @db.Uuid
+  returnConfirmedByName String?
+  overdueNotifiedAt     DateTime?
+  acknowledgedById      String?     @db.Uuid
+  acknowledgedAt        DateTime?
+  createdAt             DateTime    @default(now()) // luôn ghi bằng clock.now()
+  updatedAt             DateTime    @updatedAt
+
+  @@index([studentId, createdAt])
+  @@index([classId, status, createdAt])
+  @@index([createdById, createdAt])
+  @@index([createdAt])
+}
+
+model Announcement {
+  id         String             @id @default(uuid()) @db.Uuid
+  title      String
+  body       String
+  priority   Priority           @default(NORMAL)
+  pinned     Boolean            @default(false)
+  classId    String?            @db.Uuid // null = cả trường
+  class      Class?             @relation(fields: [classId], references: [id], onDelete: Cascade)
+  authorId   String?            @db.Uuid
+  authorName String // bản chụp
+  reads      AnnouncementRead[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([classId, createdAt])
+}
+
+model AnnouncementRead {
+  announcementId String       @db.Uuid
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@id([announcementId, userId])
+}

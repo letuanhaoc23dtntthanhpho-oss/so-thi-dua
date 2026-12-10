@@ -1,0 +1,296 @@
+import type { FastifyPluginAsync } from 'fastify'
+import type { ZodTypeProvider } from 'fastify-type-provider-zod'
+import { z } from 'zod'
+import {
+  EDIT_WINDOW_MS,
+  evaluationPatchSchema,
+  historyExportQuerySchema,
+  historyQuerySchema,
+  SCORING_TAB_LABEL,
+  isValidScore,
+  vnDateTimeText,
+  undoSchema,
+  vnDayKey,
+  vnDayRangeUtc,
+  weekStartOf,
+  type EvaluationDetailDto,
+  type EvaluationPatchInput,
+  type EvaluationHistoryRowDto,
+  type HistoryExportQuery,
+  type HistoryQuery,
+  type Paged,
+  type UndoResultDto
+} from '@sotd/shared'
+import { Prisma } from '../../generated/prisma/client.js'
+import { HttpError } from '../../lib/http-error'
+import { assertExportSize, sendXlsx, skipTake } from '../../lib/table'
+import { requireAnyCap, requireCap, type AuthUser } from '../../plugins/auth'
+import { capabilitiesOf } from '../auth/auth-user'
+import type { ScoringDeps } from './deps'
+import { evaluationInclude, toEvaluationRowDto } from './evaluation-dto'
+import { collectEvidenceKeys, deleteUnreferencedPhotos, savePhotos } from './photos'
+
+export const UNDO_WINDOW_MS = 300_000
+const idParams = z.object({ id: z.string().uuid() })
+const notFound = () => new HttpError(404, 'not_found', 'Không tìm thấy dòng điểm')
+
+export function createEvaluationService(deps: ScoringDeps) {
+  const { prisma, clock, storage } = deps
+
+  async function load(id: string) {
+    const row = await prisma.evaluation.findUnique({ where: { id }, include: evaluationInclude })
+    if (!row) throw notFound()
+    return row
+  }
+
+  function toDetail(row: Awaited<ReturnType<typeof load>>, actor: AuthUser): EvaluationDetailDto {
+    return {
+      ...toEvaluationRowDto(row, actor, clock.now()),
+      photoUrls: row.photoKeys.map((k) => storage.signGetUrl(k))
+    }
+  }
+
+  function historyWhere(actor: AuthUser, q: HistoryExportQuery): Prisma.EvaluationWhereInput {
+    const today = vnDayKey(clock.now())
+    const from = q.from ?? (q.to ? weekStartOf(q.to) : weekStartOf(today))
+    const to = q.to ?? today
+    const and: Prisma.EvaluationWhereInput[] = []
+    if (q.classId) {
+      and.push({
+        OR: [
+          { classId: q.classId },
+          { room: { classId: q.classId } },
+          { area: { classId: q.classId } }
+        ]
+      })
+    }
+    if (q.q) {
+      const contains = { contains: q.q, mode: 'insensitive' as const }
+      and.push({
+        OR: [
+          { room: { name: contains } },
+          { area: { name: contains } },
+          { class: { name: contains } }
+        ]
+      })
+    }
+    return {
+      scorerId: actor.id,
+      createdAt: { gte: vnDayRangeUtc(from).from, lt: vnDayRangeUtc(to).to },
+      ...(q.tab ? { tab: q.tab } : {}),
+      ...(q.criterionId ? { criterionId: q.criterionId } : {}),
+      ...(and.length ? { AND: and } : {})
+    }
+  }
+
+  async function withOpenAppeal(
+    rows: Prisma.EvaluationGetPayload<{ include: typeof evaluationInclude }>[],
+    actor: AuthUser
+  ): Promise<EvaluationHistoryRowDto[]> {
+    const now = clock.now()
+    const open = await prisma.appeal.findMany({
+      where: { status: 'OPEN', evaluationId: { in: rows.map((r) => r.id) } },
+      select: { evaluationId: true }
+    })
+    const openIds = new Set(open.map((a) => a.evaluationId))
+    return rows.map((r) => ({
+      ...toEvaluationRowDto(r, actor, now),
+      openAppeal: openIds.has(r.id)
+    }))
+  }
+
+  /** Lịch sử = các lượt do chính người gọi chấm (D-83). */
+  async function history(
+    actor: AuthUser,
+    q: HistoryQuery
+  ): Promise<Paged<EvaluationHistoryRowDto>> {
+    const where = historyWhere(actor, q)
+    const [total, rows] = await Promise.all([
+      prisma.evaluation.count({ where }),
+      prisma.evaluation.findMany({
+        where,
+        include: evaluationInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        ...skipTake(q)
+      })
+    ])
+    return { items: await withOpenAppeal(rows, actor), total }
+  }
+
+  async function exportRows(actor: AuthUser, q: HistoryExportQuery) {
+    const where = historyWhere(actor, q)
+    assertExportSize(await prisma.evaluation.count({ where }))
+    return prisma.evaluation.findMany({
+      where,
+      include: evaluationInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }]
+    })
+  }
+
+  async function detail(actor: AuthUser, id: string): Promise<EvaluationDetailDto> {
+    return toDetail(await load(id), actor)
+  }
+
+  async function patch(
+    actor: AuthUser,
+    id: string,
+    input: EvaluationPatchInput
+  ): Promise<EvaluationDetailDto> {
+    const row = await load(id)
+    const isAdmin = capabilitiesOf(actor).editAnyScore
+    if (!(row.scorerId === actor.id || isAdmin)) {
+      throw new HttpError(403, 'forbidden', 'Bạn không có quyền sửa dòng điểm này')
+    }
+    if (!isAdmin && row.appeals.length > 0) {
+      throw new HttpError(
+        403,
+        'appeal_locked',
+        'Dòng điểm đã được sửa qua đề nghị xem lại — chỉ GV nề nếp hoặc Quản trị sửa được'
+      )
+    }
+    const now = clock.now()
+    if (!isAdmin && now.getTime() - row.createdAt.getTime() >= EDIT_WINDOW_MS) {
+      throw new HttpError(
+        403,
+        'edit_window_expired',
+        'Đã quá 24 giờ, bạn không thể sửa dòng điểm này'
+      )
+    }
+    const max = row.maxScore.toNumber()
+    if (input.score !== undefined && !isValidScore(input.score, max)) {
+      throw new HttpError(400, 'invalid_score', `Điểm phải là bội số của 0.5, từ 0 đến ${max}`, {
+        criterionId: row.criterionId
+      })
+    }
+
+    const data: Prisma.EvaluationUpdateInput = {}
+    if (input.score !== undefined) data.score = input.score
+    if (input.note !== undefined)
+      data.note = input.note === null || input.note === '' ? null : input.note
+    let newKeys: string[] = []
+    if (input.image !== undefined) {
+      newKeys = await savePhotos(storage, [input.image], now)
+      data.photoKeys = newKeys
+    }
+    try {
+      await prisma.evaluation.update({ where: { id }, data })
+    } catch (e) {
+      if (newKeys.length) {
+        await storage
+          .deleteMany(newKeys)
+          .catch((err) => deps.logger.warn({ err }, 'Không xóa được ảnh'))
+      }
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') throw notFound()
+      throw e
+    }
+    if (newKeys.length) await deleteUnreferencedPhotos(deps, row.photoKeys)
+    return toDetail(await load(id), actor)
+  }
+
+  async function remove(id: string): Promise<void> {
+    let keys: string[]
+    try {
+      keys = await prisma.$transaction(async (tx) => {
+        const row = await tx.evaluation.findUnique({ where: { id }, select: { photoKeys: true } })
+        if (!row) throw notFound()
+        const evidence = await collectEvidenceKeys(tx, { id })
+        await tx.evaluation.delete({ where: { id } })
+        return [...row.photoKeys, ...evidence]
+      })
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') throw notFound()
+      throw e
+    }
+    await deleteUnreferencedPhotos(deps, keys)
+  }
+
+  async function undo(actor: AuthUser, ids: string[]): Promise<UndoResultDto> {
+    const cutoff = new Date(clock.now().getTime() - UNDO_WINDOW_MS)
+    const { deletedIds, keys } = await prisma.$transaction(async (tx) => {
+      const rows = await tx.evaluation.findMany({
+        where: { id: { in: ids }, scorerId: actor.id, createdAt: { gte: cutoff } },
+        select: { id: true, photoKeys: true }
+      })
+      const rowIds = rows.map((r) => r.id)
+      const evidence = await collectEvidenceKeys(tx, { id: { in: rowIds } })
+      await tx.evaluation.deleteMany({ where: { id: { in: rowIds } } })
+      return {
+        deletedIds: new Set(rowIds),
+        keys: [...rows.flatMap((r) => r.photoKeys), ...evidence]
+      }
+    })
+    await deleteUnreferencedPhotos(deps, keys)
+    return {
+      deleted: ids.filter((i) => deletedIds.has(i)),
+      skipped: ids.filter((i) => !deletedIds.has(i))
+    }
+  }
+
+  return { history, exportRows, detail, patch, remove, undo }
+}
+
+export function evaluationRoutes(deps: ScoringDeps): FastifyPluginAsync {
+  return async (instance) => {
+    const app = instance.withTypeProvider<ZodTypeProvider>()
+    const svc = createEvaluationService(deps)
+    const { clock } = deps
+    const score = [requireCap('score')]
+
+    app.get(
+      '/scoring/history',
+      { schema: { querystring: historyQuerySchema }, preHandler: score },
+      async (req) => svc.history(req.user!, req.query)
+    )
+    app.get(
+      '/scoring/history/export',
+      { schema: { querystring: historyExportQuerySchema }, preHandler: score },
+      async (req, reply) => {
+        const rows = await svc.exportRows(req.user!, req.query)
+        return sendXlsx(reply, {
+          base: 'lich-su-cham',
+          title: 'Lịch sử chấm của tôi',
+          now: clock.now(),
+          rows: rows.map((r) => toEvaluationRowDto(r, req.user!, clock.now())),
+          columns: [
+            { header: 'Thời gian', value: (r) => vnDateTimeText(new Date(r.createdAt)), width: 18 },
+            { header: 'Mục', value: (r) => SCORING_TAB_LABEL[r.tab], width: 12 },
+            { header: 'Đối tượng', value: (r) => r.targetName, width: 20 },
+            {
+              header: 'Lớp',
+              value: (r) => r.className ?? (r.tab === 'CLASS' ? r.targetName : ''),
+              width: 12
+            },
+            { header: 'Tiêu chí', value: (r) => r.criterionName, width: 28 },
+            { header: 'Điểm', value: (r) => r.score, width: 8 },
+            { header: 'Tối đa', value: (r) => r.maxScore, width: 8 },
+            { header: 'Ghi chú', value: (r) => r.note, width: 30 },
+            { header: 'Ảnh', value: (r) => r.photoCount, width: 6 }
+          ]
+        })
+      }
+    )
+    app.get('/evaluations/:id', { schema: { params: idParams }, preHandler: score }, async (req) =>
+      svc.detail(req.user!, req.params.id)
+    )
+    app.patch(
+      '/evaluations/:id',
+      {
+        schema: { params: idParams, body: evaluationPatchSchema },
+        bodyLimit: 13 * 1024 * 1024,
+        preHandler: [requireAnyCap('score', 'editAnyScore')]
+      },
+      async (req) => svc.patch(req.user!, req.params.id, req.body)
+    )
+    app.delete(
+      '/evaluations/:id',
+      { schema: { params: idParams }, preHandler: [requireCap('editAnyScore')] },
+      async (req, reply) => {
+        await svc.remove(req.params.id)
+        return reply.code(204).send()
+      }
+    )
+    app.post('/scoring/undo', { schema: { body: undoSchema }, preHandler: score }, async (req) =>
+      svc.undo(req.user!, req.body.evaluationIds)
+    )
+  }
+}

@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local file storage (STORAGE_DIR in dev)
+.data/
+
+# Prisma generated client
+apps/api/src/generated/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Test & tooling output
+playwright-report/
+test-results/
+.vitest/
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# e2e artefacts
+e2e/.cache/
+e2e/test-results/

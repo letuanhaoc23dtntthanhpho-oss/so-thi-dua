@@ -1,0 +1,83 @@
+import { http, HttpResponse } from 'msw'
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it } from 'vitest'
+import { PRIVACY_PATH } from '@sotd/shared'
+import { server } from '../msw'
+import { RegisterPage } from '../../src/pages/auth/RegisterPage'
+import { makeMe } from '../fixtures/me'
+import { renderWithProviders } from '../utils/render'
+
+// registerSchema yêu cầu classId là UUID.
+const CLASS_ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b'
+
+beforeEach(() => {
+  server.use(
+    http.get('*/api/v1/public/classes', () => HttpResponse.json([{ id: CLASS_ID, name: '10A1' }]))
+  )
+})
+
+it('ô Lớp chỉ hiện với Học sinh và là bắt buộc', async () => {
+  const { user } = renderWithProviders(<RegisterPage />)
+  expect(await screen.findByLabelText('Lớp')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  expect(await screen.findByText('Vui lòng chọn lớp')).toBeInTheDocument()
+  await user.click(screen.getByLabelText('Giáo viên'))
+  expect(screen.queryByLabelText('Lớp')).not.toBeInTheDocument()
+})
+
+it('mật khẩu dưới 6 ký tự báo lỗi', async () => {
+  const { user } = renderWithProviders(<RegisterPage />)
+  await user.type(screen.getByLabelText('Mật khẩu'), '12345')
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  expect(await screen.findByText('Mật khẩu tối thiểu 6 ký tự')).toBeInTheDocument()
+})
+
+async function fillForm(user: ReturnType<typeof renderWithProviders>['user']) {
+  await user.type(screen.getByLabelText('Họ tên'), 'Lò Văn An')
+  await user.click(screen.getByLabelText('Lớp'))
+  await user.click(await screen.findByText('10A1'))
+  await user.type(screen.getByLabelText('Email'), 'an@truong.vn')
+  await user.type(screen.getByLabelText('Mật khẩu'), '123456')
+}
+
+it('chưa tick đồng ý: báo lỗi và không gửi request', async () => {
+  let called = false
+  server.use(
+    http.post('*/api/v1/auth/register', () => {
+      called = true
+      return HttpResponse.json(makeMe(), { status: 201 })
+    })
+  )
+  const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  await fillForm(user)
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  expect(
+    await screen.findByText('Vui lòng đồng ý với Chính sách quyền riêng tư')
+  ).toBeInTheDocument()
+  expect(called).toBe(false)
+})
+
+it('link Chính sách quyền riêng tư trỏ tới trang công khai', () => {
+  renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  const link = screen.getByRole('link', { name: 'Chính sách quyền riêng tư' })
+  expect(link).toHaveAttribute('href', PRIVACY_PATH)
+  expect(link).toHaveAttribute('target', '_blank')
+})
+
+it('đăng ký thành công chuyển sang /xac-nhan-email và gửi acceptPrivacy: true', async () => {
+  let body: unknown
+  server.use(
+    http.post('*/api/v1/auth/register', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json(makeMe({ user: { status: 'UNVERIFIED', emailVerifiedAt: null } }), {
+        status: 201
+      })
+    })
+  )
+  const { router, user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  await fillForm(user)
+  await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/xac-nhan-email'))
+  expect(body).toMatchObject({ acceptPrivacy: true })
+})

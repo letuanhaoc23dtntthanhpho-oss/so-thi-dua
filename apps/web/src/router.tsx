@@ -1,0 +1,180 @@
+import { createBrowserRouter, Navigate, useLocation, type RouteObject } from 'react-router'
+import { RouteError } from './components/RouteError'
+import { useAuth } from './auth/AuthProvider'
+import { FullPageSpin, RequireGuest, RequireStage } from './auth/guards'
+import { AppLayout } from './layouts/AppLayout'
+import { AuthLayout } from './layouts/AuthLayout'
+import { PublicLayout } from './layouts/PublicLayout'
+import { DISCIPLINE_ROOT, homePathFor, navFor, navLeaves } from './layouts/nav-items'
+import { PRIVACY_PATH } from '@sotd/shared'
+
+/** `/` → mục đầu tiên trong menu của người dùng. */
+function HomeRedirect() {
+  const { me } = useAuth()
+  return <Navigate to={me ? homePathFor(me.capabilities) : '/tai-khoan'} replace />
+}
+
+/** /ne-nep → lá đầu tiên của nhóm Quản lý nề nếp. */
+function DisciplineRedirect() {
+  const { me } = useAuth()
+  const group = me ? navFor(me.capabilities).find((e) => e.key === 'discipline') : undefined
+  const first = group ? navLeaves([group])[0] : undefined
+  return <Navigate to={first?.path ?? '/'} replace />
+}
+
+/** Chuyển hướng đường cũ, giữ nguyên query. */
+function RedirectKeep({ to }: { to: string }) {
+  const { search } = useLocation()
+  return <Navigate to={`${to}${search}`} replace />
+}
+
+const lazyPage = (load: () => Promise<Record<string, unknown>>, name: string) => () =>
+  load().then((m) => ({ Component: m[name] as never }))
+
+const hydrateFallbackElement = <FullPageSpin />
+
+export const appRoutes: RouteObject[] = [
+  {
+    errorElement: <RouteError />,
+    hydrateFallbackElement,
+    element: <PublicLayout />,
+    children: [
+      {
+        path: PRIVACY_PATH,
+        lazy: () =>
+          import('./pages/privacy/PrivacyPage').then((m) => ({ Component: m.PrivacyPage }))
+      }
+    ]
+  },
+  {
+    errorElement: <RouteError />,
+    hydrateFallbackElement,
+    element: <RequireGuest />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            path: '/dang-nhap',
+            lazy: () => import('./pages/auth/LoginPage').then((m) => ({ Component: m.LoginPage }))
+          },
+          {
+            path: '/quen-mat-khau',
+            lazy: () =>
+              import('./pages/auth/ForgotPasswordPage').then((m) => ({
+                Component: m.ForgotPasswordPage
+              }))
+          },
+          {
+            path: '/dang-ky',
+            lazy: () =>
+              import('./pages/auth/RegisterPage').then((m) => ({ Component: m.RegisterPage }))
+          }
+        ]
+      }
+    ]
+  },
+  {
+    errorElement: <RouteError />,
+    hydrateFallbackElement,
+    element: <RequireStage stage="verify" />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            path: '/xac-nhan-email',
+            lazy: () =>
+              import('./pages/auth/VerifyEmailPage').then((m) => ({ Component: m.VerifyEmailPage }))
+          }
+        ]
+      }
+    ]
+  },
+  {
+    errorElement: <RouteError />,
+    hydrateFallbackElement,
+    element: <RequireStage stage="pending" />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            path: '/cho-duyet',
+            lazy: () =>
+              import('./pages/auth/PendingPage').then((m) => ({ Component: m.PendingPage }))
+          }
+        ]
+      }
+    ]
+  },
+  {
+    errorElement: <RouteError />,
+    hydrateFallbackElement,
+    element: <RequireStage stage="app" />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <HomeRedirect /> },
+          {
+            path: '/tai-khoan',
+            lazy: () =>
+              import('./pages/account/AccountPage').then((m) => ({ Component: m.AccountPage }))
+          },
+          {
+            path: '/quan-ly/:tab?',
+            lazy: () =>
+              import('./pages/manage/ManagePage').then((m) => ({ Component: m.ManagePage }))
+          },
+          {
+            path: '/lop',
+            lazy: () =>
+              import('./pages/classes/ClassesPage').then((m) => ({ Component: m.ClassesPage }))
+          },
+          { path: DISCIPLINE_ROOT, element: <DisciplineRedirect /> },
+          {
+            path: '/ne-nep/cham-diem/:view?',
+            lazy: lazyPage(() => import('./pages/discipline/scoring/ScoringRoute'), 'ScoringRoute')
+          },
+          {
+            path: '/ne-nep/xem-lai',
+            lazy: lazyPage(() => import('./pages/discipline/appeals/AppealsRoute'), 'AppealsRoute')
+          },
+          {
+            path: '/ne-nep/tong-ket/:tab?',
+            lazy: lazyPage(() => import('./pages/discipline/summary/SummaryPage'), 'SummaryPage')
+          },
+          {
+            path: '/ne-nep/tieu-chi',
+            lazy: lazyPage(() => import('./pages/discipline/criteria/CriteriaPage'), 'CriteriaPage')
+          },
+          {
+            path: '/ne-nep/nhan-su/:tab?',
+            lazy: lazyPage(() => import('./pages/discipline/staff/StaffPage'), 'StaffPage')
+          },
+          { path: '/cham-diem', element: <RedirectKeep to="/ne-nep/cham-diem" /> },
+          { path: '/cham-diem/lich-su', element: <RedirectKeep to="/ne-nep/cham-diem/lich-su" /> },
+          { path: '/xem-lai', element: <RedirectKeep to="/ne-nep/xem-lai" /> },
+          { path: '/ket-qua', element: <RedirectKeep to="/ne-nep/tong-ket/chi-tiet" /> },
+          { path: '/bao-cao', element: <RedirectKeep to="/ne-nep/tong-ket/xep-hang" /> },
+          { path: '/quan-ly/tieu-chi', element: <RedirectKeep to="/ne-nep/tieu-chi" /> },
+          { path: '/quan-ly/co-do', element: <RedirectKeep to="/ne-nep/nhan-su/co-do" /> },
+          { path: '/quan-ly/ne-nep', element: <RedirectKeep to="/ne-nep/nhan-su/gv-ne-nep" /> },
+          {
+            path: '/hoc-vu/:tab?',
+            lazy: () =>
+              import('./pages/academics/AcademicsPage').then((m) => ({
+                Component: m.AcademicsPage
+              }))
+          },
+          { path: '*', element: <Navigate to="/" replace /> }
+        ]
+      }
+    ]
+  }
+]
+
+export function createAppRouter() {
+  return createBrowserRouter(appRoutes)
+}

@@ -1,0 +1,440 @@
+import { randomUUID } from 'node:crypto'
+import type { FastifyInstance } from 'fastify'
+import type { User } from '../../src/generated/prisma/client.js'
+import type { PrismaClient } from '../../src/lib/prisma'
+import { createActor, anonApi, type TestApi } from '../helpers/http'
+import {
+  createAnnouncement,
+  createAppeal,
+  createArea,
+  createBatch,
+  createClass,
+  createClassChangeRequest,
+  createCriterion,
+  createDepartment,
+  createEvaluation,
+  createLeave,
+  createRoom,
+  createTimetableSlot,
+  createUser
+} from '../helpers/factories'
+
+export type RoleKey =
+  | 'anon'
+  | 'student'
+  | 'redFlag'
+  | 'monitor'
+  | 'teacher'
+  | 'homeroom'
+  | 'deptLeader'
+  | 'discipline'
+  | 'admin'
+  | 'principal'
+  | 'vice'
+  | 'guard'
+
+export type ActorKey = Exclude<RoleKey, 'anon'>
+export const ACTOR_KEYS: ActorKey[] = [
+  'student',
+  'redFlag',
+  'monitor',
+  'teacher',
+  'homeroom',
+  'deptLeader',
+  'discipline',
+  'admin',
+  'principal',
+  'vice',
+  'guard'
+]
+
+/** Trạng thái tài khoản (vai trò nền = ADMIN: nếu chỉ chặn theo vai trò thì sẽ lọt). */
+export type StateKey = 'unverified' | 'pending' | 'rejected' | 'locked' | 'deleted'
+export const STATE_KEYS: StateKey[] = ['unverified', 'pending', 'rejected', 'locked', 'deleted']
+
+export type Actor = { user: User; api: TestApi; cookie: string }
+
+export type SecurityFixture = {
+  anon: TestApi
+  actors: Record<ActorKey, Actor>
+  states: Record<StateKey, Actor>
+  ids: Record<string, string>
+  /** Chuỗi không được lộ cho từng nhóm người xem. */
+  sentinels: {
+    scorerName: string
+    resolverName: string
+    leaveReason: string
+    decisionNote: string
+    otherEmail: string
+  }
+}
+
+export const SENTINELS = {
+  scorerName: 'Người-Chấm-Bí-Mật',
+  resolverName: 'Người-Xử-Lý-Bí-Mật',
+  leaveReason: 'Lý-do-riêng-tư-ra-ngoài',
+  decisionNote: 'Ghi-chú-quyết-định-riêng',
+  otherEmail: 'nguoi-khac-bi-mat@test.vn'
+}
+
+/** Tạo bộ dữ liệu + người dùng cho ma trận phân quyền. Gọi sau `resetDb`. */
+export async function createSecurityFixture(
+  app: FastifyInstance,
+  prisma: PrismaClient
+): Promise<SecurityFixture> {
+  const classA = await createClass(prisma, 'SEC-A')
+  const classB = await createClass(prisma, 'SEC-B')
+  const classDel = await createClass(prisma, 'SEC-DEL')
+
+  const actor = (o: Parameters<typeof createUser>[1] = {}) => createActor(app, prisma, o)
+
+  const homeroom = await actor({ role: 'TEACHER', fullName: 'GVCN Thử' })
+  await prisma.class.update({
+    where: { id: classA.id },
+    data: { homeroomTeacherId: homeroom.user.id }
+  })
+  const monitor = await actor({ role: 'STUDENT', classId: classA.id, fullName: 'Lớp Trưởng Thử' })
+  await prisma.class.update({ where: { id: classA.id }, data: { monitorId: monitor.user.id } })
+  const student = await actor({ role: 'STUDENT', classId: classA.id, fullName: 'Học Sinh Thử' })
+  const redFlag = await actor({
+    role: 'STUDENT',
+    classId: classA.id,
+    isRedFlag: true,
+    fullName: 'Cờ Đỏ Thử'
+  })
+  const teacher = await actor({ role: 'TEACHER', fullName: 'Giáo Viên Thử' })
+  const deptLeader = await actor({ role: 'TEACHER', fullName: 'Tổ Trưởng Thử' })
+  const dept = await createDepartment(prisma)
+  await prisma.department.update({ where: { id: dept.id }, data: { leaderId: deptLeader.user.id } })
+  await prisma.user.update({ where: { id: deptLeader.user.id }, data: { departmentId: dept.id } })
+  const discipline = await actor({
+    role: 'TEACHER',
+    isDisciplineTeacher: true,
+    fullName: 'GV Nề Nếp Thử'
+  })
+  const admin = await actor({ role: 'ADMIN', fullName: 'Quản Trị Thử' })
+  const principal = await actor({ role: 'PRINCIPAL', fullName: 'Hiệu Trưởng Thử' })
+  const vice = await actor({ role: 'VICE_PRINCIPAL', fullName: 'Phó Hiệu Trưởng Thử' })
+  const guard = await actor({ role: 'GUARD', fullName: 'Bảo Vệ Thử' })
+
+  // Đích của thao tác quản trị.
+  const victim = await createUser(prisma, { role: 'STUDENT', classId: classA.id })
+  const victimDel = await createUser(prisma, { role: 'STUDENT', classId: classA.id })
+  const pendingStudent = await createUser(prisma, {
+    role: 'STUDENT',
+    status: 'PENDING',
+    classId: classA.id
+  })
+  const otherStudent = await createUser(prisma, {
+    role: 'STUDENT',
+    classId: classA.id,
+    email: SENTINELS.otherEmail,
+    fullName: 'Học Sinh Khác'
+  })
+  const otherClassStudent = await createUser(prisma, { role: 'STUDENT', classId: classB.id })
+
+  // Dữ liệu.
+  const criterion = {} as Record<string, string>
+  for (const tab of ['DORM', 'AREA', 'CLASS'] as const) {
+    criterion[tab] = (await createCriterion(prisma, { tab })).id
+  }
+  const criterionDel = await createCriterion(prisma, { tab: 'DORM' })
+  const room = await createRoom(prisma, { classId: classA.id })
+  const roomDel = await createRoom(prisma, { classId: classA.id })
+  const area = await createArea(prisma, { classId: classA.id })
+  const areaDel = await createArea(prisma, { classId: classA.id })
+  const deptDel = await createDepartment(prisma)
+
+  const scorer = await createUser(prisma, { role: 'TEACHER', fullName: SENTINELS.scorerName })
+  const resolver = await createUser(prisma, { role: 'TEACHER', fullName: SENTINELS.resolverName })
+  const batch = await createBatch(prisma, { scorerId: scorer.id })
+  const evaluation = await createEvaluation(prisma, {
+    tab: 'CLASS',
+    classId: classA.id,
+    batchId: batch.id,
+    scorerId: scorer.id,
+    scorerName: SENTINELS.scorerName
+  })
+  const evalDel = await createEvaluation(prisma, {
+    tab: 'CLASS',
+    classId: classA.id,
+    scorerId: scorer.id,
+    scorerName: SENTINELS.scorerName
+  })
+  const appeal = await createAppeal(prisma, {
+    evaluationId: evaluation.id,
+    submittedById: monitor.user.id,
+    classId: classA.id
+  })
+  // Một đề nghị đã xử lý để lộ tên người xử lý nếu DTO sai.
+  const resolvedEval = await createEvaluation(prisma, {
+    tab: 'CLASS',
+    classId: classA.id,
+    scorerId: scorer.id,
+    scorerName: SENTINELS.scorerName
+  })
+  await createAppeal(prisma, {
+    evaluationId: resolvedEval.id,
+    submittedById: monitor.user.id,
+    classId: classA.id,
+    status: 'ACCEPTED',
+    newScore: 4,
+    resolvedById: resolver.id,
+    resolvedAt: new Date('2026-12-09T03:00:00Z'),
+    resolutionNote: 'Đã xem lại'
+  })
+
+  const ccr = await createClassChangeRequest(prisma, {
+    studentId: otherClassStudent.id,
+    toClassId: classA.id,
+    fromClassId: classB.id
+  })
+  const announcement = await createAnnouncement(prisma, { authorId: admin.user.id })
+  await createTimetableSlot(prisma, { classId: classA.id })
+
+  const leave = await createLeave(prisma, {
+    studentId: student.user.id,
+    classId: classA.id,
+    reason: SENTINELS.leaveReason,
+    createdById: student.user.id
+  })
+  // Đơn đã duyệt (có decisionNote) + đơn "Đang ở ngoài" cho các bước cổng.
+  await createLeave(prisma, {
+    studentId: otherStudent.id,
+    classId: classA.id,
+    status: 'APPROVED',
+    reason: SENTINELS.leaveReason,
+    decisionNote: SENTINELS.decisionNote,
+    createdById: otherStudent.id
+  })
+  // Bản ghi không có đơn do người khác (GVCN) nhập — Bảo vệ không được thấy lý do (D-43).
+  const adHoc = await createLeave(prisma, {
+    studentId: otherStudent.id,
+    classId: classA.id,
+    isAdHoc: true,
+    reason: SENTINELS.leaveReason,
+    createdById: homeroom.user.id
+  })
+
+  // Trạng thái tài khoản: nền ADMIN, đăng nhập rồi mới đổi trạng thái (phiên còn nguyên).
+  const mkState = async (
+    patch: Partial<Parameters<typeof createUser>[1]> & Record<string, unknown>
+  ): Promise<Actor> => {
+    const a = await actor({ role: 'ADMIN' })
+    await prisma.user.update({ where: { id: a.user.id }, data: patch })
+    return { ...a, user: await prisma.user.findUniqueOrThrow({ where: { id: a.user.id } }) }
+  }
+  const states: Record<StateKey, Actor> = {
+    unverified: await mkState({ status: 'UNVERIFIED', emailVerifiedAt: null }),
+    pending: await mkState({ status: 'PENDING' }),
+    rejected: await mkState({ status: 'REJECTED' }),
+    locked: await mkState({ lockedAt: new Date() }),
+    deleted: await mkState({ deletedAt: new Date() })
+  }
+
+  return {
+    anon: anonApi(app),
+    actors: {
+      student,
+      redFlag,
+      monitor,
+      teacher,
+      homeroom,
+      deptLeader,
+      discipline,
+      admin,
+      principal,
+      vice,
+      guard
+    },
+    states,
+    ids: {
+      classA: classA.id,
+      classB: classB.id,
+      classDel: classDel.id,
+      victim: victim.id,
+      victimDel: victimDel.id,
+      pendingStudent: pendingStudent.id,
+      otherStudent: otherStudent.id,
+      otherClassStudent: otherClassStudent.id,
+      studentId: student.user.id,
+      monitorId: monitor.user.id,
+      homeroomId: homeroom.user.id,
+      deptLeaderId: deptLeader.user.id,
+      teacherId: teacher.user.id,
+      criterion: criterion.DORM!,
+      criterionClass: criterion.CLASS!,
+      criterionDel: criterionDel.id,
+      room: room.id,
+      roomDel: roomDel.id,
+      area: area.id,
+      areaDel: areaDel.id,
+      dept: dept.id,
+      deptDel: deptDel.id,
+      evaluation: evaluation.id,
+      evalDel: evalDel.id,
+      appeal: appeal.id,
+      ccr: ccr.id,
+      announcement: announcement.id,
+      leave: leave.id,
+      adHoc: adHoc.id,
+      missing: randomUUID()
+    },
+    sentinels: SENTINELS
+  }
+}
+
+/** Nguồn id cho từng tham số đường dẫn; khóa `'<METHOD> <url>'` ưu tiên hơn khóa `url`. */
+export const PARAM_SOURCE: Record<string, string> = {
+  'DELETE /api/v1/admin/users/:id': 'victimDel',
+  'DELETE /api/v1/classes/:id': 'classDel',
+  'POST /api/v1/classes/:id/restore': 'classDel',
+  'DELETE /api/v1/criteria/:id': 'criterionDel',
+  'DELETE /api/v1/rooms/:id': 'roomDel',
+  'DELETE /api/v1/areas/:id': 'areaDel',
+  'DELETE /api/v1/departments/:id': 'deptDel',
+  'DELETE /api/v1/evaluations/:id': 'evalDel',
+  'POST /api/v1/approvals/users/:id/approve': 'pendingStudent',
+  'POST /api/v1/approvals/users/:id/reject': 'pendingStudent',
+  'POST /api/v1/approvals/class-changes/:id/approve': 'ccr',
+  'POST /api/v1/approvals/class-changes/:id/reject': 'ccr',
+  'PUT /api/v1/admin/discipline-teachers/:id': 'teacherId',
+  'PUT /api/v1/admin/students/:id/red-flag': 'studentId',
+  '/api/v1/admin/users/:id': 'victim',
+  '/api/v1/announcements/:id': 'announcement',
+  '/api/v1/appeals/:id': 'appeal',
+  '/api/v1/appeals/:id/accept': 'appeal',
+  '/api/v1/appeals/:id/reject': 'appeal',
+  '/api/v1/areas/:id': 'area',
+  '/api/v1/areas/:id/delete-impact': 'area',
+  '/api/v1/classes/:id': 'classA',
+  '/api/v1/departments/:id': 'dept',
+  '/api/v1/departments/:id/members': 'dept',
+  '/api/v1/departments/:id/members/:userId': 'dept',
+  '/api/v1/departments/:id/leader': 'dept',
+  '/api/v1/criteria/:id': 'criterion',
+  '/api/v1/evaluations/:id': 'evaluation',
+  '/api/v1/leave-requests/:id': 'leave',
+  '/api/v1/leave-requests/:id/approve': 'leave',
+  '/api/v1/leave-requests/:id/reject': 'leave',
+  '/api/v1/leave-requests/:id/cancel': 'leave',
+  '/api/v1/leave-requests/:id/out': 'leave',
+  '/api/v1/leave-requests/:id/return': 'leave',
+  '/api/v1/leave-requests/:id/undo': 'leave',
+  '/api/v1/leave-requests/:id/acknowledge': 'leave',
+  '/api/v1/discipline/scores/:id': 'evaluation',
+  '/api/v1/rooms/:id': 'room',
+  '/api/v1/rooms/:id/delete-impact': 'room',
+  '/api/v1/timetable/classes/:classId': 'classA'
+}
+
+/** Nguồn id cho tham số thứ hai (`:userId`). */
+const SECOND_PARAM: Record<string, string> = { userId: 'teacherId' }
+
+export function fillPath(method: string, url: string, ids: Record<string, string>): string {
+  const key = PARAM_SOURCE[`${method} ${url}`] ?? PARAM_SOURCE[url]
+  let first = true
+  return url.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
+    if (SECOND_PARAM[name]) return ids[SECOND_PARAM[name]]!
+    if (first && key) {
+      first = false
+      return ids[key]!
+    }
+    first = false
+    return ids.missing!
+  })
+}
+
+/** Body tối thiểu hợp lệ cho zod (Fastify kiểm body trước preHandler). */
+export function sampleBody(
+  method: string,
+  url: string,
+  ids: Record<string, string>
+): unknown | undefined {
+  const k = `${method} ${url}`
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')
+  const bodies: Record<string, unknown> = {
+    'POST /api/v1/auth/register': {},
+    'PATCH /api/v1/account': { fullName: 'Tên Mới' },
+    'PATCH /api/v1/account/preferences': { autoScore: true },
+    'POST /api/v1/account/password': {
+      currentPassword: 'sai-mat-khau',
+      newPassword: 'matkhaumoi1'
+    },
+    'DELETE /api/v1/account': { password: 'sai-mat-khau' },
+    'POST /api/v1/account/class-change': { toClassId: ids.classB },
+    'PUT /api/v1/admin/discipline-teachers/:id': { value: true },
+    'PUT /api/v1/admin/students/:id/red-flag': { value: true },
+    'PUT /api/v1/admin/users/:id/role': { role: 'TEACHER' },
+    'POST /api/v1/announcements': { title: 'Tiêu đề', body: 'Nội dung' },
+    'PATCH /api/v1/announcements/:id': { title: 'Tiêu đề mới' },
+    'POST /api/v1/appeals': { evaluationId: ids.evaluation, reason: 'Lý do' },
+    'POST /api/v1/appeals/:id/accept': { newScore: 1 },
+    'POST /api/v1/appeals/:id/reject': { note: 'Không đồng ý' },
+    'POST /api/v1/areas': { name: 'Khu mới' },
+    'PATCH /api/v1/areas/:id': { name: 'Khu đổi tên' },
+    'POST /api/v1/auth/login': { email: 'khong-ton-tai@test.vn', password: 'sai' },
+    'POST /api/v1/auth/password/forgot': { email: 'khong-ton-tai@test.vn' },
+    'POST /api/v1/auth/password/reset': {
+      email: 'khong-ton-tai@test.vn',
+      code: '123456',
+      newPassword: 'matkhaumoi1'
+    },
+    'POST /api/v1/auth/verify-email': { code: '000000' },
+    'POST /api/v1/classes': { name: `SEC-NEW-${randomUUID().slice(0, 6)}` },
+    'PATCH /api/v1/classes/:id': { name: 'SEC-A' },
+    'PUT /api/v1/classes/:id/homeroom': { teacherId: ids.homeroomId },
+    'PUT /api/v1/classes/:id/monitor': { studentId: ids.monitorId },
+    'POST /api/v1/criteria': { tab: 'DORM', name: 'Tiêu chí mới', maxScore: 5 },
+    'PATCH /api/v1/criteria/:id': { name: 'Tiêu chí đổi tên' },
+    'POST /api/v1/departments': { name: `Tổ-${randomUUID().slice(0, 6)}` },
+    'PATCH /api/v1/departments/:id': { name: `Tổ-${randomUUID().slice(0, 6)}` },
+    'PUT /api/v1/departments/:id/leader': { userId: ids.deptLeaderId },
+    'POST /api/v1/departments/:id/members': { userId: ids.teacherId },
+    'PATCH /api/v1/evaluations/:id': { note: 'Ghi chú' },
+    'POST /api/v1/leave-requests': {
+      reason: 'Về nhà',
+      plannedOutAt: '2026-12-10T01:00:00Z',
+      plannedReturnAt: '2026-12-10T10:00:00Z'
+    },
+    'POST /api/v1/leave-requests/:id/approve': {},
+    'POST /api/v1/leave-requests/:id/reject': { note: 'Không đồng ý' },
+    'POST /api/v1/leave-requests/:id/return': {},
+    'POST /api/v1/leave-requests/:id/undo': { step: 'out' },
+    'POST /api/v1/leave-requests/ad-hoc': {
+      studentId: ids.otherStudent,
+      reason: 'Việc gấp',
+      plannedReturnAt: '2026-12-10T10:00:00Z'
+    },
+    'POST /api/v1/push/subscriptions': {
+      endpoint: 'https://push.example.test/sec',
+      keys: { p256dh: 'abc', auth: 'def' }
+    },
+    'DELETE /api/v1/push/subscriptions': { endpoint: 'https://push.example.test/sec' },
+    'POST /api/v1/rooms': { name: `Phòng-${randomUUID().slice(0, 6)}` },
+    'PATCH /api/v1/rooms/:id': { name: `Phòng-${randomUUID().slice(0, 6)}` },
+    'POST /api/v1/scoring/ai-analyze': { tab: 'CLASS', targetId: ids.classA, images: [jpeg] },
+    'POST /api/v1/scoring/batches': {
+      batchId: randomUUID(),
+      tab: 'CLASS',
+      targetId: ids.classA,
+      mode: 'SKIP'
+    },
+    'POST /api/v1/scoring/undo': { evaluationIds: [randomUUID()] },
+    'PUT /api/v1/timetable/classes/:classId': { slots: [] }
+  }
+  return bodies[k]
+}
+
+/** Query tối thiểu hợp lệ. */
+export function sampleQuery(method: string, url: string): string {
+  const k = `${method} ${url}`
+  const q: Record<string, string> = {
+    'GET /api/v1/leave-requests': '?view=mine',
+    'GET /api/v1/leave-requests/export': '?view=class',
+    'GET /api/v1/reports/weekly': '?weekStart=2026-12-07',
+    'GET /api/v1/reports/weekly/export': '?weekStart=2026-12-07',
+    'GET /api/v1/scoring/targets': '?tab=CLASS'
+  }
+  return q[k] ?? ''
+}

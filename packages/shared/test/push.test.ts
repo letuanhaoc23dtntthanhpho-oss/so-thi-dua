@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest'
+import { buildPushMessage, PUSH_BODY_MAX, type PushEvent } from '../src/push'
+import { pushSubscriptionSchema, pushUnsubscribeSchema } from '../src/schemas/push'
+
+const base = { criterionName: 'Vệ sinh', targetName: 'P101' }
+
+const cases: [string, PushEvent, { title: string; body: string; url: string; tag: string }][] = [
+  [
+    'account_approved',
+    { type: 'account_approved' },
+    {
+      title: 'Tài khoản đã được duyệt',
+      body: 'Bạn đã dùng được ứng dụng. Mở app để bắt đầu.',
+      url: '/',
+      tag: 'account'
+    }
+  ],
+  [
+    'account_rejected',
+    { type: 'account_rejected' },
+    {
+      title: 'Đăng ký chưa được chấp nhận',
+      body: 'Hãy kiểm tra lại họ tên, lớp rồi gửi duyệt lại.',
+      url: '/cho-duyet',
+      tag: 'account'
+    }
+  ],
+  [
+    'class_change approved',
+    { type: 'class_change_decided', approved: true, toClassName: '10A2' },
+    {
+      title: 'Đã được chuyển lớp',
+      body: 'Bạn đã được chuyển sang lớp 10A2.',
+      url: '/tai-khoan',
+      tag: 'class-change'
+    }
+  ],
+  [
+    'class_change rejected',
+    { type: 'class_change_decided', approved: false, toClassName: '10A2' },
+    {
+      title: 'Yêu cầu đổi lớp bị từ chối',
+      body: 'Yêu cầu chuyển sang lớp 10A2 không được chấp nhận.',
+      url: '/tai-khoan',
+      tag: 'class-change'
+    }
+  ],
+  [
+    'appeal_new class',
+    {
+      type: 'appeal_new',
+      appealId: 'a1',
+      submitterLabel: 'Lớp trưởng',
+      className: '10A1',
+      ...base
+    },
+    {
+      title: 'Đề nghị xem lại mới',
+      body: 'Lớp trưởng · 10A1: Vệ sinh — P101',
+      url: '/ne-nep/xem-lai?id=a1',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_new no class',
+    { type: 'appeal_new', appealId: 'a1', submitterLabel: 'GVCN', className: null, ...base },
+    {
+      title: 'Đề nghị xem lại mới',
+      body: 'GVCN: Vệ sinh — P101',
+      url: '/ne-nep/xem-lai?id=a1',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_on_scored_row',
+    { type: 'appeal_on_scored_row', appealId: 'a1', className: '10A1', ...base },
+    {
+      title: 'Dòng bạn chấm có đề nghị xem lại',
+      body: 'Vệ sinh — P101 · 10A1',
+      url: '/ne-nep/cham-diem/lich-su',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_resolved accepted',
+    {
+      type: 'appeal_resolved',
+      appealId: 'a1',
+      accepted: true,
+      newScore: 4.5,
+      maxScore: 5,
+      weekStart: '2026-12-07',
+      classId: 'c1',
+      ...base
+    },
+    {
+      title: 'Đề nghị xem lại được chấp nhận',
+      body: 'Vệ sinh — P101: điểm mới 4.5/5',
+      url: '/ne-nep/tong-ket/chi-tiet?tuan=2026-12-07&lop=c1',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_resolved accepted no class',
+    {
+      type: 'appeal_resolved',
+      appealId: 'a1',
+      accepted: true,
+      newScore: 4.5,
+      maxScore: 5,
+      weekStart: '2026-12-07',
+      classId: null,
+      ...base
+    },
+    {
+      title: 'Đề nghị xem lại được chấp nhận',
+      body: 'Vệ sinh — P101: điểm mới 4.5/5',
+      url: '/ne-nep/tong-ket/chi-tiet?tuan=2026-12-07',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_resolved rejected',
+    {
+      type: 'appeal_resolved',
+      appealId: 'a1',
+      accepted: false,
+      newScore: null,
+      maxScore: 5,
+      weekStart: '2026-12-07',
+      classId: 'c1',
+      ...base
+    },
+    {
+      title: 'Đề nghị xem lại bị từ chối',
+      body: 'Vệ sinh — P101: giữ nguyên điểm',
+      url: '/ne-nep/tong-ket/chi-tiet?tuan=2026-12-07&lop=c1',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'appeal_overdue',
+    { type: 'appeal_overdue', appealId: 'a1', className: '10A1', ...base },
+    {
+      title: 'Đề nghị xem lại quá hạn',
+      body: 'Vệ sinh — P101 · 10A1: chờ xử lý quá 48 giờ',
+      url: '/ne-nep/xem-lai?id=a1',
+      tag: 'appeal-a1'
+    }
+  ],
+  [
+    'announcement_new',
+    { type: 'announcement_new', announcementId: 'n1', title: 'Họp lớp' },
+    { title: 'Thông báo mới', body: 'Họp lớp', url: '/hoc-vu/thong-bao', tag: 'announcement-n1' }
+  ],
+  [
+    'leave_new',
+    { type: 'leave_new', leaveId: 'l1', studentName: 'Lò Văn An', className: '10A1' },
+    {
+      title: 'Đơn xin ra ngoài mới',
+      body: 'Lò Văn An · 10A1 xin ra ngoài',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ],
+  [
+    'leave_decided APPROVED',
+    { type: 'leave_decided', leaveId: 'l1', outcome: 'APPROVED', studentName: 'Lò Văn An' },
+    {
+      title: 'Đơn ra ngoài đã được duyệt',
+      body: 'Đơn của Lò Văn An',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ],
+  [
+    'leave_decided REJECTED',
+    { type: 'leave_decided', leaveId: 'l1', outcome: 'REJECTED', studentName: 'Lò Văn An' },
+    {
+      title: 'Đơn ra ngoài bị từ chối',
+      body: 'Đơn của Lò Văn An',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ],
+  [
+    'leave_decided REVOKED',
+    { type: 'leave_decided', leaveId: 'l1', outcome: 'REVOKED', studentName: 'Lò Văn An' },
+    {
+      title: 'Đơn ra ngoài bị thu hồi',
+      body: 'Đơn của Lò Văn An',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ],
+  [
+    'leave_overdue',
+    {
+      type: 'leave_overdue',
+      leaveId: 'l1',
+      studentName: 'Lò Văn An',
+      className: '10A1',
+      overdueMinutes: 35
+    },
+    {
+      title: 'Quá giờ chưa về',
+      body: 'Lò Văn An · 10A1 quá giờ về 35 phút',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ],
+  [
+    'leave_ad_hoc',
+    { type: 'leave_ad_hoc', leaveId: 'l1', studentName: 'Lò Văn An', className: null },
+    {
+      title: 'Ra ngoài không có đơn',
+      body: 'Lò Văn An ra ngoài không có đơn — cần GVCN xác nhận',
+      url: '/hoc-vu/ra-ngoai',
+      tag: 'leave-l1'
+    }
+  ]
+]
+
+describe('buildPushMessage', () => {
+  it.each(cases)('%s', (_n, event, expected) => {
+    expect(buildPushMessage(event)).toEqual(expected)
+  })
+
+  it('cắt body quá dài còn 180 ký tự kết thúc bằng …', () => {
+    const m = buildPushMessage({
+      type: 'announcement_new',
+      announcementId: 'n1',
+      title: 'x'.repeat(300)
+    })
+    expect(PUSH_BODY_MAX).toBe(180)
+    expect(m.body).toHaveLength(180)
+    expect(m.body.endsWith('…')).toBe(true)
+    expect(m.body.slice(0, 179)).toBe('x'.repeat(179))
+  })
+
+  it('không cắt body đúng 180 ký tự', () => {
+    const m = buildPushMessage({
+      type: 'announcement_new',
+      announcementId: 'n1',
+      title: 'x'.repeat(180)
+    })
+    expect(m.body).toHaveLength(180)
+    expect(m.body.endsWith('…')).toBe(false)
+  })
+})
+
+describe('pushSubscriptionSchema', () => {
+  const keys = { p256dh: 'BNcRd_-1', auth: 'tBHI' }
+  it('hợp lệ', () => {
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+        keys
+      }).success
+    ).toBe(true)
+  })
+  it('từ chối http', () => {
+    expect(
+      pushSubscriptionSchema.safeParse({ endpoint: 'http://push.example/x', keys }).success
+    ).toBe(false)
+  })
+  it('từ chối khóa có dấu', () => {
+    expect(
+      pushSubscriptionSchema.safeParse({
+        endpoint: 'https://p.example/x',
+        keys: { ...keys, p256dh: 'có dấu' }
+      }).success
+    ).toBe(false)
+  })
+  it('từ chối thiếu keys', () => {
+    expect(pushSubscriptionSchema.safeParse({ endpoint: 'https://p.example/x' }).success).toBe(
+      false
+    )
+  })
+  it('unsubscribe', () => {
+    expect(pushUnsubscribeSchema.safeParse({ endpoint: 'https://p.example/x' }).success).toBe(true)
+    expect(pushUnsubscribeSchema.safeParse({ endpoint: '' }).success).toBe(false)
+  })
+})

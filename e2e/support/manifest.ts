@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { AUTH_DIR, MANIFEST_PATH } from './env'
+
+// Sao chép từ apps/api/src/cli/e2e-manifest.ts (không import chéo gói).
+export type LaneCode = 'M' | 'T' | 'D' | 'W'
+
+export type E2eActor = { key: string; id: string; email: string; fullName: string }
+
+export type E2eLane = {
+  code: LaneCode
+  classId: string
+  className: string
+  roomName: string
+  areaName: string
+  gvcn: E2eActor
+  teacher: E2eActor
+  redFlag: E2eActor
+  discipline: E2eActor
+  studentResults: E2eActor
+  studentLeave: E2eActor
+  studentAdHoc: E2eActor
+  studentOffline: E2eActor
+  studentReset: E2eActor
+  longName: E2eActor
+  appealEvaluationId: string
+  offlineLeaveId: string
+}
+
+export type E2eManifest = {
+  createdAt: string
+  admin: E2eActor
+  guard: E2eActor
+  lanes: Partial<Record<LaneCode, E2eLane>>
+}
+
+const LANE_BY_PROJECT: Record<string, LaneCode> = {
+  mobile: 'M',
+  tablet: 'T',
+  desktop: 'D',
+  'webkit-mobile': 'W'
+}
+
+export function readManifest(): E2eManifest {
+  return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as E2eManifest
+}
+
+export function laneOf(projectName: string): E2eLane {
+  const code = LANE_BY_PROJECT[projectName]
+  if (!code) throw new Error(`Project "${projectName}" không có làn dữ liệu`)
+  const lane = readManifest().lanes[code]
+  if (!lane) throw new Error(`Manifest thiếu làn ${code}`)
+  return lane
+}
+
+export function authFile(actor: E2eActor): string {
+  return join(AUTH_DIR, `${actor.key}.json`)
+}
+
+export function allActors(m: E2eManifest): E2eActor[] {
+  const out: E2eActor[] = [m.admin, m.guard]
+  for (const lane of Object.values(m.lanes)) {
+    if (!lane) continue
+    out.push(
+      lane.gvcn,
+      lane.teacher,
+      lane.redFlag,
+      lane.discipline,
+      lane.studentResults,
+      lane.studentLeave,
+      lane.studentAdHoc,
+      lane.studentOffline,
+      lane.studentReset,
+      lane.longName
+    )
+  }
+  return out
+}
