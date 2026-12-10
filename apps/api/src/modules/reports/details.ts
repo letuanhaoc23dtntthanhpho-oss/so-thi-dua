@@ -1,17 +1,41 @@
 import { weekRangeUtc } from '@sotd/shared'
 import type { PrismaClient } from '../../lib/prisma'
 import { evaluationInclude } from '../scoring/evaluation-dto'
+import type { AuthUser } from '../../plugins/auth'
+import { scopeOf } from '../results/scope'
 import type { ReportDetailRow } from './excel'
 import { notDeletedOwnerWhere } from './reports.service'
 
-/** Mọi dòng điểm (cả Nhắc nhở) của tuần, trừ dòng thuộc lớp đã xóa (D-06). */
+/**
+ * Dòng điểm (cả Nhắc nhở) của tuần mà người xuất được xem (cùng phạm vi lớp như Tổng kết, D-61/D-80),
+ * trừ dòng thuộc lớp đã xóa (D-06). Học sinh không thấy tên người chấm (D-53).
+ */
 export async function loadReportDetails(
   prisma: PrismaClient,
-  weekStart: string
+  weekStart: string,
+  actor: AuthUser
 ): Promise<ReportDetailRow[]> {
   const { from, to } = weekRangeUtc(weekStart)
+  const scope = scopeOf(actor)
+  if (scope.kind === 'NONE') return []
+  const hideScorer = actor.role === 'STUDENT'
   const rows = await prisma.evaluation.findMany({
-    where: { createdAt: { gte: from, lt: to }, ...notDeletedOwnerWhere },
+    where: {
+      createdAt: { gte: from, lt: to },
+      AND: [
+        notDeletedOwnerWhere,
+        ...(scope.kind === 'CLASSES'
+          ? [
+              {
+                OR: [
+                  { classId: { in: scope.classIds } },
+                  { target: { classId: { in: scope.classIds } } }
+                ]
+              }
+            ]
+          : [])
+      ]
+    },
     include: evaluationInclude
   })
   const mapped = rows.map((r) => {
@@ -26,9 +50,9 @@ export async function loadReportDetails(
       maxScore: r.maxScore.toNumber(),
       deduction: r.deduction.toNumber(),
       note: r.note,
-      scorerName: r.scorerName,
+      scorerName: hideScorer ? null : r.scorerName,
       isReminder: r.source === 'REMINDER',
-      adjustedByAppeal: r.appeals.length > 0
+      adjustedByAppeal: r.appeals.some((a) => a.status === 'ACCEPTED')
     }
     return { id: r.id, detail }
   })

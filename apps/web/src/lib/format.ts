@@ -15,6 +15,11 @@ export function formatVnDateTime(iso: string): string {
   return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`
 }
 
+/** `dd/MM/yyyy` theo giờ Việt Nam. */
+export function formatVnDate(iso: string): string {
+  return formatVnDateTime(iso).slice(6)
+}
+
 const VN_SHORT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Ho_Chi_Minh',
   hour: '2-digit',

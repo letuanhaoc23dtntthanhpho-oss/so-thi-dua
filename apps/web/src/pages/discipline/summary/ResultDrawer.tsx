@@ -45,7 +45,7 @@ export function ResultDrawer({ id, onClose }: ResultDrawerProps) {
     >
       {q.isLoading || !q.data ? (
         q.isError ? (
-          <Alert type="error" message={errorMessage(q.error)} />
+          <Alert type="error" title={errorMessage(q.error)} />
         ) : (
           <Spin />
         )
@@ -173,7 +173,7 @@ function DetailBody({ detail }: { detail: ResultDetailDto }) {
           evidenceUrl={detail.evidenceUrl}
         />
       )}
-      {blockText && <Alert type="info" showIcon message={blockText} />}
+      {blockText && <Alert type="info" showIcon title={blockText} />}
     </Space>
   )
 }

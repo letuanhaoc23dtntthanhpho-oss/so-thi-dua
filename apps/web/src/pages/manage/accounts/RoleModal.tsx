@@ -88,7 +88,7 @@ export function RoleModal({
                   type="warning"
                   showIcon
                   style={{ marginBottom: 12 }}
-                  message={`${target.fullName} đang chủ nhiệm lớp ${ownedClasses.join(', ')}. Nếu đổi vai trò, các lớp này sẽ không còn GVCN.`}
+                  title={`${target.fullName} đang chủ nhiệm lớp ${ownedClasses.join(', ')}. Nếu đổi vai trò, các lớp này sẽ không còn GVCN.`}
                 />
               )}
               {role && (

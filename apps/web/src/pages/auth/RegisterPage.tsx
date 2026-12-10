@@ -4,6 +4,7 @@ import { AuthTitle } from '../../layouts/AuthLayout'
 import { Link, useNavigate } from 'react-router'
 import { PRIVACY_PATH, registerSchema } from '@sotd/shared'
 import { usePublicClasses, useRegister } from '../../api/auth'
+import { stripSpaces } from '../../lib/form-normalize'
 import { errorMessage } from '../../lib/errors'
 import { routeForUser } from '../../auth/route-for-user'
 import {
@@ -39,7 +40,7 @@ export function RegisterPage() {
       }
       profile = p.data
     }
-    const parsed = registerSchema.safeParse({ ...v, profile })
+    const parsed = registerSchema.safeParse({ ...v, fullName: v.fullName.trim(), profile })
     if (!parsed.success) {
       form.setFields(
         parsed.error.issues.map((i) => ({
@@ -62,7 +63,6 @@ export function RegisterPage() {
       form={form}
       name="register"
       layout="vertical"
-      requiredMark={false}
       initialValues={{ role: 'STUDENT' }}
       onFinish={onFinish}
     >
@@ -110,6 +110,7 @@ export function RegisterPage() {
       <Form.Item
         label="Email"
         name="email"
+        normalize={stripSpaces}
         rules={[
           { required: true, message: 'Vui lòng nhập email' },
           { type: 'email', message: 'Email không hợp lệ' }
@@ -133,6 +134,7 @@ export function RegisterPage() {
         valuePropName="checked"
         rules={[
           {
+            required: true,
             validator: (_, v: boolean | undefined) =>
               v
                 ? Promise.resolve()

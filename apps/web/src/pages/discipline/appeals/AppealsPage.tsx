@@ -123,7 +123,7 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="Bạn chỉ xem được hàng đợi — Giáo viên phụ trách nề nếp xử lý đề nghị."
+          title="Bạn chỉ xem được hàng đợi — Giáo viên phụ trách nề nếp xử lý đề nghị."
         />
       )}
       <SearchPanel<AppealFilters>

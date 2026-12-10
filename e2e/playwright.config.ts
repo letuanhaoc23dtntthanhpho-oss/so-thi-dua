@@ -78,6 +78,7 @@ export default defineConfig({
         FILE_URL_SECRET: 'e2e-file-url-secret-0123456789abcdef',
         SESSION_COOKIE_SECURE: 'false',
         TRUST_PROXY: 'false',
+        LOGIN_IP_LIMIT_MAX: '100000',
         APP_ORIGIN: BASE_URL
       }
     },

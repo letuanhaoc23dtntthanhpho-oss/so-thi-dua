@@ -106,6 +106,29 @@ it('đăng thông báo kèm file: tải lên từng file sau khi tạo; file sai
   expect(await screen.findByText('Đã đăng thông báo')).toBeInTheDocument()
 })
 
+it('làm mới danh sách sau khi tải tệp đính kèm xong', async () => {
+  let listCalls = 0
+  server.use(
+    http.get('*/api/v1/announcements', () => {
+      listCalls++
+      return HttpResponse.json({ items, total: items.length, unreadCount: 0 })
+    })
+  )
+  const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+  await user.click(await screen.findByRole('button', { name: /Tạo thông báo/ }))
+  await user.type(screen.getByLabelText('Tiêu đề'), 'T')
+  await user.type(screen.getByLabelText('Nội dung'), 'N')
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement
+  fireEvent.change(input, {
+    target: { files: [new File(['%PDF-1.4'], 'a.pdf', { type: 'application/pdf' })] }
+  })
+  await user.click(screen.getByRole('button', { name: 'Đăng' }))
+  await waitFor(() => expect(uploads).toHaveLength(1))
+  await screen.findByText('Đã đăng thông báo')
+  // 1 lần tải đầu + 1 sau khi tạo + 1 sau khi tải tệp
+  await waitFor(() => expect(listCalls).toBeGreaterThanOrEqual(3))
+})
+
 it('quá 5 file hoặc quá 10 MB bị từ chối phía client', async () => {
   const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
   await user.click(await screen.findByRole('button', { name: /Tạo thông báo/ }))

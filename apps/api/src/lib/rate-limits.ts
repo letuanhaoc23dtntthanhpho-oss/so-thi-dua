@@ -10,3 +10,14 @@ export function ipEmailKey(request: { ip: string; body?: unknown }): string {
   const email = (request.body as { email?: string } | undefined)?.email ?? ''
   return `${request.ip}|${normalizeEmail(email)}`
 }
+
+/** Trần đăng nhập theo IP (mọi email), bổ sung cho LOGIN_LIMIT theo IP + email. */
+export const LOGIN_IP_LIMIT = { max: 300, windowMs: 15 * 60_000 } as const
+export const VERIFY_EMAIL_LIMIT = { max: 20, timeWindow: '15 minutes' } as const
+export const RESEND_OTP_LIMIT = { max: 20, timeWindow: '15 minutes' } as const
+export const OTP_DAILY_WINDOW_MS = 24 * 3_600_000
+
+/** Khóa giới hạn theo (địa chỉ mạng + người dùng đang đăng nhập). */
+export function ipUserKey(request: { ip: string; user?: { id: string } | null }): string {
+  return `${request.ip}|${request.user?.id ?? ''}`
+}

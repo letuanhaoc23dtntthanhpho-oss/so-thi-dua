@@ -17,9 +17,15 @@ test('Cờ đỏ chấm phiếu trừ điểm: ảnh nén, hoàn tác; đối t�
   await drawer.getByRole('button', { name: 'Xem tiêu chí' }).click()
   const sheet = page.getByRole('dialog').last()
   await expect(sheet.getByText('Vệ sinh sạch sẽ').first()).toBeVisible()
-  await page.keyboard.press('Escape')
+  // Bấm nút đóng thay cho Escape: Escape gửi trước khi focus vào bảng tiêu chí sẽ đóng nhầm phiếu.
+  await page
+    .getByRole('dialog', { name: 'Tiêu chí chấm điểm' })
+    .getByRole('button', { name: 'Đóng', exact: true })
+    .first()
+    .click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
 
-  await drawer.getByRole('checkbox', { name: 'Chọn V1' }).check()
+  await drawer.getByRole('checkbox', { name: /\(V1\)/ }).check()
   await expect(drawer.getByTestId('total-deduction')).toHaveText('0,25')
   const save = drawer.getByRole('button', { name: 'Lưu phiếu' })
   await expect(save).toBeDisabled() // có trừ mà chưa có ảnh

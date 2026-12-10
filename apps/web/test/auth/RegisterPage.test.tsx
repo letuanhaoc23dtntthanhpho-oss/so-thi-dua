@@ -130,3 +130,25 @@ it('đăng ký thành công chuyển sang /xac-nhan-email và gửi acceptPrivac
     }
   })
 })
+
+it('đánh dấu * trường bắt buộc, SĐT học sinh không bắt buộc', async () => {
+  renderWithProviders(<RegisterPage />)
+  await screen.findByLabelText('Lớp')
+  for (const t of ['Họ tên', 'Lớp', 'Email', 'Mật khẩu', 'SĐT phụ huynh', 'Số CCCD / mã định danh']) {
+    expect(screen.getByText(t).closest('label')).toHaveClass('ant-form-item-required')
+  }
+  expect(screen.getByText('SĐT học sinh (không bắt buộc)').closest('label')).not.toHaveClass(
+    'ant-form-item-required'
+  )
+})
+
+it('CCCD và SĐT có khoảng trắng vẫn hợp lệ', async () => {
+  const { user } = renderWithProviders(<RegisterPage />)
+  await screen.findByLabelText('Lớp')
+  await user.type(screen.getByLabelText('Số CCCD / mã định danh'), '0220 1234 5678')
+  await user.type(screen.getByLabelText('SĐT phụ huynh'), '0912 345 678')
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  await screen.findByText('Vui lòng chọn lớp')
+  expect(screen.queryByText('Số CCCD gồm đúng 12 chữ số')).toBeNull()
+  expect(screen.queryByText('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0')).toBeNull()
+})

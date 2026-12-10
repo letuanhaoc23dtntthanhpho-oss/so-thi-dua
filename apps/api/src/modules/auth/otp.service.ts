@@ -81,7 +81,12 @@ export function createOtpService(deps: {
       })
       if (!otp) return 'no_code'
       if (otp.expiresAt.getTime() <= now.getTime()) return 'expired'
-      if (otp.attempts >= OTP_MAX_ATTEMPTS) return 'too_many_attempts'
+      // Giành một lượt thử nguyên tử TRƯỚC khi so sánh để request song song không vượt trần.
+      const claim = await prisma.emailOtp.updateMany({
+        where: { id: otp.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
+        data: { attempts: { increment: 1 } }
+      })
+      if (claim.count === 0) return 'too_many_attempts'
 
       const expected = Buffer.from(otp.codeHash, 'hex')
       const actual = hmac(code)
@@ -97,11 +102,13 @@ export function createOtpService(deps: {
         })
         return res.count === 1 ? 'ok' : 'no_code'
       }
-      const updated = await prisma.emailOtp.update({
+      const after = await prisma.emailOtp.findUnique({
         where: { id: otp.id },
-        data: { attempts: { increment: 1 } }
+        select: { attempts: true }
       })
-      return updated.attempts >= OTP_MAX_ATTEMPTS ? 'too_many_attempts' : 'invalid'
+      return (after?.attempts ?? OTP_MAX_ATTEMPTS) >= OTP_MAX_ATTEMPTS
+        ? 'too_many_attempts'
+        : 'invalid'
     }
   }
 }

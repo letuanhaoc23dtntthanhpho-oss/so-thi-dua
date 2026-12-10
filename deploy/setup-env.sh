@@ -6,7 +6,7 @@ set -euo pipefail
 
 FORCE=0; [ "${1:-}" = "--force" ] && FORCE=1
 if [ -f "$SOTD_ENV" ] && [ "$FORCE" = 0 ]; then
-  die "$SOTD_ENV đã tồn tại. Dùng --force để tạo lại (sẽ đổi mọi khóa/mật khẩu DB!)."
+  die "$SOTD_ENV đã tồn tại. Chỉ dùng --force khi CHƯA có dữ liệu: mật khẩu DB mới không áp vào DB cũ (API sẽ không vào được DB) và mọi phiên đăng nhập, liên kết file cũ mất hiệu lực."
 fi
 command -v openssl > /dev/null || die "Cần cài openssl"
 

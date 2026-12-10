@@ -44,7 +44,7 @@ export function AppealDrawer({ id, onClose }: AppealDrawerProps) {
     >
       {q.isLoading || !q.data ? (
         q.isError ? (
-          <Alert type="error" message={errorMessage(q.error)} />
+          <Alert type="error" title={errorMessage(q.error)} />
         ) : (
           <Spin />
         )
@@ -229,7 +229,7 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
         </Space>
       )}
       {open && !detail.canResolve && detail.submitter.id === me?.user.id && (
-        <Alert type="info" showIcon message="Đây là đề nghị bạn gửi — người khác sẽ xử lý" />
+        <Alert type="info" showIcon title="Đây là đề nghị bạn gửi — người khác sẽ xử lý" />
       )}
       {!open && <Typography.Text type="secondary">Đề nghị đã được xử lý.</Typography.Text>}
     </Space>

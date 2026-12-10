@@ -1,10 +1,11 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Alert, Button, Form, Input, Space } from 'antd'
 import { LockOutlined, MailOutlined } from '@ant-design/icons'
 import { AuthTitle } from '../../layouts/AuthLayout'
 import { Link, useNavigate } from 'react-router'
 import { App as AntdApp } from 'antd'
 import { useForgotPassword, useResetPassword } from '../../api/password'
+import { stripSpaces } from '../../lib/form-normalize'
 import { errorMessage } from '../../lib/errors'
 import { useNow } from '../../lib/use-now'
 
@@ -63,7 +64,6 @@ export function ForgotPasswordPage() {
       <Form<{ email: string }>
         name="forgot"
         layout="vertical"
-        requiredMark={false}
         onFinish={(v) => send(v.email.trim().toLowerCase())}
       >
         <AuthTitle>Quên mật khẩu</AuthTitle>
@@ -78,6 +78,7 @@ export function ForgotPasswordPage() {
         <Form.Item
           label="Email"
           name="email"
+          normalize={stripSpaces}
           rules={[
             { required: true, message: 'Vui lòng nhập email' },
             { type: 'email', message: 'Email không hợp lệ' }
@@ -96,7 +97,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <Form<ResetValues> name="reset" layout="vertical" requiredMark={false} onFinish={onReset}>
+    <Form<ResetValues> name="reset" layout="vertical" onFinish={onReset}>
       <AuthTitle>Quên mật khẩu</AuthTitle>
       <Alert
         type="success"
@@ -122,10 +123,11 @@ export function ForgotPasswordPage() {
       )}
       <Form.Item
         label="Mã 6 chữ số"
+        required
         validateStatus={codeError ? 'error' : undefined}
         help={codeError ? 'Mã gồm 6 chữ số' : undefined}
       >
-        <Input.OTP length={6} autoFocus inputMode="numeric" value={code} onChange={setCode} />
+        <Input.OTP length={6} autoFocus inputMode="numeric" value={code} onChange={(v) => setCode(stripSpaces(v) ?? '')} />
       </Form.Item>
       <Form.Item
         label="Mật khẩu mới"

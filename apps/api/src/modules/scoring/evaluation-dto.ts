@@ -1,4 +1,9 @@
-import { EDIT_WINDOW_MS, type EvaluationDetails, type EvaluationRowDto } from '@sotd/shared'
+import {
+  EDIT_WINDOW_MS,
+  isAppealWindowOpen,
+  type EvaluationDetails,
+  type EvaluationRowDto
+} from '@sotd/shared'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { AuthUser } from '../../plugins/auth'
 import { capabilitiesOf } from '../auth/auth-user'
@@ -9,7 +14,8 @@ export const evaluationInclude = {
   target: { include: { class: classSel } },
   class: true,
   criterion: { select: { sortOrder: true } },
-  appeals: { where: { status: 'ACCEPTED' }, select: { id: true }, take: 1 }
+  // Mọi đề nghị (mọi trạng thái): có đề nghị ⇒ người chấm không tự sửa được (khớp patch).
+  appeals: { select: { id: true, status: true } }
 } satisfies Prisma.EvaluationInclude
 
 export type EvaluationWithTarget = Prisma.EvaluationGetPayload<{
@@ -39,11 +45,14 @@ export function toEvaluationRowDto(
   now: Date
 ): EvaluationRowDto {
   const mine = row.scorerId !== null && row.scorerId === viewer.id
-  const adjustedByAppeal = row.appeals.length > 0
+  const adjustedByAppeal = row.appeals.some((a) => a.status === 'ACCEPTED')
   const caps = capabilitiesOf(viewer)
   const canEdit =
     caps.editAnyScore ||
-    (mine && now.getTime() - row.createdAt.getTime() < EDIT_WINDOW_MS && !adjustedByAppeal)
+    (mine &&
+      now.getTime() - row.createdAt.getTime() < EDIT_WINDOW_MS &&
+      isAppealWindowOpen(row.createdAt, now) &&
+      row.appeals.length === 0)
   return {
     id: row.id,
     batchId: row.batchId,

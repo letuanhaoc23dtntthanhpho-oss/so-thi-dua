@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
+import { App as AntdApp } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import { ME_KEY, useLogout, useMe, type MeResponse } from '../api/auth'
 import { disablePush, syncPushSubscription } from '../lib/push'
@@ -14,6 +15,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
+  const { message } = AntdApp.useApp()
   const { data, isPending } = useMe()
   const { mutateAsync: doLogout } = useLogout()
 
@@ -22,9 +24,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc])
   const logout = useCallback(async () => {
     // D-57: gỡ subscription của thiết bị này trước khi xóa phiên.
-    await disablePush()
-    await doLogout()
-  }, [doLogout])
+    try {
+      await disablePush()
+    } catch {
+      /* không chặn đăng xuất */
+    }
+    try {
+      await doLogout()
+    } catch {
+      // Trạng thái cục bộ đã được xóa (onSettled); báo phiên trên máy chủ chưa kết thúc.
+      void message.warning('Đã đăng xuất trên thiết bị này nhưng chưa kết nối được máy chủ')
+    }
+  }, [doLogout, message])
 
   const userId = data?.user.id
   const verified = data?.user.emailVerifiedAt != null

@@ -177,10 +177,27 @@ export function createCriteriaService(deps: { prisma: PrismaClient }) {
           const { levels, ...rest } = input
           await tx.criterion.update({ where: { id }, data: rest })
           if (levels !== undefined) {
-            await tx.deductionLevel.deleteMany({ where: { criterionId: id } })
-            if (levels.length > 0) {
-              await tx.deductionLevel.createMany({ data: levelData(levels, id) })
+            // Cập nhật theo id để phiếu đang mở không mất mức; mức không có id thì tạo mới.
+            const existing = await tx.deductionLevel.findMany({
+              where: { criterionId: id },
+              select: { id: true }
+            })
+            const known = new Set(existing.map((l) => l.id))
+            const data = levelData(levels, id)
+            const keep = new Set<string>()
+            for (const [i, l] of levels.entries()) {
+              const { criterionId: _c, ...fields } = data[i]!
+              if (l.id && known.has(l.id) && !keep.has(l.id)) {
+                keep.add(l.id)
+                await tx.deductionLevel.update({ where: { id: l.id }, data: fields })
+              } else {
+                const made = await tx.deductionLevel.create({ data: data[i]! })
+                keep.add(made.id)
+              }
             }
+            await tx.deductionLevel.deleteMany({
+              where: { criterionId: id, id: { notIn: [...keep] } }
+            })
           }
           return tx.criterion.findUniqueOrThrow({ where: { id }, include: criterionInclude })
         })

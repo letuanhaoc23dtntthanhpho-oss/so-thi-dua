@@ -76,7 +76,7 @@ describe('toEvaluationRowDto', () => {
     expect(toEvaluationRowDto(s.row, await s.viewer(s.scorer.user.id), edge).canEdit).toBe(true)
   })
 
-  it('adjustedByAppeal: chỉ đề nghị ACCEPTED khóa người chấm; Admin vẫn sửa được (D-52)', async () => {
+  it('adjustedByAppeal chỉ khi ACCEPTED; mọi đề nghị (cả OPEN/REJECTED) khóa người chấm; Admin vẫn sửa được (D-52, D-118)', async () => {
     const s = await setup()
     const reload = () =>
       prisma.evaluation.findUniqueOrThrow({ where: { id: s.row.id }, include: evaluationInclude })
@@ -88,7 +88,7 @@ describe('toEvaluationRowDto', () => {
       resolutionNote: 'Không đổi'
     })
     const open = toEvaluationRowDto(await reload(), await s.viewer(s.scorer.user.id), NOW)
-    expect(open).toMatchObject({ adjustedByAppeal: false, canEdit: true })
+    expect(open).toMatchObject({ adjustedByAppeal: false, canEdit: false })
 
     await createAppeal(prisma, {
       evaluationId: s.row.id,

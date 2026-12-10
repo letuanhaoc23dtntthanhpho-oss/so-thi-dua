@@ -107,4 +107,24 @@ describe('otp service', () => {
     expect(await otp.verify(u.id, code)).toBe('no_code')
     expect(await otp.verify(u.id, code, 'RESET_PASSWORD')).toBe('ok')
   })
+  it('nhập sai song song không vượt quá 5 lượt thử', async () => {
+    const u = await unverified()
+    await otp.issue(u)
+    const code = mailer.lastCodeFor(u.email)!
+    const wrong = code === '000000' ? '111111' : '000000'
+    const results = await Promise.all(Array.from({ length: 20 }, () => otp.verify(u.id, wrong)))
+    const row = await prisma.emailOtp.findFirstOrThrow({ where: { userId: u.id } })
+    expect(row.attempts).toBe(5)
+    expect(results.filter((r) => r === 'invalid').length).toBeLessThanOrEqual(5)
+    expect(await otp.verify(u.id, code)).toBe('too_many_attempts')
+  })
+
+  it('mã đúng ở lần thử thứ 5 vẫn được chấp nhận', async () => {
+    const u = await unverified()
+    await otp.issue(u)
+    const code = mailer.lastCodeFor(u.email)!
+    const wrong = code === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 4; i++) expect(await otp.verify(u.id, wrong)).toBe('invalid')
+    expect(await otp.verify(u.id, code)).toBe('ok')
+  })
 })

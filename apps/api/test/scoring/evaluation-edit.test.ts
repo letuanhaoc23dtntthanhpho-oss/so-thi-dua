@@ -1,26 +1,29 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
-import { createTestApp } from '../helpers/app'
+import { createTestApp, type TestClock } from '../helpers/app'
 import { anonApi, createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 import { createAppeal, createBatch, createEvaluation, makeTarget } from '../helpers/factories'
 import { jpegBase64 } from '../helpers/images'
+import { NO_VIOLATION_NOTE } from '@sotd/shared'
 import type { PrismaClient } from '../../src/lib/prisma'
 import type { InMemoryStorage } from '../../src/lib/storage'
 
 let app: FastifyInstance
 let prisma: PrismaClient
 let storage: InMemoryStorage
+let clock: TestClock
 
 beforeAll(async () => {
-  ;({ app, prisma, storage } = await createTestApp())
+  ;({ app, prisma, storage, clock } = await createTestApp())
 })
 afterAll(async () => {
   await app.close()
 })
 beforeEach(async () => {
   await resetDb(prisma)
+  clock.set('2026-12-09T02:00:00Z')
   storage.afterPut = undefined
   storage.failPutAt = undefined
   await storage.deleteMany(storage.keys())
@@ -51,6 +54,7 @@ async function mine(createdAt = new Date('2026-12-09T01:00:00Z'), extra = {}) {
     maxScore: 5,
     details,
     createdAt,
+    photoKeys: ['evaluations/2026/12/base.jpg'],
     ...extra
   })
   return { me, ev }
@@ -159,13 +163,23 @@ describe('PATCH /evaluations/:id', () => {
     expect(r3.statusCode).toBe(200)
   })
 
-  it('locks the scorer out of a row with an ACCEPTED appeal (D-52); admin and OPEN appeals unaffected', async () => {
+  it('locks the scorer out of a row with an OPEN appeal; admin still allowed', async () => {
     const { me, ev } = await mine()
     await createAppeal(prisma, { evaluationId: ev.id })
     const open = await me.api.patch(`/evaluations/${ev.id}`, set(4))
-    expect(open.statusCode).toBe(200)
+    expect(open.statusCode).toBe(403)
+    expect(open.json().error.code).toBe('appeal_locked')
+    // Nút Sửa trên giao diện khớp với khóa phía máy chủ.
+    const hist = await me.api.get('/scoring/history?from=2026-12-07&to=2026-12-09&page=1')
+    expect(hist.json().items[0]).toMatchObject({ adjustedByAppeal: false, canEdit: false })
+    const admin = await createActor(app, prisma, { role: 'ADMIN' })
+    expect((await admin.api.patch(`/evaluations/${ev.id}`, set(4))).statusCode).toBe(200)
+  })
 
-    await prisma.appeal.deleteMany({ where: { evaluationId: ev.id } })
+  it('locks the scorer out of a row with an ACCEPTED appeal (D-52); admin unaffected', async () => {
+    const { me, ev } = await mine()
+    const edited = await me.api.patch(`/evaluations/${ev.id}`, set(4))
+    expect(edited.statusCode).toBe(200)
     await createAppeal(prisma, {
       evaluationId: ev.id,
       status: 'ACCEPTED',
@@ -185,6 +199,65 @@ describe('PATCH /evaluations/:id', () => {
     const hist = await me.api.get('/scoring/history?from=2026-12-07&to=2026-12-09&page=1')
     expect(hist.statusCode).toBe(200)
     expect(hist.json().items[0]).toMatchObject({ adjustedByAppeal: true, canEdit: false })
+  })
+
+  it('blocks the scorer once the appeal window closed (even within 24h), or after a REJECTED appeal', async () => {
+    const late = await mine(new Date('2026-12-06T16:00:00Z')) // CN 23:00 giờ VN
+    clock.set('2026-12-06T17:30:00Z') // T2 00:30 giờ VN, chưa đủ 24h
+    const r = await late.me.api.patch(`/evaluations/${late.ev.id}`, set(1))
+    expect(r.statusCode).toBe(403)
+    expect(r.json().error.code).toBe('appeal_window_closed')
+    const admin = await createActor(app, prisma, { role: 'ADMIN' })
+    expect((await admin.api.patch(`/evaluations/${late.ev.id}`, set(1))).statusCode).toBe(200)
+
+    clock.set('2026-12-09T02:00:00Z')
+    const { me, ev } = await mine()
+    await createAppeal(prisma, {
+      evaluationId: ev.id,
+      status: 'REJECTED',
+      resolutionNote: 'Giữ nguyên',
+      resolvedAt: new Date()
+    })
+    const rej = await me.api.patch(`/evaluations/${ev.id}`, set(1))
+    expect(rej.statusCode).toBe(403)
+    expect(rej.json().error.code).toBe('appeal_locked')
+  })
+
+  it('D-95: edit leaving a deduction without photos is rejected; SKIP note cleared', async () => {
+    const { me, ev } = await mine(undefined, { photoKeys: [], note: NO_VIOLATION_NOTE })
+    const r = await me.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 1 }]
+    })
+    expect(r.statusCode).toBe(400)
+    expect(r.json().error.code).toBe('photos_required')
+    const ok = await me.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 1 }],
+      image: jpegBase64()
+    })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.json().note).toBeNull()
+    const back = await me.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 0 }]
+    })
+    expect(back.statusCode).toBe(200)
+  })
+
+  it('admin edit keeps appeal adjustment unless levels/extra actually change', async () => {
+    const adj = { ...details, adjustment: { newScore: 4.5, appealId: randomUUID() } }
+    const { ev } = await mine(undefined, { details: adj, score: 4.5, deduction: 0.5 })
+    const admin = await createActor(app, prisma, { role: 'ADMIN' })
+    const note = await admin.api.patch(`/evaluations/${ev.id}`, { note: 'ghi chú' })
+    expect(note.json()).toMatchObject({ score: 4.5 })
+    expect(note.json().details.adjustment.newScore).toBe(4.5)
+    const same = await admin.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 0 }]
+    })
+    expect(same.json()).toMatchObject({ score: 4.5 })
+    const changed = await admin.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 1 }]
+    })
+    expect(changed.json()).toMatchObject({ score: 4, deduction: 1 })
+    expect(changed.json().details.adjustment).toBeUndefined()
   })
 
   it('replaces the photo and keeps the old one while another row still uses it', async () => {

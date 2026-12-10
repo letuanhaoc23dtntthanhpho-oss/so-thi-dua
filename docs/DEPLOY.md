@@ -12,14 +12,14 @@ Internet ──80/443──> web (Caddy: HTTPS tự động, phục vụ web tĩ
 
 Trên VPS (`/srv/sotd/`):
 
-| Đường dẫn   | Nội dung                                            |
-| ----------- | --------------------------------------------------- |
-| `app`       | liên kết tới bản đang chạy (`releases/<thời điểm>`) |
-| `releases/` | 5 bản gần nhất (mã nguồn dùng để build)             |
-| `.env`      | cấu hình + bí mật, `chmod 600`, chỉ nằm trên VPS    |
-| `files/`    | kho file (`STORAGE_DIR`, D-23)                      |
-| `backups/`  | sao lưu hằng đêm (giữ 14 bản)                       |
-| `caddy/`    | dữ liệu chứng chỉ HTTPS                             |
+| Đường dẫn   | Nội dung                                                                        |
+| ----------- | ------------------------------------------------------------------------------- |
+| `app`       | liên kết tới bản đang chạy (`releases/<thời điểm>`)                             |
+| `releases/` | 5 bản gần nhất (mã nguồn dùng để build)                                         |
+| `.env`      | cấu hình + bí mật, `chmod 600`, chỉ nằm trên VPS                                |
+| `files/`    | kho file (`STORAGE_DIR`, D-23)                                                  |
+| `backups/`  | sao lưu hằng đêm (giữ 14 bản) + bản trước deploy/khôi phục `*-pre` (giữ 10 bản) |
+| `caddy/`    | dữ liệu chứng chỉ HTTPS                                                         |
 
 Image: `sotd-api` (`apps/api/Dockerfile`), `sotd-web` (`docker/web/Dockerfile`, Caddy + web đã build). Web gọi API bằng đường dẫn tương đối `/api/v1`, nên cùng tên miền là chạy được.
 
@@ -27,7 +27,7 @@ Image: `sotd-api` (`apps/api/Dockerfile`), `sotd-web` (`docker/web/Dockerfile`, 
 
 1. Làm xong `VPS_SETUP.md` (DNS trỏ về VPS, Docker, thư mục `/srv/sotd`).
 2. Trên máy bạn: sao chép `deploy/.deploy.local.example.ps1` thành `deploy/.deploy.local.ps1`, điền địa chỉ máy chủ, cổng, tài khoản và khóa SSH (file thật bị `.gitignore`, không đưa lên repo).
-3. Chạy `.\deploy\deploy.ps1` một lần: nó đưa mã lên `/srv/sotd/incoming` rồi dừng với thông báo thiếu `.env`. Trên VPS chạy:
+3. Chạy `.\deploy\deploy.ps1` một lần: nó đưa mã lên `/srv/sotd/incoming` rồi **dừng có chủ đích** với thông báo thiếu `.env` (lần đầu báo lỗi là bình thường). Trên VPS chạy:
    ```bash
    bash /srv/sotd/incoming/deploy/setup-env.sh   # hỏi tên miền, email, mật khẩu Quản trị/Hiệu trưởng/demo (nhập ẩn)
    ```
@@ -60,11 +60,14 @@ Image giữ đủ `node_modules` (gồm Prisma CLI và `tsx`) nên mọi lệnh 
 
 ## 4. Cập nhật phiên bản
 
-Trên máy bạn: `.\deploy\deploy.ps1` (mặc định `HEAD`) hoặc `.\deploy\deploy.ps1 -Ref <nhánh|commit>`. Script: `git archive` → `scp` → trên VPS: sao lưu → build → `prisma migrate deploy` → khởi động → chờ `/api/v1/health` tối đa 90 giây. Lỗi thì dựng lại image cũ và in hướng dẫn khôi phục DB (migration đã chạy **không** tự hoàn tác).
+Trên máy bạn: `.\deploy\deploy.ps1` (mặc định `HEAD`) hoặc `.\deploy\deploy.ps1 -Ref <nhánh|commit>`. Script: `git archive` (chỉ phần đã commit — có thay đổi chưa commit thì cảnh báo) → `scp` → trên VPS: sao lưu `*-pre` (không sao lưu được thì dừng, chưa đổi gì) → build → `prisma migrate deploy` → khởi động → chờ `/api/v1/health` tối đa 90 giây → kiểm tra Caddyfile hợp lệ và container web còn chạy. Lỗi thì dựng lại image cũ và in hướng dẫn khôi phục DB (migration đã chạy **không** tự hoàn tác).
+
+Deploy chạy tách khỏi phiên ssh (`remote-run.sh`): rớt mạng giữa chừng thì VPS vẫn làm tiếp; xem lại bằng `tail -f /srv/sotd/incoming/sotd-<thời điểm>.log`. Deploy, sao lưu và khôi phục dùng chung khóa `/srv/sotd/.ops.lock` nên không chạy chồng nhau.
 
 ## 5. Sao lưu và khôi phục
 
-- Tự động 02:00 hằng đêm (`backup.sh`): `sotd-db-<ts>.dump` (pg_dump `-Fc`) + `sotd-files-<ts>.tar.gz`, giữ 14 bản. Log: `/srv/sotd/backups/backup.log`.
+- Tự động 02:00 hằng đêm (`backup.sh`): `sotd-db-<ts>.dump` (pg_dump `-Fc`) + `sotd-files-<ts>.tar.gz`, giữ 14 bản (14 ngày). Bản tự tạo trước mỗi deploy/khôi phục có đuôi `-pre`, giữ riêng 10 bản nên deploy nhiều lần không đẩy bản hằng đêm ra. Log: `/srv/sotd/backups/backup.log`.
+- Khôi phục thật bị lỗi giữa chừng: script in đường dẫn bản `-pre` vừa tạo và lệnh để quay lại trạng thái trước khi khôi phục.
 - Tải về máy mỗi tuần: `.\deploy\pull-backup.ps1` (lưu vào thư mục chỉ định bằng `-Dest`; nên để ngoài thư mục mã nguồn).
 - Thử khôi phục không đụng dữ liệu thật: `bash /srv/sotd/app/deploy/restore.sh --test /srv/sotd/backups/sotd-db-<ts>.dump`.
 - Khôi phục thật: `bash /srv/sotd/app/deploy/restore.sh <file.dump>` — phải gõ `KHOI PHUC`; script tự sao lưu trạng thái hiện tại trước, giữ thư mục files cũ dưới tên `files.before-restore-<ts>`.

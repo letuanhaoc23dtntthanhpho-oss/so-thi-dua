@@ -1,3 +1,4 @@
+import { BOTTOM_NAV_HEIGHT } from './layout-constants'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
@@ -20,7 +21,7 @@ import {
 } from './nav-items'
 
 const MAX_BOTTOM = 5
-const BAR_HEIGHT = 56
+const BAR_HEIGHT = BOTTOM_NAV_HEIGHT
 
 /** Link bỏ qua điều hướng: ẩn ngoài màn hình tới khi nhận focus bàn phím. */
 function SkipLink() {

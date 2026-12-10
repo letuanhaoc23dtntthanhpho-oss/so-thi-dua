@@ -1,4 +1,5 @@
 import { DatePicker, Form, Input, Radio, Select } from 'antd'
+import { stripSpaces } from '../../lib/form-normalize'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
   ETHNICITIES,
@@ -41,9 +42,9 @@ export function parseProfileForm(
     gender: v.gender,
     dateOfBirth: v.dateOfBirth ? v.dateOfBirth.format(DAY) : '',
     ethnicity: v.ethnicity ?? '',
-    nationalId: (v.nationalId ?? '').trim(),
-    phone: (v.phone ?? '').trim(),
-    parentPhone: (v.parentPhone ?? '').trim()
+    nationalId: stripSpaces(v.nationalId) ?? '',
+    phone: stripSpaces(v.phone) ?? '',
+    parentPhone: stripSpaces(v.parentPhone) ?? ''
   })
   if (res.success) return { ok: true, data: res.data }
   return {
@@ -105,29 +106,32 @@ export function StudentProfileFields({ prefix = [] }: { prefix?: string[] }) {
       <Form.Item
         label="Số CCCD / mã định danh"
         name={n('nationalId')}
+        normalize={stripSpaces}
         rules={[
           { required: true, message: 'Vui lòng nhập số CCCD' },
           { pattern: NATIONAL_ID_RE, message: 'Số CCCD gồm đúng 12 chữ số' }
         ]}
       >
-        <Input inputMode="numeric" maxLength={12} />
+        <Input inputMode="numeric" maxLength={16} />
       </Form.Item>
       <Form.Item
         label="SĐT học sinh (không bắt buộc)"
         name={n('phone')}
+        normalize={stripSpaces}
         rules={[{ pattern: PHONE_RE, message: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0' }]}
       >
-        <Input inputMode="tel" maxLength={10} />
+        <Input inputMode="tel" maxLength={14} />
       </Form.Item>
       <Form.Item
         label="SĐT phụ huynh"
         name={n('parentPhone')}
+        normalize={stripSpaces}
         rules={[
           { required: true, message: 'Vui lòng nhập SĐT phụ huynh' },
           { pattern: PHONE_RE, message: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0' }
         ]}
       >
-        <Input inputMode="tel" maxLength={10} />
+        <Input inputMode="tel" maxLength={14} />
       </Form.Item>
     </>
   )

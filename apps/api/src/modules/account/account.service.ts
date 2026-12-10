@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from '../../lib/password'
 import type { PrismaClient } from '../../lib/prisma'
 import type { AuthUser } from '../../plugins/auth'
 import type { SessionService } from '../auth/session.service'
+import { assertNotLastAdmin, lockAdmins } from './last-admin'
 import { releaseRoles } from './release-roles'
 
 /** Xóa mềm tài khoản + giải phóng chức vụ (dùng chung cho tự xóa và Admin xóa). Gọi trong transaction; sau đó gọi sessions.revokeAll. */
@@ -71,7 +72,15 @@ export function createAccountService(deps: {
       if (!(await verifyPassword(row.passwordHash, password))) {
         throw new HttpError(400, 'invalid_password', 'Mật khẩu không đúng')
       }
-      await prisma.$transaction((tx) => softDeleteAccount(tx, user.id, clock.now()))
+      await prisma.$transaction(async (tx) => {
+        await lockAdmins(tx)
+        const me = await tx.user.findUniqueOrThrow({
+          where: { id: user.id },
+          select: { id: true, role: true, lockedAt: true, deletedAt: true }
+        })
+        await assertNotLastAdmin(tx, me)
+        await softDeleteAccount(tx, user.id, clock.now())
+      })
       await sessions.revokeAll(user.id)
     }
   }

@@ -84,4 +84,12 @@ describe('GET /files/*', () => {
       "filename*=UTF-8''B%C3%A0i%20t%E1%BA%ADp%201.pdf"
     )
   })
+
+  it('đổi tên tải về (name) làm chữ ký sai ⇒ 403', async () => {
+    const u = ctx.storage.signGetUrl(KEY, { downloadName: 'a.pdf' })
+    expect((await call(u)).statusCode).toBe(200)
+    expect((await call(u.replace('name=a.pdf', 'name=b.pdf'))).statusCode).toBe(403)
+    expect((await call(u.replace(/&name=.*/, ''))).statusCode).toBe(403)
+    expect((await call(url + '&name=x.pdf')).statusCode).toBe(403)
+  })
 })

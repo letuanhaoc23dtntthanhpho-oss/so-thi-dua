@@ -40,6 +40,24 @@ const open = (onDone = vi.fn()) =>
 const pick = (user: ReturnType<typeof open>['user']) =>
   user.upload(screen.getByLabelText('Chọn file Excel', { selector: 'input' }), xlsx())
 
+it('file quá 2 MB bị từ chối phía client, không gọi preview', async () => {
+  setViewport(1440)
+  let called = false
+  server.use(
+    http.post('*/api/v1/import/targets/preview', () => {
+      called = true
+      return HttpResponse.json(clean)
+    })
+  )
+  const { user } = open()
+  await user.upload(
+    screen.getByLabelText('Chọn file Excel', { selector: 'input' }),
+    new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.xlsx')
+  )
+  expect(await screen.findByText(/tối đa 2 MB/)).toBeInTheDocument()
+  expect(called).toBe(false)
+})
+
 it('có lỗi: hiện bảng Dòng | Nội dung và nút Nhập tắt', async () => {
   setViewport(1440)
   setup({ ...clean, errors: [{ row: 3, message: 'Trùng với dòng 2' }] })

@@ -22,7 +22,11 @@ describe('quên mật khẩu / đặt lại bằng mã', () => {
     await app.close()
   })
 
-  const forgot = (email: string) => anonApi(app).post('/auth/password/forgot', { email })
+  const forgot = async (email: string) => {
+    const res = await anonApi(app).post('/auth/password/forgot', { email })
+    await new Promise((r) => setTimeout(r, 150)) // thư gửi nền
+    return res
+  }
   const reset = (email: string, code: string, newPassword = 'moi12345') =>
     anonApi(app).post('/auth/password/reset', { email, code, newPassword })
 
@@ -37,6 +41,14 @@ describe('quên mật khẩu / đặt lại bằng mã', () => {
     clock.advance(OTP_RESEND_MS)
     expect((await forgot('an@truong.vn')).statusCode).toBe(204)
     expect(mailer.sent).toHaveLength(2)
+  })
+
+  it('forgot: lỗi gửi thư không làm 500 (vẫn 204)', async () => {
+    await createUser(prisma, { email: 'an@truong.vn' })
+    mailer.send = async () => {
+      throw new Error('smtp down')
+    }
+    expect((await forgot('an@truong.vn')).statusCode).toBe(204)
   })
 
   it('forgot: không lộ tài khoản — email lạ / khóa / chưa xác nhận đều 204, không thư', async () => {

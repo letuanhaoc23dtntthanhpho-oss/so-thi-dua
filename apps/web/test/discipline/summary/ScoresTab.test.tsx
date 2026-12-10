@@ -188,7 +188,7 @@ it('GV nề nếp: Sửa gửi PATCH', async () => {
     route: '/ne-nep/tong-ket/chi-tiet'
   })
   await user.click(await screen.findByRole('button', { name: 'Sửa' }))
-  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
+  await user.click(await screen.findByRole('checkbox', { name: /\(V1\)/ }))
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() =>
     expect(patch).toEqual({

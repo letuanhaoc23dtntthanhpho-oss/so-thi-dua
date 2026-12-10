@@ -58,7 +58,7 @@ async function addPhotos(user: ReturnType<typeof setup>['user'], n = 1) {
 
 it('chọn V1 một lần ⇒ đã trừ 0,25 / 10 và Tổng trừ 0,25; bỏ chọn ⇒ về 0', async () => {
   const { user } = setup()
-  const box = await screen.findByRole('checkbox', { name: 'Chọn V1' })
+  const box = await screen.findByRole('checkbox', { name: /\(V1\)/ })
   await user.click(box)
   await waitFor(() =>
     expect(screen.getByTestId('deducted-k1')).toHaveTextContent('đã trừ 0,25 / 10')
@@ -71,7 +71,7 @@ it('chọn V1 một lần ⇒ đã trừ 0,25 / 10 và Tổng trừ 0,25; bỏ c
 
 it('có trừ mà chưa ảnh ⇒ Lưu phiếu tắt; có ảnh ⇒ gửi SCORE đủ mức', async () => {
   const { user, batches, onSaved } = setup()
-  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V2' }))
+  await user.click(await screen.findByRole('checkbox', { name: /\(V2\)/ }))
   const save = await screen.findByRole('button', { name: 'Lưu phiếu' })
   expect(save).toBeDisabled()
   await addPhotos(user)

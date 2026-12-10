@@ -126,7 +126,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(pushRoutes({ prisma: deps.prisma, push: deps.push, clock: deps.clock }), {
     prefix: '/api/v1'
   })
-  await app.register(authRoutes({ env: deps.env, auth }), { prefix: '/api/v1' })
+  await app.register(authRoutes({ env: deps.env, auth, clock: deps.clock }), { prefix: '/api/v1' })
   await app.register(accountRoutes({ auth, account }), { prefix: '/api/v1' })
   await app.register(publicRoutes(deps), { prefix: '/api/v1' })
   await app.register(

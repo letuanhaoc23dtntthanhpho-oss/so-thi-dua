@@ -30,7 +30,7 @@ const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
 
 export function TimetableGridEditor(props: TimetableGridEditorProps) {
   const teachers = useTimetableTeachers(true)
-  if (teachers.error) return <Alert type="error" message={errorMessage(teachers.error)} />
+  if (teachers.error) return <Alert type="error" title={errorMessage(teachers.error)} />
   if (!teachers.data) return <Skeleton active />
   return <Editor {...props} teachers={teachers.data} />
 }
@@ -145,7 +145,7 @@ function Editor({
         copy từ Excel hoặc Google Sheets bằng Ctrl+V.
       </Typography.Text>
       {errorCount > 0 && (
-        <Alert type="error" showIcon message={`Còn ${errorCount} ô lỗi — sửa trước khi lưu.`} />
+        <Alert type="error" showIcon title={`Còn ${errorCount} ô lỗi — sửa trước khi lưu.`} />
       )}
       <div style={styles.frame}>
         <table

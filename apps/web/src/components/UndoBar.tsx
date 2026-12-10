@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Alert, Button } from 'antd'
+import { Alert, Button, Grid } from 'antd'
+import { BOTTOM_NAV_HEIGHT } from '../layouts/layout-constants'
 
 export interface UndoBarProps {
   count: number
@@ -14,6 +15,7 @@ export interface UndoBarProps {
 export function UndoBar({ count, onUndo, onClose, durationMs = 10_000, message }: UndoBarProps) {
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  const mobile = !Grid.useBreakpoint().md
   useEffect(() => {
     const t = setTimeout(() => closeRef.current(), durationMs)
     return () => clearTimeout(t)
@@ -32,7 +34,8 @@ export function UndoBar({ count, onUndo, onClose, durationMs = 10_000, message }
         position: 'fixed',
         left: 16,
         right: 16,
-        bottom: 16,
+        // Trên mobile nằm trên thanh điều hướng dưới.
+        bottom: mobile ? `calc(${BOTTOM_NAV_HEIGHT + 16}px + env(safe-area-inset-bottom))` : 16,
         zIndex: 1100,
         maxWidth: 560,
         margin: '0 auto'

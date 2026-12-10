@@ -65,9 +65,12 @@ export function useDeleteAnnouncement() {
 
 /** Tải một tệp đính kèm lên thông báo (mỗi lần một tệp). */
 export function useUploadAnnouncementAttachment() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, file }: { id: string; file: File }) =>
-      apiUpload<AnnouncementDto>(`/announcements/${id}/attachments`, file)
+      apiUpload<AnnouncementDto>(`/announcements/${id}/attachments`, file),
+    // Danh sách đã được làm mới trước khi tệp tải lên xong: làm mới lại sau mỗi lần tải.
+    onSettled: () => qc.invalidateQueries({ queryKey: ANNOUNCEMENTS_KEY })
   })
 }
 

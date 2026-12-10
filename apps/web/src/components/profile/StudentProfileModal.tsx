@@ -131,7 +131,6 @@ export function StudentProfileModal({
         <Form<ProfileFormValues>
           form={form}
           layout="vertical"
-          requiredMark={false}
           preserve={false}
           initialValues={profile ? profileFormValues(profile) : {}}
           onFinish={(v) => void onSave(v)}
@@ -160,11 +159,11 @@ export function StudentProfileModal({
       {query.isLoading ? (
         <Skeleton active />
       ) : query.error ? (
-        <Alert type="error" showIcon message={errorMessage(query.error)} />
+        <Alert type="error" showIcon title={errorMessage(query.error)} />
       ) : profile ? (
         <ProfileDescriptions profile={profile} />
       ) : (
-        <Alert type="info" showIcon message="Học sinh chưa có hồ sơ." />
+        <Alert type="info" showIcon title="Học sinh chưa có hồ sơ." />
       )}
     </Shell>
   )

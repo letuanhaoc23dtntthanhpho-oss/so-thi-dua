@@ -12,7 +12,7 @@ export type ReportDetailRow = {
   maxScore: number
   deduction: number
   note: string | null
-  scorerName: string
+  scorerName: string | null
   isReminder: boolean
   adjustedByAppeal: boolean
 }

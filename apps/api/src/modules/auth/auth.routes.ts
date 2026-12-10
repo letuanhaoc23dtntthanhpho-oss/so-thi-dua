@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import {
   forgotPasswordSchema,
   loginSchema,
+  normalizeEmail,
   registerSchema,
   resetPasswordSchema,
   verifyEmailSchema
@@ -11,17 +12,46 @@ import {
   FORGOT_PASSWORD_LIMIT,
   LOGIN_LIMIT,
   REGISTER_LIMIT,
+  LOGIN_IP_LIMIT,
+  OTP_DAILY_WINDOW_MS,
+  RESEND_OTP_LIMIT,
   RESET_PASSWORD_LIMIT,
+  VERIFY_EMAIL_LIMIT,
+  ipUserKey,
   ipEmailKey
 } from '../../lib/rate-limits'
 import type { Env } from '../../config/env'
+import type { Clock } from '../../lib/clock'
+import { createWindowLimiter } from '../../lib/window-limiter'
 import { requireAuth, requireUnverified, SESSION_COOKIE } from '../../plugins/auth'
 import type { AuthService } from './auth.service'
 import { toMe } from './me'
 import { SESSION_TTL_MS } from './session.service'
 
-export function authRoutes(deps: { env: Env; auth: AuthService }): FastifyPluginAsync {
-  const { env, auth } = deps
+export function authRoutes(deps: {
+  env: Env
+  auth: AuthService
+  clock: Clock
+}): FastifyPluginAsync {
+  const { env, auth, clock } = deps
+  const limiter = createWindowLimiter(clock)
+  // Theo IP + email để cả trường dùng chung một IP (NAT) không chặn lẫn nhau.
+  const otpDaily = async (request: {
+    ip: string
+    body?: unknown
+    user?: { email: string } | null
+  }) => {
+    const raw = request.user?.email ?? (request.body as { email?: string } | undefined)?.email ?? ''
+    limiter.hit(`otp|${request.ip}|${normalizeEmail(raw)}`, {
+      max: env.OTP_DAILY_LIMIT,
+      windowMs: OTP_DAILY_WINDOW_MS
+    })
+  }
+  // Trần IP chỉ đếm lượt đăng nhập thất bại.
+  const loginIpLimit = () => ({ ...LOGIN_IP_LIMIT, max: env.LOGIN_IP_LIMIT_MAX })
+  const loginIpKey = (request: { ip: string }) => `login|${request.ip}`
+  const loginIp = async (request: { ip: string }) =>
+    limiter.check(loginIpKey(request), loginIpLimit())
   const me = async (userId: string) => toMe(await auth.loadAuthUser(userId))
 
   return async (instance) => {
@@ -43,7 +73,8 @@ export function authRoutes(deps: { env: Env; auth: AuthService }): FastifyPlugin
       {
         schema: { body: registerSchema },
         // Đếm theo IP; hook preHandler để body đã được xác thực.
-        config: { rateLimit: { ...REGISTER_LIMIT, hook: 'preHandler' } }
+        config: { rateLimit: { ...REGISTER_LIMIT, hook: 'preHandler' } },
+        preHandler: [otpDaily]
       },
       async (request, reply) => {
         const { userId, token } = await auth.register(request.body)
@@ -55,17 +86,32 @@ export function authRoutes(deps: { env: Env; auth: AuthService }): FastifyPlugin
 
     app.post(
       '/auth/verify-email',
-      { schema: { body: verifyEmailSchema }, preHandler: [requireUnverified] },
+      {
+        schema: { body: verifyEmailSchema },
+        config: {
+          rateLimit: { ...VERIFY_EMAIL_LIMIT, hook: 'preHandler', keyGenerator: ipUserKey }
+        },
+        preHandler: [requireUnverified]
+      },
       async (request) => {
         await auth.verifyEmail(request.user!, request.body.code)
         return me(request.user!.id)
       }
     )
 
-    app.post('/auth/resend-otp', { preHandler: [requireUnverified] }, async (request, reply) => {
-      await auth.resendOtp(request.user!)
-      return reply.code(204).send()
-    })
+    app.post(
+      '/auth/resend-otp',
+      {
+        config: {
+          rateLimit: { ...RESEND_OTP_LIMIT, hook: 'preHandler', keyGenerator: ipUserKey }
+        },
+        preHandler: [requireUnverified, otpDaily]
+      },
+      async (request, reply) => {
+        await auth.resendOtp(request.user!)
+        return reply.code(204).send()
+      }
+    )
 
     app.post(
       '/auth/login',
@@ -73,10 +119,18 @@ export function authRoutes(deps: { env: Env; auth: AuthService }): FastifyPlugin
         schema: { body: loginSchema },
         config: {
           rateLimit: { ...LOGIN_LIMIT, hook: 'preHandler', keyGenerator: ipEmailKey }
-        }
+        },
+        preHandler: [loginIp]
       },
       async (request, reply) => {
-        const { userId, token } = await auth.login(request.body.email, request.body.password)
+        let result: { userId: string; token: string }
+        try {
+          result = await auth.login(request.body.email, request.body.password)
+        } catch (err) {
+          limiter.add(loginIpKey(request), loginIpLimit())
+          throw err
+        }
+        const { userId, token } = result
         setSession(reply, token)
         return me(userId)
       }
@@ -91,7 +145,9 @@ export function authRoutes(deps: { env: Env; auth: AuthService }): FastifyPlugin
         }
       },
       async (request, reply) => {
-        await auth.forgotPassword(request.body.email)
+        await auth.forgotPassword(request.body.email, (err) =>
+          request.log.error({ err }, 'Gửi mã đặt lại mật khẩu thất bại')
+        )
         return reply.code(204).send()
       }
     )

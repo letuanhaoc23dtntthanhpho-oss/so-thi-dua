@@ -96,7 +96,8 @@ export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => apiFetch<void>('/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
+    // Dù máy chủ lỗi vẫn xóa phiên cục bộ để người dùng thoát ra được.
+    onSettled: () => {
       qc.setQueryData(ME_KEY, null)
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
     }

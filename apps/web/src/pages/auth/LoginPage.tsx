@@ -6,6 +6,7 @@ import { useLogin } from '../../api/auth'
 import { consumeAuthLostMessage } from '../../lib/auth-lost'
 import { ApiError, errorMessage } from '../../lib/errors'
 import { routeForUser } from '../../auth/route-for-user'
+import { stripSpaces } from '../../lib/form-normalize'
 import { AuthTitle } from '../../layouts/AuthLayout'
 
 interface LoginValues {
@@ -25,7 +26,7 @@ export function LoginPage() {
     )
 
   return (
-    <Form<LoginValues> name="login" layout="vertical" onFinish={onFinish} requiredMark={false}>
+    <Form<LoginValues> name="login" layout="vertical" onFinish={onFinish}>
       <AuthTitle>Thông tin đăng nhập</AuthTitle>
       {lostMessage && (
         <Alert type="warning" showIcon title={lostMessage} style={{ marginBottom: 16 }} />
@@ -46,6 +47,7 @@ export function LoginPage() {
       <Form.Item
         label="Email"
         name="email"
+        normalize={stripSpaces}
         rules={[
           { required: true, message: 'Vui lòng nhập email' },
           { type: 'email', message: 'Email không hợp lệ' }

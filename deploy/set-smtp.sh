@@ -15,14 +15,20 @@ while true; do
   break
 done
 
+for v in "$HOST" "$PORT" "$USER_"; do
+  case "$v" in *"'"*|*'"'*|*'#'*|*'\'*|*'$'*|*' '*) die "Giá trị '$v' có ký tự không hợp lệ.";; esac
+done
+
+umask 077
 tmp="$(mktemp)"
-grep -vE '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS)=' "$SOTD_ENV" > "$tmp"
+trap 'rm -f "$tmp"' EXIT
+grep -vE '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS)=' "$SOTD_ENV" > "$tmp" || true
 {
-  echo "SMTP_HOST=$HOST"
-  echo "SMTP_PORT=$PORT"
-  echo "SMTP_USER=$USER_"
+  echo "SMTP_HOST='$HOST'"
+  echo "SMTP_PORT='$PORT'"
+  echo "SMTP_USER='$USER_'"
   echo "SMTP_PASS='$PASS'"
 } >> "$tmp"
-cat "$tmp" > "$SOTD_ENV"; rm -f "$tmp"
+cat "$tmp" > "$SOTD_ENV"
 chmod 600 "$SOTD_ENV"
 echo "Đã lưu cấu hình SMTP ($HOST:$PORT, $USER_) vào $SOTD_ENV."

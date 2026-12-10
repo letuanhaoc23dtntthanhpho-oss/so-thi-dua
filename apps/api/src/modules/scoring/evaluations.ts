@@ -7,6 +7,9 @@ import {
   historyExportQuerySchema,
   historyQuerySchema,
   criterionScore,
+  isAppealWindowOpen,
+  NO_VIOLATION_NOTE,
+  rawDeduction,
   vnDateTimeText,
   undoSchema,
   vnDayKey,
@@ -123,58 +126,102 @@ export function createEvaluationService(deps: ScoringDeps) {
     id: string,
     input: EvaluationPatchInput
   ): Promise<EvaluationDetailDto> {
-    const row = await load(id)
+    // Kiểm quyền sơ bộ trước khi ghi ảnh; kiểm lại trong giao dịch có khóa dòng.
+    const pre = await load(id)
     const isAdmin = capabilitiesOf(actor).editAnyScore
-    if (!(row.scorerId === actor.id || isAdmin)) {
+    if (!(pre.scorerId === actor.id || isAdmin)) {
       throw new HttpError(403, 'forbidden', 'Bạn không có quyền sửa dòng điểm này')
     }
-    if (!isAdmin && row.appeals.length > 0) {
-      throw new HttpError(
-        403,
-        'appeal_locked',
-        'Dòng điểm đã được sửa qua đề nghị xem lại — chỉ GV nề nếp hoặc Quản trị sửa được'
-      )
-    }
     const now = clock.now()
-    if (!isAdmin && now.getTime() - row.createdAt.getTime() >= EDIT_WINDOW_MS) {
-      throw new HttpError(
-        403,
-        'edit_window_expired',
-        'Đã quá 24 giờ, bạn không thể sửa dòng điểm này'
-      )
-    }
-    const data: Prisma.EvaluationUpdateInput = {}
-    if (input.levels !== undefined || input.extra !== undefined) {
-      if (row.criterionId === null && row.source === 'REMINDER') {
-        throw new HttpError(400, 'validation_failed', 'Dòng Nhắc nhở không có mức trừ')
-      }
-      const cur = detailsOf(row)
-      const qty = new Map(input.levels?.map((l) => [l.levelId, l.quantity]) ?? [])
-      for (const id of qty.keys()) {
-        if (!cur.levels.some((l) => l.levelId === id)) {
-          throw new HttpError(400, 'validation_failed', 'Mức trừ không thuộc dòng điểm này', {
-            levelId: id
-          })
-        }
-      }
-      const next: EvaluationDetails = {
-        levels: cur.levels.map((l) => ({ ...l, quantity: qty.get(l.levelId) ?? l.quantity })),
-        extra: input.extra === undefined ? cur.extra : input.extra
-      }
-      const { score, deduction } = criterionScore(row.maxScore.toNumber(), next)
-      data.details = next as unknown as Prisma.InputJsonValue
-      data.score = score
-      data.deduction = deduction
-    }
-    if (input.note !== undefined)
-      data.note = input.note === null || input.note === '' ? null : input.note
     let newKeys: string[] = []
-    if (input.image !== undefined) {
-      newKeys = await savePhotos(storage, [input.image], now)
-      data.photoKeys = newKeys
-    }
+    if (input.image !== undefined) newKeys = await savePhotos(storage, [input.image], now)
+    let oldKeys: string[] = []
     try {
-      await prisma.evaluation.update({ where: { id }, data })
+      oldKeys = await prisma.$transaction(async (tx) => {
+        // Khóa dòng: đề nghị được chấp nhận đồng thời không bị ghi đè.
+        await tx.$queryRaw`SELECT id FROM "Evaluation" WHERE id = ${id}::uuid FOR UPDATE`
+        const row = await tx.evaluation.findUnique({ where: { id }, include: evaluationInclude })
+        if (!row) throw notFound()
+        if (!isAdmin) {
+          const locked = await tx.appeal.count({
+            where: { evaluationId: id, status: { in: ['OPEN', 'ACCEPTED', 'REJECTED'] } }
+          })
+          if (locked > 0) {
+            throw new HttpError(
+              403,
+              'appeal_locked',
+              'Dòng điểm đang có đề nghị xem lại — chỉ GV nề nếp hoặc Quản trị sửa được'
+            )
+          }
+          if (now.getTime() - row.createdAt.getTime() >= EDIT_WINDOW_MS) {
+            throw new HttpError(
+              403,
+              'edit_window_expired',
+              'Đã quá 24 giờ, bạn không thể sửa dòng điểm này'
+            )
+          }
+          if (!isAppealWindowOpen(row.createdAt, now)) {
+            throw new HttpError(
+              403,
+              'appeal_window_closed',
+              'Đã hết tuần chấm của dòng điểm này, bạn không thể sửa nữa'
+            )
+          }
+        }
+        const data: Prisma.EvaluationUpdateInput = {}
+        let deduction = row.deduction.toNumber()
+        if (input.levels !== undefined || input.extra !== undefined) {
+          if (row.criterionId === null && row.source === 'REMINDER') {
+            throw new HttpError(400, 'validation_failed', 'Dòng Nhắc nhở không có mức trừ')
+          }
+          const cur = detailsOf(row)
+          const qty = new Map(input.levels?.map((l) => [l.levelId, l.quantity]) ?? [])
+          for (const lid of qty.keys()) {
+            if (!cur.levels.some((l) => l.levelId === lid)) {
+              throw new HttpError(400, 'validation_failed', 'Mức trừ không thuộc dòng điểm này', {
+                levelId: lid
+              })
+            }
+          }
+          const levels = cur.levels.map((l) => ({
+            ...l,
+            quantity: qty.get(l.levelId) ?? l.quantity
+          }))
+          const extra = input.extra === undefined ? cur.extra : input.extra
+          const unchanged =
+            levels.every((l, i) => l.quantity === cur.levels[i]!.quantity) &&
+            JSON.stringify(extra) === JSON.stringify(cur.extra)
+          // Dòng đã điều chỉnh qua đề nghị (details.adjustment): giữ nguyên điểm đặt tay nếu
+          // người sửa không đổi mức/phát sinh; nếu đổi thì tính lại và bỏ adjustment (ghi đè có chủ ý).
+          if (!unchanged) {
+            const next: EvaluationDetails = { levels, extra }
+            const r = criterionScore(row.maxScore.toNumber(), next)
+            data.details = next as unknown as Prisma.InputJsonValue
+            data.score = r.score
+            data.deduction = r.deduction
+            deduction = rawDeduction(next)
+          }
+        }
+        if (input.note !== undefined)
+          data.note = input.note === null || input.note === '' ? null : input.note
+        if (newKeys.length) data.photoKeys = newKeys
+        // D-95: dòng còn điểm trừ phải có ảnh.
+        const touchedDeduction = data.details !== undefined
+        const photoCount = newKeys.length ? newKeys.length : row.photoKeys.length
+        if (touchedDeduction && deduction > 0 && photoCount < 1) {
+          throw new HttpError(400, 'photos_required', 'Phiếu có điểm trừ phải kèm 1–3 ảnh')
+        }
+        if (
+          touchedDeduction &&
+          deduction > 0 &&
+          row.note === NO_VIOLATION_NOTE &&
+          input.note === undefined
+        ) {
+          data.note = null
+        }
+        await tx.evaluation.update({ where: { id }, data })
+        return newKeys.length ? row.photoKeys : []
+      })
     } catch (e) {
       if (newKeys.length) {
         await storage
@@ -184,7 +231,7 @@ export function createEvaluationService(deps: ScoringDeps) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') throw notFound()
       throw e
     }
-    if (newKeys.length) await deleteUnreferencedPhotos(deps, row.photoKeys)
+    if (oldKeys.length) await deleteUnreferencedPhotos(deps, oldKeys)
     return toDetail(await load(id), actor)
   }
 

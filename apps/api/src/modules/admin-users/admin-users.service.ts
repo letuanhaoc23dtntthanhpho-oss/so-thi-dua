@@ -19,6 +19,7 @@ import type { PrismaClient } from '../../lib/prisma'
 import type { AuthUser } from '../../plugins/auth'
 import { softDeleteAccount } from '../account/account.service'
 import { sortByNameNumeric } from '../../lib/sort'
+import { assertNotLastAdmin, lockAdmins } from '../account/last-admin'
 import { releaseRoles } from '../account/release-roles'
 import type { SessionService } from '../auth/session.service'
 
@@ -89,7 +90,7 @@ export function createAdminUserService(deps: {
     write: (tx: Prisma.TransactionClient, target: Row) => Promise<void>
   ): Promise<AdminUserDto> {
     const out = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sotd:admins'))`
+      await lockAdmins(tx)
       const target = await tx.user.findUnique({ where: { id }, include: userInclude })
       if (!target) throw new HttpError(404, 'not_found', 'Không tìm thấy tài khoản')
       if (target.id === actor.id)
@@ -107,20 +108,8 @@ export function createAdminUserService(deps: {
       }
       const losesAdmin =
         target.role === 'ADMIN' &&
-        target.deletedAt === null &&
-        target.lockedAt === null &&
         ((action === 'role' && next !== 'ADMIN') || action === 'lock' || action === 'remove')
-      if (losesAdmin) {
-        const others = await tx.user.count({
-          where: { role: 'ADMIN', deletedAt: null, lockedAt: null, id: { not: target.id } }
-        })
-        if (others === 0)
-          throw new HttpError(
-            409,
-            'last_admin',
-            'Không thể thao tác: hệ thống phải còn ít nhất một Quản trị viên hoạt động'
-          )
-      }
+      if (losesAdmin) await assertNotLastAdmin(tx, target)
       if (action === 'restore' && !target.deletedAt) {
         throw new HttpError(409, 'not_deleted', 'Tài khoản chưa bị xóa')
       }

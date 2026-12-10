@@ -304,6 +304,34 @@ describe('Tiêu chí + mức trừ', () => {
     expect((await api.patch(`/criteria/${randomUUID()}`, { name: 'Z' })).statusCode).toBe(404)
   })
 
+  it('PATCH giữ id mức khi gửi kèm id (cập nhật tại chỗ), xóa mức vắng mặt', async () => {
+    const { api } = await nn()
+    const cat = await makeCategory(prisma)
+    const c = await makeCriterion(prisma, {
+      categoryId: cat.id,
+      levels: [{ points: 1 }, { points: 2 }]
+    })
+    const lv = await prisma.deductionLevel.findMany({
+      where: { criterionId: c.id },
+      orderBy: { sortOrder: 'asc' }
+    })
+    const res = await api.patch(`/criteria/${c.id}`, {
+      levels: [
+        { id: lv[0]!.id, description: 'Sửa', points: 3 },
+        { description: 'Mới', points: 1 }
+      ]
+    })
+    expect(res.statusCode).toBe(200)
+    const after = await prisma.deductionLevel.findMany({
+      where: { criterionId: c.id },
+      orderBy: { sortOrder: 'asc' }
+    })
+    expect(after).toHaveLength(2)
+    expect(after[0]!.id).toBe(lv[0]!.id)
+    expect(after[0]!.description).toBe('Sửa')
+    expect(after.some((l) => l.id === lv[1]!.id)).toBe(false)
+  })
+
   it('GET /scoring/categories/:id/criteria theo sortOrder, có levels, bỏ bản xóa mềm', async () => {
     const { api } = await nn()
     const cat = await makeCategory(prisma)

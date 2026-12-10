@@ -53,6 +53,9 @@ function IssueTable({ rows }: { rows: ImportRowIssue[] }) {
   )
 }
 
+/** Giới hạn của API nhập file (apps/api import.routes.ts). */
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024
+
 /** Nhập Excel theo màn: Modal từ md trở lên, Drawer toàn màn hình trên điện thoại. */
 export function ImportModal({
   open,
@@ -86,6 +89,10 @@ export function ImportModal({
   const choose = (f: File) => {
     reset()
     setFile(f)
+    if (f.size > MAX_IMPORT_BYTES) {
+      setLoadError('File quá lớn: tối đa 2 MB.')
+      return
+    }
     previewMut.mutate(f, {
       onSuccess: setPreview,
       onError: (e) => setLoadError(errorMessage(e))
@@ -147,7 +154,7 @@ export function ImportModal({
         {file && <Typography.Text type="secondary">{file.name}</Typography.Text>}
       </Upload.Dragger>
 
-      {loadError && <Alert type="error" showIcon message={loadError} />}
+      {loadError && <Alert type="error" showIcon title={loadError} />}
 
       {preview && (
         <>
@@ -156,7 +163,7 @@ export function ImportModal({
             <Alert
               type="warning"
               showIcon
-              message="Cảnh báo"
+              title="Cảnh báo"
               description={
                 <Space orientation="vertical" style={{ width: '100%' }}>
                   <IssueTable rows={preview.warnings} />
@@ -174,7 +181,7 @@ export function ImportModal({
             <Alert
               type="error"
               showIcon
-              message="Có lỗi trong file"
+              title="Có lỗi trong file"
               description={
                 <Space orientation="vertical" style={{ width: '100%' }}>
                   <IssueTable rows={preview.errors} />

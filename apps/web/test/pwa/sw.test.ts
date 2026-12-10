@@ -85,6 +85,26 @@ describe('service worker', () => {
     expect(fakeSelf.clients.openWindow).not.toHaveBeenCalled()
   })
 
+  it('bấm thông báo: navigate lỗi => openWindow', async () => {
+    const client = {
+      url: 'https://app.test/x',
+      focus: vi.fn().mockResolvedValue(undefined),
+      navigate: vi.fn().mockRejectedValue(new Error('x'))
+    }
+    fakeSelf.clients.matchAll.mockResolvedValue([client])
+    await clickEvent('/a').done
+    expect(fakeSelf.clients.openWindow).toHaveBeenCalledWith('/a')
+  })
+
+  it('activate gọi clients.claim', async () => {
+    const claim = vi.fn().mockResolvedValue(undefined)
+    ;(fakeSelf.clients as unknown as { claim: unknown }).claim = claim
+    const waits: Promise<unknown>[] = []
+    handlers['activate']!({ waitUntil: (p: Promise<unknown>) => waits.push(p) })
+    await Promise.all(waits)
+    expect(claim).toHaveBeenCalled()
+  })
+
   it('bấm thông báo: không có client => openWindow', async () => {
     fakeSelf.clients.matchAll.mockResolvedValue([])
     await clickEvent('/ne-nep/xem-lai?id=a1').done

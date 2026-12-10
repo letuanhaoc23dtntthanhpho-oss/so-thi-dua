@@ -41,7 +41,11 @@ const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
     MAIL_OUTBOX_DIR: z.string().min(1).optional(),
-    PRIVACY_CONTACT: z.string().trim().min(1).max(200).optional()
+    PRIVACY_CONTACT: z.string().trim().min(1).max(200).optional(),
+    /** Trần gửi OTP (đăng ký + gửi lại) mỗi IP + email mỗi 24 giờ — bảo vệ hạn mức hộp thư miễn phí. */
+    OTP_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
+    /** Trần đăng nhập THẤT BẠI mỗi IP mỗi 15 phút (mọi email). Test nới ra vì dùng chung một app/IP. */
+    LOGIN_IP_LIMIT_MAX: z.coerce.number().int().positive().default(300)
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {

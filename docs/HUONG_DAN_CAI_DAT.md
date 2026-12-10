@@ -191,6 +191,13 @@ Chép 3 giá trị in ra vào `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SU
 
 `PRIVACY_CONTACT` là dòng liên hệ hiện ở trang `/quyen-rieng-tu`; bỏ trống thì hiện "Liên hệ quản trị viên nhà trường".
 
+### Giới hạn theo địa chỉ mạng
+
+Cả trường thường dùng chung một địa chỉ mạng (Wi-Fi), nên các giới hạn được đặt để không chặn nhầm cả trường; chỉ chỉnh khi gặp lỗi `429 rate_limited` hàng loạt:
+
+- `LOGIN_IP_LIMIT_MAX`: số lần đăng nhập **sai** tối đa mỗi 15 phút từ một địa chỉ mạng (mặc định 300; đăng nhập đúng không tính).
+- `OTP_DAILY_LIMIT`: số mã xác nhận (đăng ký + gửi lại) tối đa mỗi 24 giờ cho một email trên một địa chỉ mạng (mặc định 10).
+
 ---
 
 ## Kiểm thử

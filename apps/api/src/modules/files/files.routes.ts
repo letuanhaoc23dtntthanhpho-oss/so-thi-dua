@@ -21,7 +21,8 @@ export function filesRoutes(deps: {
       const exp = typeof q.exp === 'string' ? q.exp : ''
       const sig = typeof q.sig === 'string' ? q.sig : ''
       const name = typeof q.name === 'string' ? q.name : undefined
-      if (!verifyFileSignature(deps.secret, key, exp, sig, deps.clock.now())) throw INVALID_SIG()
+      if (!verifyFileSignature(deps.secret, key, exp, sig, deps.clock.now(), name))
+        throw INVALID_SIG()
 
       const obj = await deps.storage.open(key)
       if (!obj) throw new HttpError(404, 'not_found', 'Không tìm thấy tài nguyên')

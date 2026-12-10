@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from '../../lib/errors'
 import { useResendOtp, useVerifyEmail } from '../../api/auth'
 import { useAuth } from '../../auth/AuthProvider'
 import { routeForUser } from '../../auth/route-for-user'
+import { stripSpaces } from '../../lib/form-normalize'
 import { useNow } from '../../lib/use-now'
 
 const RESEND_COOLDOWN_MS = 60_000

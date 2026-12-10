@@ -15,12 +15,16 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $tarName = "sotd-$stamp.tar.gz"
 $tar = Join-Path $env:TEMP $tarName
 $target = "$DeployUser@$DeployHost"
-$sshOpts = @('-i', $DeployKey, '-p', "$DeployPort")
-$scpOpts = @('-i', $DeployKey, '-P', "$DeployPort")
+$alive = @('-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=6')
+$sshOpts = @('-i', $DeployKey, '-p', "$DeployPort") + $alive
+$scpOpts = @('-i', $DeployKey, '-P', "$DeployPort") + $alive
 
 Push-Location $repo
 try {
   $sha = (git rev-parse --short $Ref).Trim()
+  if ($Ref -eq 'HEAD' -and (git status --porcelain --untracked-files=no)) {
+    Write-Warning 'Co thay doi CHUA COMMIT - phan do se KHONG duoc deploy (chi deploy ban da commit).'
+  }
   Write-Host "Dong goi $Ref ($sha)..."
   git archive --format=tar.gz -o $tar $Ref
   if ($LASTEXITCODE -ne 0) { throw 'git archive loi' }
@@ -34,7 +38,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Khong ket noi duoc VPS' }
   scp @scpOpts $tar "${target}:/srv/sotd/incoming/$tarName"
   if ($LASTEXITCODE -ne 0) { throw 'scp loi' }
-  $remote = "cd /srv/sotd/incoming && tar -xzf $tarName deploy && bash deploy/remote-deploy.sh /srv/sotd/incoming/$tarName"
+  # remote-run.sh chay deploy tach khoi phien ssh: rot mang giua chung thi deploy van chay tiep tren VPS.
+  $remote = "cd /srv/sotd/incoming && rm -rf deploy && tar -xzf $tarName deploy && bash deploy/remote-run.sh /srv/sotd/incoming/$tarName"
   ssh @sshOpts $target $remote
   if ($LASTEXITCODE -ne 0) { throw 'remote-deploy that bai (xem thong bao o tren)' }
   Write-Host "Trien khai $sha xong."

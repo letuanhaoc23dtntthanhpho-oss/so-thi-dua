@@ -10,6 +10,9 @@ import { loadAuthUser } from './auth-user'
 import type { OtpService } from './otp.service'
 import type { SessionService } from './session.service'
 
+/** Tài khoản chưa xác minh chỉ bị đăng ký đè (cùng email/CCCD) sau khoảng này (D-117). */
+export const UNVERIFIED_REPLACE_AFTER_MS = 15 * 60_000
+
 const OTP_ERRORS = {
   invalid: [400, 'otp_invalid', 'Mã xác nhận không đúng'],
   expired: [
@@ -39,9 +42,6 @@ export function createAuthService(deps: {
   return {
     /** Tạo tài khoản + gửi OTP + mở phiên. `input` đã được schema chuẩn hóa (email lowercase/trim). */
     async register(input: RegisterInput): Promise<{ userId: string; token: string }> {
-      if (await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
-        throw new HttpError(409, 'email_taken', 'Email này đã được đăng ký')
-      }
       if (input.role === 'STUDENT') {
         const cls = input.classId
           ? await prisma.class.findFirst({
@@ -53,32 +53,53 @@ export function createAuthService(deps: {
         if (!input.profile) {
           throw new HttpError(400, 'profile_required', 'Vui lòng nhập hồ sơ học sinh')
         }
-        if (
-          await prisma.studentProfile.findUnique({
-            where: { nationalId: input.profile.nationalId },
-            select: { userId: true }
-          })
-        ) {
-          throw nationalIdTaken()
-        }
       }
+      const passwordHash = await hashPassword(input.password)
       let user
       try {
-        user = await prisma.user.create({
-          data: {
-            email: input.email,
-            fullName: input.fullName,
-            role: input.role,
-            classId: input.role === 'STUDENT' ? (input.classId ?? null) : null,
-            status: 'UNVERIFIED',
-            passwordHash: await hashPassword(input.password),
-            createdAt: clock.now(),
-            privacyAcceptedAt: clock.now(),
-            ...(input.role === 'STUDENT' && input.profile
-              ? { studentProfile: { create: profileData(input.profile) } }
-              : {})
-          },
-          select: userSelect
+        user = await prisma.$transaction(async (tx) => {
+          // Tài khoản chưa xác minh không được giữ chỗ email/CCCD: người đăng ký sau (nhận được thư) được quyền đè,
+          // nhưng chỉ khi tài khoản đó đã tạo quá 15 phút (không phá người đang chờ mã OTP).
+          const stale = { lt: new Date(clock.now().getTime() - UNVERIFIED_REPLACE_AFTER_MS) }
+          await tx.user.deleteMany({
+            where: { email: input.email, status: 'UNVERIFIED', createdAt: stale }
+          })
+          if (input.role === 'STUDENT' && input.profile) {
+            await tx.user.deleteMany({
+              where: {
+                status: 'UNVERIFIED',
+                createdAt: stale,
+                studentProfile: { is: { nationalId: input.profile.nationalId } }
+              }
+            })
+            if (
+              await tx.studentProfile.findUnique({
+                where: { nationalId: input.profile.nationalId },
+                select: { userId: true }
+              })
+            ) {
+              throw nationalIdTaken()
+            }
+          }
+          if (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
+            throw new HttpError(409, 'email_taken', 'Email này đã được đăng ký')
+          }
+          return tx.user.create({
+            data: {
+              email: input.email,
+              fullName: input.fullName,
+              role: input.role,
+              classId: input.role === 'STUDENT' ? (input.classId ?? null) : null,
+              status: 'UNVERIFIED',
+              passwordHash,
+              createdAt: clock.now(),
+              privacyAcceptedAt: clock.now(),
+              ...(input.role === 'STUDENT' && input.profile
+                ? { studentProfile: { create: profileData(input.profile) } }
+                : {})
+            },
+            select: userSelect
+          })
         })
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -111,18 +132,17 @@ export function createAuthService(deps: {
     },
 
     /** Luôn trả bình thường (không lộ email nào đã đăng ký); chỉ gửi mã khi tài khoản đủ điều kiện. */
-    async forgotPassword(email: string): Promise<void> {
+    async forgotPassword(email: string, onError: (err: unknown) => void = () => {}): Promise<void> {
       const user = await prisma.user.findUnique({
         where: { email },
         select: { id: true, email: true, fullName: true, emailVerifiedAt: true, lockedAt: true }
       })
       if (!user || !user.emailVerifiedAt || user.lockedAt) return
-      try {
-        await otp.issue(user, 'RESET_PASSWORD')
-      } catch (e) {
+      // Gửi nền: thời gian/lỗi SMTP không được lộ qua phản hồi (email có tồn tại hay không).
+      void otp.issue(user, 'RESET_PASSWORD').catch((e: unknown) => {
         if (e instanceof HttpError && e.code === 'otp_cooldown') return
-        throw e
-      }
+        onError(e)
+      })
     },
 
     async resetPassword(i: ResetPasswordInput): Promise<void> {

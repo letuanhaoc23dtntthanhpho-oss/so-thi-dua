@@ -204,6 +204,37 @@ describe('POST /appeals/:id/accept', () => {
     })
   })
 
+  it('dùng chi tiết mới nhất của dòng điểm: giữ bản sửa mức của Quản trị + adjustment', async () => {
+    const s = await setup()
+    const lv = '00000000-0000-4000-8000-000000000001'
+    await prisma.evaluation.update({
+      where: { id: s.e.id },
+      data: {
+        score: 4,
+        deduction: 1,
+        details: {
+          levels: [
+            { levelId: lv, code: 'V1', description: 'Vi phạm', points: 1, unit: null, quantity: 0 }
+          ],
+          extra: null
+        }
+      }
+    })
+    const edit = await s.ad.api.patch(`/evaluations/${s.e.id}`, {
+      levels: [{ levelId: lv, quantity: 1 }]
+    })
+    expect(edit.statusCode).toBe(200)
+    expect((await s.nn.api.post(`/appeals/${s.a.id}/accept`, { newScore: 4.5 })).statusCode).toBe(
+      200
+    )
+    const ev = await prisma.evaluation.findUniqueOrThrow({ where: { id: s.e.id } })
+    expect(ev.details).toMatchObject({
+      levels: [{ levelId: lv, quantity: 1 }],
+      adjustment: { newScore: 4.5, appealId: s.a.id }
+    })
+    expect(ev.score.toNumber()).toBe(4.5)
+  })
+
   it('thông báo theo Appeal.classId dù phòng đã gán lại', async () => {
     const s = await setup()
     await prisma.scoringTarget.update({ where: { id: s.p101.id }, data: { classId: s.B.id } })

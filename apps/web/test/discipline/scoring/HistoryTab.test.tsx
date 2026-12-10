@@ -178,7 +178,7 @@ it('mở chi tiết, sửa số lượng mức chỉ gửi levels + extra', asyn
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
   const img = await screen.findByRole('img', { name: /Ảnh 1/ })
   expect(img.getAttribute('src')).toContain('/api/v1/files/evaluations/')
-  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
+  await user.click(await screen.findByRole('checkbox', { name: /\(V1\)/ }))
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
   await waitFor(() =>
     expect(bodies).toEqual([{ levels: [{ levelId: 'l1', quantity: 0 }], extra: null }])
@@ -211,7 +211,7 @@ it('lỗi máy chủ hiện thông điệp', async () => {
   )
   const { user } = renderWithProviders(<HistoryTab />, { me: teacher })
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
-  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
+  await user.click(await screen.findByRole('checkbox', { name: /\(V1\)/ }))
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
   expect(await screen.findByText('Điểm không hợp lệ (máy chủ)')).toBeInTheDocument()
 })

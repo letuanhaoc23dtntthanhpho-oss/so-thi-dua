@@ -28,6 +28,7 @@ import {
 } from '../../../components/table'
 import { useAuth } from '../../../auth/AuthProvider'
 import { errorMessage } from '../../../lib/errors'
+import { formatVnDate } from '../../../lib/format'
 import { ResetPasswordModal } from './ResetPasswordModal'
 import { RoleModal } from './RoleModal'
 
@@ -96,7 +97,7 @@ export function AccountsTab() {
     {
       title: 'Ngày tạo',
       key: 'createdAt',
-      render: (_v, u) => new Date(u.createdAt).toLocaleDateString('vi-VN')
+      render: (_v, u) => formatVnDate(u.createdAt)
     }
   ]
 

@@ -144,4 +144,22 @@ describe('account routes', () => {
         .user.deletedAt
     ).not.toBeNull()
   })
+
+  it('Admin cuối cùng không tự xóa tài khoản được (409 last_admin); có Admin khác thì được', async () => {
+    const a = await createUser(prisma, { role: 'ADMIN', status: 'ACTIVE' })
+    const cookie = await loginAs(app, a.email, 'matkhau123')
+    const del = () =>
+      app.inject({
+        method: 'DELETE',
+        url: '/api/v1/account',
+        headers: { ...H, cookie },
+        payload: { password: 'matkhau123' }
+      })
+    const res = await del()
+    expect(res.statusCode).toBe(409)
+    expect(res.json().error.code).toBe('last_admin')
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: a.id } })).deletedAt).toBeNull()
+    await createUser(prisma, { role: 'ADMIN', status: 'ACTIVE' })
+    expect((await del()).statusCode).toBe(204)
+  })
 })

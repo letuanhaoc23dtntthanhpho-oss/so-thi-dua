@@ -41,7 +41,7 @@ export function EvaluationDrawer({ id, onClose }: EvaluationDrawerProps) {
     >
       {q.isLoading || !q.data ? (
         q.isError ? (
-          <Alert type="error" message={errorMessage(q.error)} />
+          <Alert type="error" title={errorMessage(q.error)} />
         ) : (
           <Spin />
         )
@@ -173,7 +173,7 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
           <Alert
             type="warning"
             showIcon
-            message={
+            title={
               detail.adjustedByAppeal
                 ? 'Dòng đã được sửa qua đề nghị xem lại — chỉ Quản lý sửa được'
                 : 'Đã quá 24 giờ — chỉ Quản lý sửa được dòng này'
@@ -181,7 +181,7 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
           />
         )
       )}
-      {me?.capabilities.isAdmin && (
+      {me?.capabilities.editAnyScore && (
         <Popconfirm
           title="Xóa dòng điểm này? Không thể hoàn tác."
           okText="Xóa"

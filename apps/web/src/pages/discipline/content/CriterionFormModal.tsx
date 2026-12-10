@@ -12,6 +12,7 @@ export interface CriterionFormValues {
   name: string
   maxScore: number | null
   levels?: {
+    id?: string
     code?: string | null
     description?: string
     points?: number | null
@@ -32,6 +33,7 @@ const quarter = (msg: string, ok: (n: number) => boolean) => ({
 /** Chuyển giá trị form sang body API (mã/đơn vị trống ⇒ null). */
 export function toLevelInputs(levels: CriterionFormValues['levels']): LevelInput[] {
   return (levels ?? []).map((l) => ({
+    ...(l.id ? { id: l.id } : {}),
     code: l.code?.trim() || null,
     description: (l.description ?? '').trim(),
     points: l.points as number,
@@ -61,6 +63,7 @@ export function CriterionFormModal({
               name: criterion.name,
               maxScore: criterion.maxScore,
               levels: criterion.levels.map((l) => ({
+                id: l.id,
                 code: l.code,
                 description: l.description,
                 points: l.points,
@@ -107,6 +110,9 @@ export function CriterionFormModal({
             <div style={{ marginBottom: 8, fontWeight: 500 }}>Mức trừ điểm</div>
             {fields.map((f, i) => (
               <Space key={f.key} align="start" wrap style={{ display: 'flex', marginBottom: 8 }}>
+                <Form.Item name={[f.name, 'id']} hidden noStyle>
+                  <Input type="hidden" />
+                </Form.Item>
                 <Form.Item name={[f.name, 'code']} style={{ marginBottom: 0, width: 80 }}>
                   <Input aria-label={`Mã mức ${i + 1}`} placeholder="Mã" maxLength={10} />
                 </Form.Item>

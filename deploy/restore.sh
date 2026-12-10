@@ -27,14 +27,32 @@ fi
 echo "CẢNH BÁO: toàn bộ dữ liệu hiện tại (DB + files) sẽ bị thay bằng bản $STAMP."
 read -r -p 'Gõ KHOI PHUC để tiếp tục: ' ANSWER
 [ "$ANSWER" = "KHOI PHUC" ] || die "Đã hủy."
+take_lock
 
 log "Sao lưu trạng thái hiện tại trước khi khôi phục"
-"$(dirname "${BASH_SOURCE[0]}")/backup.sh"
+"$(dirname "${BASH_SOURCE[0]}")/backup.sh" pre
+# shellcheck disable=SC2012
+PRE="$(ls -1t "$BACKUP_DIR"/sotd-db-*-pre.dump | head -n 1)"
+
+# Dùng trap EXIT, không dùng ERR: lỗi trong hàm compose() không kích hoạt trap ERR khi set -e.
+RESTORE_DONE=0
+on_fail() {
+  [ "$RESTORE_DONE" = 1 ] && return 0
+  cat >&2 <<MSG
+LỖI: khôi phục dừng giữa chừng — web và api đang TẮT, DB có thể dở dang.
+Dữ liệu ngay trước khi khôi phục đã lưu ở:
+  $PRE
+Xem lỗi ở trên, rồi chạy lại một trong hai lệnh:
+  $0 <bản muốn khôi phục>    # thử lại
+  $0 $PRE    # quay về đúng trạng thái trước khi khôi phục
+MSG
+}
+trap on_fail EXIT
 
 log "Dừng api và web"
 compose stop web api
 compose exec -T db psql -U sotd -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sotd WITH (FORCE)' -c 'CREATE DATABASE sotd'
-compose exec -T db pg_restore -U sotd -d sotd --no-owner < "$DUMP"
+compose exec -T db pg_restore -U sotd -d sotd --no-owner --exit-on-error < "$DUMP"
 if [ -f "$FILES_ARCHIVE" ]; then
   OLD="$FILES_DIR.before-restore-$(date +%Y%m%d-%H%M%S)"
   mv "$FILES_DIR" "$OLD" && mkdir -p "$FILES_DIR"
@@ -44,4 +62,5 @@ else
   log "Không thấy $FILES_ARCHIVE — chỉ khôi phục DB, giữ nguyên files hiện tại"
 fi
 compose up -d
+RESTORE_DONE=1
 log "Khôi phục xong."

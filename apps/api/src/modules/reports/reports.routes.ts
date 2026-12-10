@@ -25,7 +25,7 @@ export function reportsRoutes(deps: ReportDeps): FastifyPluginAsync {
       async (req, reply) => {
         const { weekStart } = req.query
         const report = await svc.weekly(weekStart)
-        const details = await loadReportDetails(deps.prisma, weekStart)
+        const details = await loadReportDetails(deps.prisma, weekStart, req.user!)
         const buf = await buildWeeklyReportWorkbook(report, details)
         return reply
           .header('content-type', XLSX_MIME)

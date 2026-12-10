@@ -76,6 +76,27 @@ describe('GET /reports/weekly/export', () => {
     expect(d.getCell(`F${rem[0]!.n}`).value == null).toBe(true)
   })
 
+  it('student export: detail sheet only own class, no scorer names; summary stays complete', async () => {
+    const s = await setup()
+    const stu = await createActor(app, prisma, { role: 'STUDENT', classId: s.a1.id })
+    const res = await stu.api.get('/reports/weekly/export?weekStart=2026-12-07')
+    expect(res.statusCode).toBe(200)
+    const wb = await load(res.rawPayload)
+    expect(col(wb.getWorksheet('Tổng hợp')!, 'C', 3, 8)).toHaveLength(6)
+    const d = wb.getWorksheet('Chi tiết')!
+    const n = d.rowCount - 2
+    expect(n).toBe(2) // 10A1: dòng Nề nếp + P101
+    for (let r = 3; r < 3 + n; r++) {
+      expect(d.getCell(`D${r}`).value).toBe('10A1')
+      expect(d.getCell(`J${r}`).value == null).toBe(true)
+    }
+    const ad = await s.ad.api.get('/reports/weekly/export?weekStart=2026-12-07')
+    const wa = await load(ad.rawPayload)
+    const da = wa.getWorksheet('Chi tiết')!
+    expect(da.rowCount - 2).toBe(7)
+    expect(da.getCell('J3').value).toBeTruthy()
+  })
+
   it('previous week has a single detail row', async () => {
     const s = await setup()
     const res = await s.ad.api.get('/reports/weekly/export?weekStart=2026-11-30')

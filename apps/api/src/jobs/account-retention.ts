@@ -33,3 +33,23 @@ export const deletedAccountsStep: RetentionStep = {
     return ids.length
   }
 }
+
+export const UNVERIFIED_TTL_MS = 24 * 3_600_000
+
+/**
+ * Xóa hẳn tài khoản đăng ký quá 24 giờ mà chưa xác minh email (trả chỗ email/CCCD đã giữ).
+ * Hồ sơ học sinh, OTP, phiên xóa theo Cascade.
+ */
+export const unverifiedAccountsStep: RetentionStep = {
+  name: 'unverifiedAccounts',
+  async run(deps, now) {
+    const r = await deps.prisma.user.deleteMany({
+      where: {
+        status: 'UNVERIFIED',
+        emailVerifiedAt: null,
+        createdAt: { lt: new Date(now.getTime() - UNVERIFIED_TTL_MS) }
+      }
+    })
+    return r.count
+  }
+}

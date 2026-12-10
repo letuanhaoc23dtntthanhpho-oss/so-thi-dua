@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createQueryClient, shouldRetry } from '../../src/lib/query-client'
+import { ME_KEY } from '../../src/api/auth'
 import { ApiError } from '../../src/lib/errors'
 
 it('shouldRetry: không thử lại 4xx, thử lại tối đa 2 lần lỗi khác', () => {
@@ -58,6 +59,21 @@ it('gọi onAuthLost khi mutation class_deleted', async () => {
     .execute(undefined)
     .catch(() => undefined)
   expect(spy).toHaveBeenCalledTimes(1)
+})
+it('account_inactive làm mới me thay vì onAuthLost', async () => {
+  const spy = vi.fn()
+  const qc = createQueryClient(spy)
+  qc.setQueryData(ME_KEY, { user: {} })
+  const inv = vi.spyOn(qc, 'invalidateQueries')
+  await qc
+    .fetchQuery({
+      queryKey: ['b'],
+      queryFn: () => Promise.reject(new ApiError(403, 'account_inactive', 'x')),
+      retry: false
+    })
+    .catch(() => undefined)
+  expect(spy).not.toHaveBeenCalled()
+  expect(inv).toHaveBeenCalledWith({ queryKey: ME_KEY })
 })
 it('mutation không tạm dừng khi mất mạng (Q3, không xếp hàng ghi)', () => {
   const qc = createQueryClient(() => undefined)

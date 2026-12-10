@@ -122,15 +122,20 @@ export function createAppealHandleService(deps: AppealDeps) {
       throw new HttpError(403, 'own_appeal', 'Bạn không thể tự xử lý đề nghị của mình')
     }
     const e = row.evaluation
-    if (mode.accepted && !isValidScore(mode.newScore, e.maxScore.toNumber())) {
-      throw new HttpError(
-        400,
-        'invalid_score',
-        `Điểm phải là bội số của 0,25, từ 0 đến ${e.maxScore.toNumber()}`
-      )
-    }
     const now = clock.now()
     await prisma.$transaction(async (tx) => {
+      // Khóa dòng điểm rồi đọc lại: không ghi đè bản sửa đồng thời (cùng khóa với PATCH /evaluations/:id).
+      await tx.$queryRaw`SELECT id FROM "Evaluation" WHERE id = ${e.id}::uuid FOR UPDATE`
+      const fresh = await tx.evaluation.findUnique({ where: { id: e.id } })
+      if (!fresh) throw notFound()
+      const maxScore = fresh.maxScore.toNumber()
+      if (mode.accepted && !isValidScore(mode.newScore, maxScore)) {
+        throw new HttpError(
+          400,
+          'invalid_score',
+          `Điểm phải là bội số của 0,25, từ 0 đến ${maxScore}`
+        )
+      }
       const { count } = await tx.appeal.updateMany({
         where: { id, status: 'OPEN' },
         data: mode.accepted
@@ -154,9 +159,9 @@ export function createAppealHandleService(deps: AppealDeps) {
           where: { id: e.id },
           data: {
             score: mode.newScore,
-            deduction: e.maxScore.toNumber() - mode.newScore,
+            deduction: maxScore - mode.newScore,
             details: {
-              ...detailsOf(e),
+              ...detailsOf(fresh),
               adjustment: { newScore: mode.newScore, appealId: id }
             } as unknown as Prisma.InputJsonValue
           }

@@ -13,6 +13,7 @@ import {
   type RowAction
 } from '../../components/table'
 import { errorMessage } from '../../lib/errors'
+import { formatVnDate } from '../../lib/format'
 
 const DEFAULTS = { status: 'PENDING', q: '', role: '', classId: '' }
 
@@ -37,7 +38,7 @@ export function ApprovalsTab() {
     {
       title: 'Ngày đăng ký',
       key: 'createdAt',
-      render: (_v, u) => new Date(u.createdAt).toLocaleDateString('vi-VN')
+      render: (_v, u) => formatVnDate(u.createdAt)
     },
     {
       title: 'Trạng thái',

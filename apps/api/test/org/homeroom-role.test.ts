@@ -137,6 +137,11 @@ describe('đăng ký học sinh với hồ sơ', () => {
     const anon = anonApi(app)
     const profile = sampleProfile({ nationalId: '022012000882' })
     expect((await anon.post('/auth/register', { ...b, profile })).statusCode).toBe(201)
+    // Tài khoản chưa xác minh không giữ chỗ CCCD (D-117): chỉ tài khoản đã xác minh mới chặn.
+    await prisma.user.update({
+      where: { email: 'an@truong.vn' },
+      data: { status: 'PENDING', emailVerifiedAt: new Date() }
+    })
     const dup = await anon.post('/auth/register', { ...b, email: 'b@truong.vn', profile })
     expect([dup.statusCode, dup.json().error.code]).toEqual([409, 'national_id_taken'])
     expect(await prisma.user.findUnique({ where: { email: 'b@truong.vn' } })).toBeNull()

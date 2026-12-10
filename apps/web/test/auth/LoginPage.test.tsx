@@ -54,3 +54,28 @@ it('có link Quên mật khẩu? tới /quen-mat-khau', () => {
     '/quen-mat-khau'
   )
 })
+
+it('cắt khoảng trắng quanh email trước khi gửi', async () => {
+  setViewport(1440)
+  let body: { email?: string } = {}
+  server.use(
+    http.post('*/api/v1/auth/login', async ({ request }) => {
+      body = (await request.json()) as { email?: string }
+      return HttpResponse.json({ error: { code: 'invalid_credentials', message: 'Sai' } }, { status: 401 })
+    })
+  )
+  const { user } = renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  await user.type(screen.getByLabelText('Email'), '  user@demo.local  ')
+  await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123')
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+  await screen.findByText('Sai')
+  expect(screen.queryByText('Email không hợp lệ')).toBeNull()
+  expect(body.email).toBe('user@demo.local')
+})
+
+it('đánh dấu * các trường bắt buộc', () => {
+  setViewport(1440)
+  renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  expect(screen.getByText('Email').closest('label')).toHaveClass('ant-form-item-required')
+  expect(screen.getByText('Mật khẩu').closest('label')).toHaveClass('ant-form-item-required')
+})

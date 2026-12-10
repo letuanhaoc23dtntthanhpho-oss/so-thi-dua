@@ -106,11 +106,9 @@ export function CriterionBlock({ criterion: c, value, onChange, disabled }: Crit
       <Space orientation="vertical" size={8} style={{ width: '100%', marginTop: 8 }}>
         {c.levels.map((l) => {
           const q = value.quantities[l.id] ?? 0
-          const label = levelLabel(l)
           return (
             <Checkbox
               key={l.id}
-              aria-label={`Chọn ${label}`}
               checked={q >= 1}
               disabled={disabled}
               onChange={(e) => setQty(l.id, e.target.checked ? 1 : 0)}

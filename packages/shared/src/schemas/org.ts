@@ -70,6 +70,8 @@ export const targetExportQuerySchema = z.object(targetTableFilter)
 
 // Tiêu chí + mức trừ
 export const levelInputSchema = z.object({
+  /** Có id (mức đã tồn tại) ⇒ cập nhật tại chỗ khi sửa tiêu chí; không có ⇒ tạo mới. */
+  id: z.string().uuid().optional(),
   code: z.string().trim().max(10).nullish(),
   description: z.string().trim().min(1, 'Vui lòng nhập nội dung vi phạm').max(500),
   points: levelPoints,

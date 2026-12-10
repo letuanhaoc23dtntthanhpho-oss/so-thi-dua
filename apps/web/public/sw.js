@@ -13,6 +13,8 @@ self.addEventListener('push', (event) => {
   )
 })
 
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = (event.notification.data && event.notification.data.url) || '/'
@@ -20,7 +22,10 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const client = list.find((c) => c.url.startsWith(self.location.origin))
       if (client) {
-        return client.focus().then(() => client.navigate(url))
+        return client
+          .focus()
+          .then(() => client.navigate(url))
+          .catch(() => self.clients.openWindow(url))
       }
       return self.clients.openWindow(url)
     })

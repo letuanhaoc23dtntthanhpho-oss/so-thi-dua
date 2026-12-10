@@ -308,15 +308,27 @@ export function createAnnouncementService(deps: {
       const storageKey = `announcements/${id}/${randomUUID()}.${ext}`
       await storage.put(storageKey, file.data, mimeType)
       try {
-        await prisma.announcementAttachment.create({
-          data: {
-            announcementId: id,
-            fileName,
-            mimeType,
-            size: file.data.length,
-            storageKey,
-            createdAt: clock.now()
+        await prisma.$transaction(async (tx) => {
+          // Khóa dòng thông báo để hai lần tải đồng thời không vượt giới hạn tệp.
+          await tx.$queryRaw`SELECT id FROM "Announcement" WHERE id = ${id}::uuid FOR UPDATE`
+          const n = await tx.announcementAttachment.count({ where: { announcementId: id } })
+          if (n >= ANNOUNCEMENT_MAX_FILES) {
+            throw new HttpError(
+              400,
+              'too_many_files',
+              `Mỗi thông báo tối đa ${ANNOUNCEMENT_MAX_FILES} tệp đính kèm`
+            )
           }
+          await tx.announcementAttachment.create({
+            data: {
+              announcementId: id,
+              fileName,
+              mimeType,
+              size: file.data.length,
+              storageKey,
+              createdAt: clock.now()
+            }
+          })
         })
       } catch (e) {
         await storage.delete(storageKey).catch(() => undefined)
