@@ -30,7 +30,7 @@ const HASH_VALUE = /\$argon2|\$2[aby]\$|^[a-f0-9]{64}$/
 const SKIP_GET = (url: string): boolean =>
   url.startsWith('/api/v1/files/') ||
   url === '/api/v1/reports/weekly/export' ||
-  url === '/api/v1/admin/import/template'
+  /^\/api\/v1\/import\/[^/]+\/template$/.test(url)
 
 type Hit = { path: string; key?: string; value?: unknown }
 

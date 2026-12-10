@@ -53,13 +53,6 @@ export const AppealSubmitterKind = {
 } as const
 export type AppealSubmitterKind = (typeof AppealSubmitterKind)[keyof typeof AppealSubmitterKind]
 
-export const RequestStatus = {
-  PENDING: 'PENDING',
-  APPROVED: 'APPROVED',
-  REJECTED: 'REJECTED'
-} as const
-export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus]
-
 export const DaySession = {
   MORNING: 'MORNING',
   AFTERNOON: 'AFTERNOON'

@@ -24,7 +24,7 @@ export const PAGES: PageEntry[] = [
       '/hoc-vu/lich',
       '/hoc-vu/ra-ngoai',
       '/hoc-vu/thong-bao',
-      '/tai-khoan'
+      '/tai-khoan/thong-tin'
     ]
   },
   {

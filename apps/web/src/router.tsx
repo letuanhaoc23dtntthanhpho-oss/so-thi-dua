@@ -5,13 +5,13 @@ import { FullPageSpin, RequireGuest, RequireStage } from './auth/guards'
 import { AppLayout } from './layouts/AppLayout'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
-import { DISCIPLINE_ROOT, homePathFor, navFor, navLeaves } from './layouts/nav-items'
+import { ACCOUNT_HOME, DISCIPLINE_ROOT, homePathFor, navFor, navLeaves } from './layouts/nav-items'
 import { PRIVACY_PATH } from '@sotd/shared'
 
 /** `/` → mục đầu tiên trong menu của người dùng. */
 function HomeRedirect() {
   const { me } = useAuth()
-  return <Navigate to={me ? homePathFor(me.capabilities) : '/tai-khoan'} replace />
+  return <Navigate to={me ? homePathFor(me.capabilities) : ACCOUNT_HOME} replace />
 }
 
 /** /ne-nep → lá đầu tiên của nhóm Quản lý nề nếp. */
@@ -117,10 +117,18 @@ export const appRoutes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <HomeRedirect /> },
+          { path: '/tai-khoan', element: <RedirectKeep to={ACCOUNT_HOME} /> },
           {
-            path: '/tai-khoan',
-            lazy: () =>
-              import('./pages/account/AccountPage').then((m) => ({ Component: m.AccountPage }))
+            path: '/tai-khoan/thong-tin',
+            lazy: lazyPage(() => import('./pages/account/ProfilePage'), 'ProfilePage')
+          },
+          {
+            path: '/tai-khoan/chinh-sua',
+            lazy: lazyPage(() => import('./pages/account/EditProfilePage'), 'EditProfilePage')
+          },
+          {
+            path: '/tai-khoan/doi-mat-khau',
+            lazy: lazyPage(() => import('./pages/account/ChangePasswordPage'), 'ChangePasswordPage')
           },
           {
             path: '/quan-ly/:tab?',
@@ -148,6 +156,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/ne-nep/tieu-chi',
             lazy: lazyPage(() => import('./pages/discipline/criteria/CriteriaPage'), 'CriteriaPage')
+          },
+          {
+            path: '/ne-nep/phong-khu-vuc',
+            lazy: lazyPage(() => import('./pages/discipline/places/PlacesPage'), 'PlacesPage')
           },
           {
             path: '/ne-nep/nhan-su/:tab?',

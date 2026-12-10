@@ -2,11 +2,11 @@ import { http, HttpResponse } from 'msw'
 import { screen, waitFor } from '@testing-library/react'
 import type { AreaDto } from '@sotd/shared'
 import { expect, it, vi } from 'vitest'
-import { AreasPanel } from '../../src/pages/manage/AreasPanel'
-import { server } from '../msw'
-import { makeMe } from '../fixtures/me'
-import { renderWithProviders } from '../utils/render'
-import { setViewport } from '../utils/viewport'
+import { AreasPanel } from '../../../src/pages/discipline/places/AreasPanel'
+import { server } from '../../msw'
+import { makeMe } from '../../fixtures/me'
+import { renderWithProviders } from '../../utils/render'
+import { setViewport } from '../../utils/viewport'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -64,6 +64,7 @@ it('Thêm mới gửi POST đúng body; Sửa gửi PATCH', async () => {
     })
   )
   const { user } = renderWithProviders(<AreasPanel />, { me: admin })
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: /Thêm khu vực/ }))
   await user.type(await screen.findByRole('textbox', { name: 'Tên' }), 'Hành lang')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))

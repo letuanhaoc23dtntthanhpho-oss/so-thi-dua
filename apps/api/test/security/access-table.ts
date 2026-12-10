@@ -20,7 +20,7 @@ const EVERYONE: ActorKey[] = [...NOT_GUARD, 'guard']
 
 /** requireCap('score'): Cờ đỏ + GV nề nếp (D-78). */
 const SCORE: ActorKey[] = ['redFlag', 'discipline']
-/** requireCap('approveUsers' | 'decideClassChanges' | 'approveLeave'): GVCN + Quản lý. */
+/** requireCap('approveUsers' | 'approveLeave'): GVCN + Quản lý. */
 const HOMEROOM_ADMIN: ActorKey[] = ['homeroom', ...ADMINS]
 /** requireCap('viewAppeals'): Cờ đỏ (chỉ xem) + GV nề nếp (D-78). */
 const VIEW_APPEALS: ActorKey[] = ['redFlag', 'discipline']
@@ -31,7 +31,7 @@ const SUBMIT_APPEALS: ActorKey[] = ['monitor', 'homeroom']
 /** requireCap('viewDisciplineSummary'): mọi tài khoản trừ Bảo vệ (D-80); phạm vi lớp kiểm trong service. */
 const VIEW_REPORTS: ActorKey[] = NOT_GUARD
 const RESULTS: ActorKey[] = NOT_GUARD
-/** manageCriteria / manageRedFlags: GV nề nếp + Quản lý (D-81, D-82). */
+/** manageCriteria / managePlaces / manageRedFlags: GV nề nếp + Quản lý (D-81, D-82). */
 const DISCIPLINE_ADMIN: ActorKey[] = ['discipline', ...ADMINS]
 /** requireCap('confirmGate'): Bảo vệ + GVCN + Quản lý. */
 const GATE: ActorKey[] = ['guard', 'homeroom', ...ADMINS]
@@ -71,12 +71,6 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/classes`]: EVERYONE,
 
   // Đổi lớp (§5.2): chỉ HS xin; GVCN/Quản lý duyệt
-  [`GET ${P}/account/class-change`]: STUDENTS,
-  [`POST ${P}/account/class-change`]: STUDENTS,
-  [`GET ${P}/approvals/class-changes`]: HOMEROOM_ADMIN,
-  [`GET ${P}/approvals/class-changes/export`]: HOMEROOM_ADMIN,
-  [`POST ${P}/approvals/class-changes/:id/approve`]: HOMEROOM_ADMIN,
-  [`POST ${P}/approvals/class-changes/:id/reject`]: HOMEROOM_ADMIN,
 
   // Duyệt tài khoản
   [`GET ${P}/approvals/users`]: HOMEROOM_ADMIN,
@@ -113,23 +107,25 @@ export const ACCESS: Record<string, Access> = {
   [`PUT ${P}/admin/students/:id/red-flag`]: DISCIPLINE_ADMIN,
   [`GET ${P}/admin/discipline-teachers`]: ADMINS,
   [`PUT ${P}/admin/discipline-teachers/:id`]: ADMINS,
-  [`GET ${P}/admin/import/template`]: ADMINS,
-  [`POST ${P}/admin/import/preview`]: ADMINS,
-  [`POST ${P}/admin/import/commit`]: ADMINS,
-  [`GET ${P}/rooms`]: ADMINS,
-  [`GET ${P}/rooms/list`]: ADMINS,
-  [`GET ${P}/rooms/list/export`]: ADMINS,
-  [`POST ${P}/rooms`]: ADMINS,
-  [`PATCH ${P}/rooms/:id`]: ADMINS,
-  [`DELETE ${P}/rooms/:id`]: ADMINS,
-  [`GET ${P}/rooms/:id/delete-impact`]: ADMINS,
-  [`GET ${P}/areas`]: ADMINS,
-  [`GET ${P}/areas/list`]: ADMINS,
-  [`GET ${P}/areas/list/export`]: ADMINS,
-  [`POST ${P}/areas`]: ADMINS,
-  [`PATCH ${P}/areas/:id`]: ADMINS,
-  [`DELETE ${P}/areas/:id`]: ADMINS,
-  [`GET ${P}/areas/:id/delete-impact`]: ADMINS,
+  // Nhập Excel theo màn (D-90): quyền tùy `:kind` (IMPORT_KIND_CAP) kiểm trong handler; ma trận thử với
+  // `rooms` (managePlaces). Quyền từng loại: test/import/import-kinds.test.ts.
+  [`GET ${P}/import/:kind/template`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/import/:kind/preview`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/import/:kind/commit`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/rooms`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/rooms/list`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/rooms/list/export`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/rooms`]: DISCIPLINE_ADMIN,
+  [`PATCH ${P}/rooms/:id`]: DISCIPLINE_ADMIN,
+  [`DELETE ${P}/rooms/:id`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/rooms/:id/delete-impact`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/areas`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/areas/list`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/areas/list/export`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/areas`]: DISCIPLINE_ADMIN,
+  [`PATCH ${P}/areas/:id`]: DISCIPLINE_ADMIN,
+  [`DELETE ${P}/areas/:id`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/areas/:id/delete-impact`]: DISCIPLINE_ADMIN,
   [`POST ${P}/criteria`]: DISCIPLINE_ADMIN,
   [`PATCH ${P}/criteria/:id`]: DISCIPLINE_ADMIN,
   [`DELETE ${P}/criteria/:id`]: DISCIPLINE_ADMIN,

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Button, Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
+﻿import { lazy, Suspense, useEffect, useState } from 'react'
+import { Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
 import { APP_NAME } from '@sotd/shared'
@@ -7,6 +7,7 @@ import { OfflineBanner } from '../components/OfflineBanner'
 import { HealthTag } from '../components/HealthTag'
 import { useAuth } from '../auth/AuthProvider'
 import { Breadcrumbs } from './Breadcrumbs'
+const UserMenu = lazy(() => import('./UserMenu').then((m) => ({ default: m.UserMenu })))
 import {
   breadcrumbFor,
   isNavGroup,
@@ -192,7 +193,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
   )
 }
 export function AppLayout() {
-  const { me, logout } = useAuth()
+  const { me } = useAuth()
   const screens = Grid.useBreakpoint()
   const { pathname } = useLocation()
   const [openKeys, setOpenKeys] = useState<string[]>([])
@@ -268,9 +269,9 @@ export function AppLayout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <HealthTag />
             {!mobile && <Typography.Text>{me.user.fullName}</Typography.Text>}
-            <Button size={mobile ? 'middle' : 'small'} onClick={() => void logout()}>
-              Đăng xuất
-            </Button>
+            <Suspense fallback={<span style={{ width: 32, height: 32 }} />}>
+              <UserMenu />
+            </Suspense>
           </div>
         </Layout.Header>
         <Layout.Content

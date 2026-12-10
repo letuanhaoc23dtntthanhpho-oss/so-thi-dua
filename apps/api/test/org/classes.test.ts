@@ -8,7 +8,6 @@ import {
   createArea,
   createClass,
   createBatch,
-  createClassChangeRequest,
   createEvaluation,
   createRoom,
   createUser
@@ -200,7 +199,6 @@ describe('danh sách học sinh của lớp', () => {
 
 async function seedDelete() {
   const c = await createClass(prisma, '10A1')
-  const other = await createClass(prisma, '10A2')
   const s1 = await createActor(app, prisma, { classId: c.id, fullName: 'S1' })
   const s2 = await createUser(prisma, { classId: c.id })
   const s3 = await createUser(prisma, { classId: c.id, status: 'PENDING' })
@@ -212,17 +210,9 @@ async function seedDelete() {
   })
   const s4 = await createUser(prisma, { classId: c.id, deletedAt: new Date() })
   await loginAs(app, s1.user.email, 'matkhau123') // phiên thứ hai
-  const x = await createUser(prisma, { classId: other.id })
-  const x2 = await createUser(prisma, { classId: other.id })
-  const ccrIn = await createClassChangeRequest(prisma, {
-    studentId: x.id,
-    toClassId: c.id,
-    fromClassId: other.id
-  })
-  const ccrOther = await createClassChangeRequest(prisma, { studentId: x2.id, toClassId: other.id })
   const room = await createRoom(prisma, { classId: c.id })
   const area = await createArea(prisma, { classId: c.id })
-  return { c, s1, s2, s3, s5, s6, s4, ccrIn, ccrOther, room, area }
+  return { c, s1, s2, s3, s5, s6, s4, room, area }
 }
 
 describe('xóa lớp', () => {
@@ -251,13 +241,6 @@ describe('xóa lớp', () => {
     const bad = await login('sai-mat-khau')
     expect(bad.statusCode).toBe(401)
     expect(bad.json().error.code).toBe('invalid_credentials')
-
-    const ccrIn = await prisma.classChangeRequest.findUniqueOrThrow({ where: { id: d.ccrIn.id } })
-    expect(ccrIn).toMatchObject({ status: 'REJECTED', decidedById: null })
-    expect(ccrIn.decidedAt).not.toBeNull()
-    expect(
-      (await prisma.classChangeRequest.findUniqueOrThrow({ where: { id: d.ccrOther.id } })).status
-    ).toBe('PENDING')
 
     expect((await prisma.user.findUniqueOrThrow({ where: { id: d.s2.id } })).classId).toBe(d.c.id)
     expect((await prisma.room.findUniqueOrThrow({ where: { id: d.room.id } })).classId).toBe(d.c.id)
@@ -303,8 +286,7 @@ describe('xóa lớp', () => {
       students: 5,
       evaluations: 3,
       rooms: 1,
-      areas: 1,
-      pendingClassChanges: 1
+      areas: 1
     })
     const t = await teacher()
     expect((await t.api.get(`/classes/${d.c.id}/delete-impact`)).statusCode).toBe(403)

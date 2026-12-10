@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { Form, Input, Select, Switch, Tag } from 'antd'
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import type { RoomCreateInput, RoomDto, RoomKind } from '@sotd/shared'
-import { fetchRoomImpact, useRoomList, useRoomMutations } from '../../api/rooms-areas'
+import { fetchRoomImpact, useRoomList, useRoomMutations } from '../../../api/rooms-areas'
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
   useTableState
-} from '../../components/table'
+} from '../../../components/table'
 import { Space } from 'antd'
 import { ClassField, classLabel, useConfirmDelete } from './ListsShared'
 
@@ -59,6 +60,7 @@ export function RoomsPanel() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={<ImportButton kind="rooms" title="Nhập Excel phòng" />}
         onAdd={() => setModal({ room: null })}
         addLabel="Thêm phòng"
         exportHref={exportUrl('/rooms/list/export', state.filterParams)}

@@ -27,12 +27,6 @@ enum RoomKind {
   FUNCTIONAL
 }
 
-enum RequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
 enum UserStatus {
   UNVERIFIED
   PENDING
@@ -68,8 +62,6 @@ model User {
   homeroomClasses     Class[]              @relation("ClassHomeroom")
   monitorOf           Class?               @relation("ClassMonitor")
   leadsDepartment     Department?          @relation("DepartmentLeader")
-  classChangeRequests ClassChangeRequest[] @relation("CCRStudent")
-  decidedClassChanges ClassChangeRequest[] @relation("CCRDecider")
   evaluations         Evaluation[]         @relation("EvaluationScorer")
   aiUsages            AiUsage[]
   submittedAppeals    Appeal[]             @relation("AppealSubmitter")
@@ -137,8 +129,6 @@ model Class {
   students           User[]               @relation("ClassStudents")
   rooms              Room[]
   areas              Area[]
-  classChangeTargets ClassChangeRequest[] @relation("CCRTo")
-  classChangeSources ClassChangeRequest[] @relation("CCRFrom")
   evaluations        Evaluation[]
   appeals            Appeal[]
   timetableSlots     TimetableSlot[]
@@ -177,23 +167,6 @@ model Criterion {
   evaluations Evaluation[]
 
   @@unique([tab, name])
-}
-
-model ClassChangeRequest {
-  id          String        @id @default(uuid()) @db.Uuid
-  studentId   String        @db.Uuid
-  student     User          @relation("CCRStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  fromClassId String?       @db.Uuid
-  fromClass   Class?        @relation("CCRFrom", fields: [fromClassId], references: [id], onDelete: SetNull)
-  toClassId   String        @db.Uuid
-  toClass     Class         @relation("CCRTo", fields: [toClassId], references: [id], onDelete: Cascade)
-  status      RequestStatus @default(PENDING)
-  decidedById String?       @db.Uuid
-  decidedBy   User?         @relation("CCRDecider", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt   DateTime?
-  createdAt   DateTime      @default(now())
-
-  @@index([toClassId, status])
 }
 
 enum EvaluationSource {

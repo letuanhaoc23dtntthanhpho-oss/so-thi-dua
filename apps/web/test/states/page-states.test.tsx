@@ -13,13 +13,12 @@ import { AppealsPage } from '../../src/pages/discipline/appeals/AppealsPage'
 import { ClassesPage } from '../../src/pages/classes/ClassesPage'
 import { AccountsTab } from '../../src/pages/manage/accounts/AccountsTab'
 import { ApprovalsTab } from '../../src/pages/manage/ApprovalsTab'
-import { AreasPanel } from '../../src/pages/manage/AreasPanel'
-import { ClassChangesTab } from '../../src/pages/manage/ClassChangesTab'
+import { AreasPanel } from '../../src/pages/discipline/places/AreasPanel'
 import { CriteriaPage } from '../../src/pages/discipline/criteria/CriteriaPage'
 import { DepartmentsPanel } from '../../src/pages/manage/DepartmentsPanel'
 import { MyDepartmentTab } from '../../src/pages/manage/MyDepartmentTab'
 import { RedFlagsTab } from '../../src/pages/discipline/staff/RedFlagsTab'
-import { RoomsPanel } from '../../src/pages/manage/RoomsPanel'
+import { RoomsPanel } from '../../src/pages/discipline/places/RoomsPanel'
 import { RankingTab } from '../../src/pages/discipline/summary/RankingTab'
 import { ScoresTab } from '../../src/pages/discipline/summary/ScoresTab'
 import { ScoringPage } from '../../src/pages/discipline/scoring/ScoringPage'
@@ -104,14 +103,6 @@ const CASES: Case[] = [
     main: '*/api/v1/approvals/users',
     mainEmpty: PAGED,
     empty: ['Không có tài khoản nào chờ duyệt']
-  },
-  {
-    name: 'Quản lý: Đổi lớp',
-    ui: <ClassChangesTab />,
-    me: admin,
-    main: '*/api/v1/approvals/class-changes',
-    mainEmpty: PAGED,
-    empty: ['Không có yêu cầu đổi lớp nào']
   },
   {
     name: 'Nề nếp: Tiêu chí',

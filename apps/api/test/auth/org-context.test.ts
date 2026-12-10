@@ -29,7 +29,6 @@ describe('ngữ cảnh đăng nhập thật', () => {
     ])
     expect(body.capabilities).toMatchObject({
       approveUsers: true,
-      decideClassChanges: true,
       manageOrg: false
     })
   })

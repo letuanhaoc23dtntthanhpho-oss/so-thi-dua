@@ -1,10 +1,9 @@
-﻿import type { ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   BookOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
-  TeamOutlined,
-  UserOutlined
+  TeamOutlined
 } from '@ant-design/icons'
 import type { Capabilities } from '@sotd/shared'
 
@@ -20,6 +19,14 @@ export type NavGroup = {
 export type NavEntry = NavLeaf | NavGroup
 
 export const DISCIPLINE_ROOT = '/ne-nep'
+export const ACCOUNT_ROOT = '/tai-khoan'
+export const ACCOUNT_HOME = '/tai-khoan/thong-tin'
+
+const ACCOUNT_SCREENS: { path: string; label: string }[] = [
+  { path: ACCOUNT_HOME, label: 'Thông tin cá nhân' },
+  { path: '/tai-khoan/chinh-sua', label: 'Thay đổi thông tin cá nhân' },
+  { path: '/tai-khoan/doi-mat-khau', label: 'Đổi mật khẩu' }
+]
 
 const icon = (node: ReactNode) => <span aria-hidden="true">{node}</span>
 
@@ -47,6 +54,12 @@ export function navFor(c: Capabilities): NavEntry[] {
       path: '/ne-nep/tieu-chi',
       label: 'Tiêu chí chấm điểm',
       show: c.manageCriteria
+    },
+    {
+      key: 'places',
+      path: '/ne-nep/phong-khu-vuc',
+      label: 'Phòng và khu vực',
+      show: c.managePlaces
     },
     {
       key: 'staff',
@@ -86,13 +99,6 @@ export function navFor(c: Capabilities): NavEntry[] {
       label: c.viewAcademics ? 'Học vụ' : 'Ra ngoài',
       icon: icon(<BookOutlined />),
       show: c.viewAcademics || c.viewLeave
-    },
-    {
-      key: 'account',
-      path: '/tai-khoan',
-      label: 'Tài khoản',
-      icon: icon(<UserOutlined />),
-      show: true
     }
   ]
   return entries.filter((e) => e.show).map(({ show: _s, ...e }) => e as NavEntry)
@@ -100,7 +106,7 @@ export function navFor(c: Capabilities): NavEntry[] {
 
 /** Trang mặc định sau đăng nhập: lá đầu tiên của menu. */
 export function homePathFor(c: Capabilities): string {
-  return navLeaves(navFor(c))[0]?.path ?? '/tai-khoan'
+  return navLeaves(navFor(c))[0]?.path ?? ACCOUNT_HOME
 }
 
 export function isPathActive(pathname: string, path: string): boolean {
@@ -111,8 +117,14 @@ export type Crumb = { label: string; path?: string }
 
 /** Trang chủ → (nhóm) → lá đang mở. Đường không thuộc menu ⇒ chỉ có "Trang chủ". */
 export function breadcrumbFor(entries: NavEntry[], pathname: string): Crumb[] {
-  const home = navLeaves(entries)[0]?.path ?? '/tai-khoan'
+  const home = navLeaves(entries)[0]?.path ?? ACCOUNT_HOME
   const crumbs: Crumb[] = [{ label: 'Trang chủ', path: home }]
+  if (isPathActive(pathname, ACCOUNT_ROOT)) {
+    const screen = ACCOUNT_SCREENS.find((s) => isPathActive(pathname, s.path))
+    crumbs.push({ label: 'Tài khoản' })
+    if (screen) crumbs.push({ label: screen.label, path: screen.path })
+    return crumbs
+  }
   for (const e of entries) {
     if (isNavGroup(e)) {
       const leaf = e.children.find((l) => isPathActive(pathname, l.path))

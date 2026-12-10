@@ -28,6 +28,7 @@ import { ResponsiveList } from '../../components/ResponsiveList'
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -170,6 +171,7 @@ export function DepartmentsPanel() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={<ImportButton kind="departments" title="Nhập Excel tổ" />}
         onAdd={() => setModal({ dept: null })}
         addLabel="Thêm Tổ"
         exportHref={exportUrl('/departments/list/export', state.filterParams)}

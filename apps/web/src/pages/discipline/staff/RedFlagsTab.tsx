@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { App, Form, Input, Select } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import type { RedFlagStudentDto } from '@sotd/shared'
@@ -7,6 +7,7 @@ import { useRedFlagTable, useSetRedFlag, useStudentSearch } from '../../../api/s
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -102,6 +103,7 @@ export function RedFlagsTab() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={<ImportButton kind="redFlags" title="Nhập Excel cờ đỏ" />}
         onAdd={() => setAdding(true)}
         exportHref={exportUrl('/admin/students/red-flags/export', state.filterParams)}
       >

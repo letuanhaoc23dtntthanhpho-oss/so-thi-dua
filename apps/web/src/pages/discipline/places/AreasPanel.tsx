@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { Form, Input, Space } from 'antd'
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import type { AreaDto } from '@sotd/shared'
-import { fetchAreaImpact, useAreaList, useAreaMutations } from '../../api/rooms-areas'
+import { fetchAreaImpact, useAreaList, useAreaMutations } from '../../../api/rooms-areas'
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
   useTableState
-} from '../../components/table'
+} from '../../../components/table'
 import { ClassField, classLabel, useConfirmDelete } from './ListsShared'
 
 type FormValues = { name: string; classId: string | null | undefined }
@@ -33,6 +34,7 @@ export function AreasPanel() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={<ImportButton kind="areas" title="Nhập Excel khu vực" />}
         onAdd={() => setModal({ area: null })}
         addLabel="Thêm khu vực"
         exportHref={exportUrl('/areas/list/export', state.filterParams)}

@@ -17,10 +17,28 @@ it('mobile: tối đa 5 ô, mục thừa nằm trong Thêm', async () => {
     me: makeMe({ user: { role: 'ADMIN' } })
   })
   const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
-  // Nề nếp, Quản lý, Lớp, Học vụ, Tài khoản = 5 -> không cần Thêm; ADMIN dùng 5 ô
+  // Nề nếp, Quản lý, Lớp, Học vụ = 4 ô -> không cần Thêm
   expect(within(nav).queryByRole('button', { name: 'Thêm' })).not.toBeInTheDocument()
   await user.click(within(nav).getByRole('button', { name: 'Nề nếp' }))
   expect(await screen.findByRole('link', { name: 'Tiêu chí chấm điểm' })).toBeInTheDocument()
+})
+
+it('mobile: thanh dưới không có Tài khoản; avatar ở góc phải thanh trên mở Drawer', async () => {
+  setViewport(390)
+  const { user } = renderWithProviders(<AppLayout />, { me: makeMe() })
+  const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+  expect(within(nav).queryByText('Tài khoản')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('Đăng xuất')).toBeInTheDocument()
+})
+
+it('desktop: menu trái không có Tài khoản, avatar mở menu tài khoản', async () => {
+  setViewport(1440)
+  const { user } = renderWithProviders(<AppLayout />, { me: makeMe() })
+  expect(screen.queryByRole('menuitem', { name: 'Tài khoản' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
+  expect(await screen.findByText('Xem thông tin cá nhân')).toBeInTheDocument()
 })
 
 it('mobile: học sinh thường - Nề nếp là link thẳng tới Tổng kết', () => {

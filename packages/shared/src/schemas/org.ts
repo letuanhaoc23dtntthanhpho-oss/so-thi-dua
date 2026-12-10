@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Role, RequestStatus, RoomKind, ScoringTab, UserStatus } from '../enums'
+import { Role, RoomKind, ScoringTab, UserStatus } from '../enums'
 import { isValidMaxScore } from '../scoring'
 import { withPage } from '../table'
 
@@ -95,7 +95,7 @@ export const areaUpdateSchema = nonEmpty(
 )
 export type AreaUpdateInput = z.infer<typeof areaUpdateSchema>
 
-// Duyệt, đổi lớp, Cờ đỏ, tìm kiếm
+// Duyệt, Cờ đỏ, tìm kiếm
 const approvalUsersFilter = {
   status: z.enum(['PENDING', 'REJECTED']).default('PENDING'),
   q: q.optional(),
@@ -106,18 +106,6 @@ export const approvalUsersQuerySchema = z.object({ ...approvalUsersFilter, page,
 export type ApprovalUsersQuery = z.infer<typeof approvalUsersQuerySchema>
 export const approvalUsersExportQuerySchema = z.object(approvalUsersFilter)
 export type ApprovalUsersExportQuery = z.infer<typeof approvalUsersExportQuerySchema>
-const approvalChangesFilter = {
-  status: z.enum(RequestStatus).default('PENDING'),
-  q: q.optional(),
-  fromClassId: uuid.optional(),
-  toClassId: uuid.optional()
-}
-export const approvalChangesQuerySchema = z.object({ ...approvalChangesFilter, page, pageSize })
-export type ApprovalChangesQuery = z.infer<typeof approvalChangesQuerySchema>
-export const approvalChangesExportQuerySchema = z.object(approvalChangesFilter)
-export type ApprovalChangesExportQuery = z.infer<typeof approvalChangesExportQuerySchema>
-export const classChangeCreateSchema = z.object({ toClassId: uuid })
-export type ClassChangeCreateInput = z.infer<typeof classChangeCreateSchema>
 export const redFlagSchema = z.object({ value: z.boolean() })
 export type RedFlagInput = z.infer<typeof redFlagSchema>
 export const studentSearchQuerySchema = z.object({

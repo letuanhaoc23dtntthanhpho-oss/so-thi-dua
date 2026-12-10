@@ -44,6 +44,7 @@ it('nhóm "Chưa có tổ" liệt kê GV không có Tổ', async () => {
   renderWithProviders(<DepartmentsPanel />, { me: admin })
   expect(await screen.findByText('Thầy Z')).toBeInTheDocument()
   expect(screen.getByText('Chưa có tổ')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
 })
 
 it('Select trưởng chỉ liệt kê thành viên; đổi trưởng gọi PUT leader', async () => {

@@ -18,7 +18,7 @@ const idParams = z.object({ id: z.string().uuid() })
 
 export function roomRoutes(deps: { rooms: RoomService; clock: Clock }): FastifyPluginAsync {
   const { rooms, clock } = deps
-  const preHandler = [requireCap('manageOrg')]
+  const preHandler = [requireCap('managePlaces')]
 
   return async (instance) => {
     const app = instance.withTypeProvider<ZodTypeProvider>()

@@ -71,6 +71,7 @@ it('Thêm mới: điểm 2.3 báo lỗi, 0.5 gửi đúng body', async () => {
   )
   const { user } = renderWithProviders(<CriteriaPage />, { me })
   await screen.findByText('Nội vụ')
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Thêm mới/ }))
   const dialog = await screen.findByRole('dialog')
   await user.type(within(dialog).getByRole('textbox', { name: 'Tên tiêu chí' }), 'Vệ sinh')

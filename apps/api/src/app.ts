@@ -41,8 +41,6 @@ import { createStudentService } from './modules/students/students.service'
 import { studentRoutes } from './modules/students/students.routes'
 import { createDisciplineTeacherService } from './modules/discipline-teachers/discipline-teachers.service'
 import { disciplineTeacherRoutes } from './modules/discipline-teachers/discipline-teachers.routes'
-import { createClassChangeService } from './modules/class-change/class-change.service'
-import { classChangeRoutes } from './modules/class-change/class-change.routes'
 
 import { importRoutes } from './modules/import/import.routes'
 import { scoringRoutes } from './modules/scoring/scoring.routes'
@@ -199,13 +197,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(
     disciplineTeacherRoutes({
       disciplineTeachers: createDisciplineTeacherService({ prisma: deps.prisma }),
-      clock: deps.clock
-    }),
-    { prefix: '/api/v1' }
-  )
-  await app.register(
-    classChangeRoutes({
-      classChanges: createClassChangeService({ prisma: deps.prisma, clock: deps.clock, notifier }),
       clock: deps.clock
     }),
     { prefix: '/api/v1' }

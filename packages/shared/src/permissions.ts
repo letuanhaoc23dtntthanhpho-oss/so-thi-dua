@@ -1,4 +1,4 @@
-﻿import { Role } from './enums'
+import { Role } from './enums'
 import { isAdminRole } from './roles'
 
 export type CapabilityInput = {
@@ -15,6 +15,8 @@ export type Capabilities = {
   viewDisciplineSummary: boolean
   editAnyScore: boolean
   manageCriteria: boolean
+  /** Phòng và Khu vực (D-89). */
+  managePlaces: boolean
   manageRedFlags: boolean
   manageDisciplineTeachers: boolean
   score: boolean
@@ -22,12 +24,10 @@ export type Capabilities = {
   viewAppeals: boolean
   handleAppeals: boolean
   approveUsers: boolean
-  decideClassChanges: boolean
   manageOrg: boolean
   manageAcademics: boolean
   viewAcademics: boolean
   manageDepartment: boolean
-  requestClassChange: boolean
   viewLeave: boolean
   requestLeave: boolean
   requestLeaveForClassmates: boolean
@@ -55,6 +55,7 @@ export function computeCapabilities(i: CapabilityInput): Capabilities {
     viewDisciplineSummary: !isGuard,
     editAnyScore: i.role === Role.ADMIN || discipline,
     manageCriteria: isAdmin || discipline,
+    managePlaces: isAdmin || discipline,
     manageRedFlags: isAdmin || discipline,
     manageDisciplineTeachers: isAdmin,
     score: redFlag || discipline,
@@ -62,12 +63,10 @@ export function computeCapabilities(i: CapabilityInput): Capabilities {
     viewAppeals: redFlag || discipline,
     handleAppeals: discipline,
     approveUsers: isHomeroom || isAdmin,
-    decideClassChanges: isHomeroom || isAdmin,
     manageOrg: isAdmin,
     manageAcademics: staff,
     viewAcademics: !isGuard,
     manageDepartment: isLead || isAdmin,
-    requestClassChange: isStudent,
     viewLeave: isStudent || isHomeroom || isAdmin || isGuard,
     requestLeave: isStudent,
     requestLeaveForClassmates: isStudent && i.monitorClassId !== null,

@@ -3,12 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
 import { resetDb } from '../helpers/db'
 import { createActor } from '../helpers/http'
-import {
-  createClass,
-  createClassChangeRequest,
-  createDepartment,
-  createUser
-} from '../helpers/factories'
+import { createClass, createDepartment, createUser } from '../helpers/factories'
 
 type Res = { rawPayload: Buffer; headers: Record<string, unknown>; statusCode: number }
 
@@ -133,74 +128,6 @@ describe('Danh sách dạng bảng (Duyệt, Tài khoản, Đổi lớp, Tổ c�
       expect(rows.map((r) => r[6]).sort()).toEqual(['Bị khóa', 'Đang hoạt động'])
       const gv = await createActor(app, prisma, { role: 'TEACHER' })
       expect((await gv.api.get('/admin/users/export')).statusCode).toBe(403)
-    })
-  })
-
-  describe('GET /approvals/class-changes (+export)', () => {
-    async function world() {
-      const gv = await createActor(app, prisma, { role: 'TEACHER' })
-      const a = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
-      const b = await createClass(prisma, '10A2')
-      const c = await createClass(prisma, '10A3')
-      const admin = await createActor(app, prisma, { role: 'ADMIN' })
-      const s1 = await createUser(prisma, { role: 'STUDENT', classId: b.id, fullName: 'Lò Văn An' })
-      const s2 = await createUser(prisma, {
-        role: 'STUDENT',
-        classId: c.id,
-        fullName: 'Vì Thị Bình'
-      })
-      const r1 = await createClassChangeRequest(prisma, {
-        studentId: s1.id,
-        fromClassId: b.id,
-        toClassId: a.id
-      })
-      const r2 = await createClassChangeRequest(prisma, {
-        studentId: s2.id,
-        fromClassId: c.id,
-        toClassId: b.id
-      })
-      return { gv, a, b, c, admin, r1, r2 }
-    }
-    const ids = (r: { json: () => { items: { id: string }[] } }) => r.json().items.map((i) => i.id)
-
-    it('lọc q, fromClassId, toClassId; GVCN không vượt phạm vi', async () => {
-      const w = await world()
-      expect(ids(await w.admin.api.get('/approvals/class-changes?q=bình'))).toEqual([w.r2.id])
-      expect(ids(await w.admin.api.get(`/approvals/class-changes?fromClassId=${w.b.id}`))).toEqual([
-        w.r1.id
-      ])
-      expect(ids(await w.admin.api.get(`/approvals/class-changes?toClassId=${w.b.id}`))).toEqual([
-        w.r2.id
-      ])
-      const p = await w.admin.api.get('/approvals/class-changes?pageSize=1')
-      expect(p.json().total).toBe(2)
-      expect(ids(await w.gv.api.get('/approvals/class-changes'))).toEqual([w.r1.id])
-      const out = await w.gv.api.get(`/approvals/class-changes?toClassId=${w.b.id}`)
-      expect(out.json()).toEqual({ items: [], total: 0 })
-    })
-
-    it('export: đúng số dòng + header; GVCN chỉ lớp mình; HS 403', async () => {
-      const w = await world()
-      const res = await w.admin.api.get(`/approvals/class-changes/export?fromClassId=${w.b.id}`)
-      expect(res.statusCode).toBe(200)
-      expect(String(res.headers['content-disposition'])).toContain('doi-lop_')
-      const { header, rows } = dataRows(await sheetRows(res))
-      expect(header).toEqual([
-        'STT',
-        'Học sinh',
-        'Email',
-        'Lớp hiện tại',
-        'Lớp xin chuyển',
-        'Ngày gửi',
-        'Trạng thái'
-      ])
-      expect(rows).toHaveLength(1)
-      expect(rows[0]![1]).toBe('Lò Văn An')
-      expect(rows[0]![6]).toBe('Chờ duyệt')
-      const g = dataRows(await sheetRows(await w.gv.api.get('/approvals/class-changes/export')))
-      expect(g.rows).toHaveLength(1)
-      const stu = await createActor(app, prisma, { role: 'STUDENT', classId: w.b.id })
-      expect((await stu.api.get('/approvals/class-changes/export')).statusCode).toBe(403)
     })
   })
 

@@ -56,8 +56,7 @@ it('hiện lớp, GVCN, sĩ số; xóa cần xác nhận và hiện số ảnh h
         students: 35,
         evaluations: 0,
         rooms: 0,
-        areas: 0,
-        pendingClassChanges: 0
+        areas: 0
       })
     ),
     http.delete('*/api/v1/classes/c1', () => {
@@ -144,6 +143,7 @@ it('Thêm mới mở form và gửi đúng body; trùng tên (409) hiện thông
   )
   const { user } = renderWithProviders(<ClassesPage />, { me: admin })
   await screen.findByText('10A1')
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Thêm mới/ }))
   const dialog = await screen.findByRole('dialog')
   await user.type(within(dialog).getByRole('textbox', { name: 'Tên lớp' }), '10a1')

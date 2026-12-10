@@ -77,6 +77,7 @@ it('Thêm mới mở form, chọn GV chưa có Tổ và gửi { userId }', async
   )
   const { user } = renderWithProviders(<MyDepartmentTab />, { me })
   await screen.findByText('Hoàng Thị Trưởng')
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Thêm mới/ }))
   await user.click(await screen.findByRole('combobox', { name: 'Giáo viên' }))
   await user.click(await screen.findByText('Lê Văn C — c@truong.vn'))

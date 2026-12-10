@@ -247,16 +247,15 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
 
     async deleteImpact(id) {
       await load(id)
-      const [students, rooms, areas, pendingClassChanges, evaluations] = await Promise.all([
+      const [students, rooms, areas, evaluations] = await Promise.all([
         prisma.user.count({ where: { classId: id, deletedAt: null } }),
         prisma.room.count({ where: { classId: id } }),
         prisma.area.count({ where: { classId: id } }),
-        prisma.classChangeRequest.count({ where: { toClassId: id, status: 'PENDING' } }),
         countScoringTurns(prisma, {
           OR: [{ classId: id }, { room: { classId: id } }, { area: { classId: id } }]
         })
       ])
-      return { students, evaluations, rooms, areas, pendingClassChanges }
+      return { students, evaluations, rooms, areas }
     },
 
     async softDelete(actor, id) {
@@ -278,10 +277,6 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
           orderBy: { createdAt: 'asc' }
         })
         await tx.authSession.deleteMany({ where: { userId: { in: students.map((s) => s.id) } } })
-        await tx.classChangeRequest.updateMany({
-          where: { toClassId: id, status: 'PENDING' },
-          data: { status: 'REJECTED', decidedAt: now, decidedById: null }
-        })
         return { name: c.name, recipients: students }
       })
       await notifyStudents(

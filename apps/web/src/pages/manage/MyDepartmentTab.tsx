@@ -11,6 +11,7 @@ import {
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -71,6 +72,7 @@ export function MyDepartmentTab() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={deptId ? <ImportButton kind="members" title="Nhập Excel thành viên Tổ" /> : null}
         onAdd={deptId ? () => setAdding(true) : undefined}
         exportHref={exportUrl('/departments/mine/members/export', t.filterParams)}
       >

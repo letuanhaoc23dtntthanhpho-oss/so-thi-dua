@@ -7,7 +7,6 @@ import type {
   EvaluationSource,
   LeaveStatus,
   Priority,
-  RequestStatus,
   Role,
   RoomKind,
   ScoringTab,
@@ -100,25 +99,6 @@ export type ApprovalUserDto = {
   createdAt: string
 }
 
-export type ClassChangeDto = {
-  id: string
-  student: { id: string; fullName: string; email: string }
-  fromClass: IdName | null
-  toClass: IdName
-  status: RequestStatus
-  createdAt: string
-  decidedAt: string | null
-}
-export type MyClassChangeDto = {
-  id: string
-  fromClassName: string | null
-  toClassId: string
-  toClassName: string
-  status: RequestStatus
-  createdAt: string
-  decidedAt: string | null
-}
-
 export type RedFlagStudentDto = {
   id: string
   fullName: string
@@ -133,33 +113,8 @@ export type ClassDeleteImpactDto = {
   evaluations: number
   rooms: number
   areas: number
-  pendingClassChanges: number
 }
 export type EvaluationImpactDto = { evaluations: number }
-
-export type ImportCounts = {
-  classes: number
-  rooms: number
-  areas: number
-  departments: number
-  members: number
-}
-export type ImportErrorDto = {
-  sheet: 'Lop' | 'Phong' | 'KhuVuc' | 'To'
-  row: number
-  message: string
-}
-/** Cùng dạng với lỗi, nhưng mang nghĩa cảnh báo. */
-export type ImportWarningDto = ImportErrorDto
-/** GV chuyển Tổ; giao diện hiện `<teacher>: <from> → <to>`. */
-export type ImportMoveDto = { row: number; teacher: string; from: string; to: string }
-export type ImportPreviewDto = {
-  create: ImportCounts
-  update: ImportCounts
-  warnings: ImportWarningDto[]
-  moves: ImportMoveDto[]
-  errors: ImportErrorDto[]
-}
 
 export type AdminUserDto = {
   id: string

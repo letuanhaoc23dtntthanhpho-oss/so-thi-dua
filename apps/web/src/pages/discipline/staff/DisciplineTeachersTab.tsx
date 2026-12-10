@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, Select } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import type { DisciplineTeacherRowDto } from '@sotd/shared'
@@ -11,6 +11,7 @@ import {
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -113,6 +114,7 @@ export function DisciplineTeachersTab() {
         />
       )}
       <ResultPanel
+        extra={<ImportButton kind="disciplineTeachers" title="Nhập Excel giáo viên nề nếp" />}
         onAdd={() => setAdding(true)}
         exportHref={exportUrl('/admin/discipline-teachers/list/export', state.filterParams)}
       >

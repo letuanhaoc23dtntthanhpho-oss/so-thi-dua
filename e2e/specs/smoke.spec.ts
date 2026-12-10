@@ -1,4 +1,4 @@
-import { E2E_PASSWORD } from '../support/env'
+﻿import { E2E_PASSWORD } from '../support/env'
 import { expect, test } from '../support/fixtures'
 
 test('Đăng nhập bằng form rồi đăng xuất', async ({ browser, lane }, testInfo) => {
@@ -17,7 +17,8 @@ test('Đăng nhập bằng form rồi đăng xuất', async ({ browser, lane }, 
   await page.getByLabel('Mật khẩu').fill(E2E_PASSWORD)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await expect(page).toHaveURL(/\/ne-nep\/cham-diem/)
-  await page.getByText('Đăng xuất').first().click()
+  await page.getByRole('button', { name: 'Tài khoản', exact: true }).click()
+  await page.getByRole('button', { name: 'Đăng xuất' }).click()
   await expect(page).toHaveURL(/\/dang-nhap/)
   await context.close()
 })

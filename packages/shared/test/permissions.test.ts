@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Role } from '../src/enums'
 import { computeCapabilities, summaryScopeOf } from '../src/permissions'
 
@@ -22,9 +22,9 @@ describe('computeCapabilities', () => {
       viewDisciplineSummary: true,
       editAnyScore: false,
       manageCriteria: false,
+      managePlaces: false,
       manageRedFlags: false,
       manageDisciplineTeachers: false,
-      requestClassChange: true,
       viewAcademics: true,
       viewLeave: true,
       requestLeave: true,
@@ -70,7 +70,6 @@ describe('computeCapabilities', () => {
   it('GVCN duyệt HS, đổi lớp và gửi đề nghị, không chấm', () => {
     expect(caps({ role: 'TEACHER', homeroomClassIds: ['c1'] })).toMatchObject({
       approveUsers: true,
-      decideClassChanges: true,
       submitAppeals: true,
       score: false,
       viewAppeals: false,
@@ -85,6 +84,7 @@ describe('computeCapabilities', () => {
       handleAppeals: true,
       editAnyScore: true,
       manageCriteria: true,
+      managePlaces: true,
       manageRedFlags: true,
       manageDisciplineTeachers: false,
       viewDisciplineSummary: true,
@@ -142,6 +142,7 @@ describe('computeCapabilities', () => {
         submitAppeals: false,
         editAnyScore: false,
         manageCriteria: true,
+        managePlaces: true,
         manageRedFlags: true,
         manageDisciplineTeachers: true,
         viewDisciplineSummary: true
@@ -176,7 +177,7 @@ describe('computeCapabilities', () => {
     ).toEqual(['confirmGate', 'viewLeave'])
     expect(c.viewDisciplineSummary).toBe(false)
   })
-  it('đúng 22 khóa capability', () => {
+  it('đúng 23 khóa capability', () => {
     expect(Object.keys(caps({ role: 'STUDENT' })).sort()).toEqual(
       [
         'isAdmin',
@@ -187,15 +188,14 @@ describe('computeCapabilities', () => {
         'viewDisciplineSummary',
         'editAnyScore',
         'manageCriteria',
+        'managePlaces',
         'manageRedFlags',
         'manageDisciplineTeachers',
         'approveUsers',
-        'decideClassChanges',
         'manageOrg',
         'manageAcademics',
         'viewAcademics',
         'manageDepartment',
-        'requestClassChange',
         'viewLeave',
         'requestLeave',
         'requestLeaveForClassmates',

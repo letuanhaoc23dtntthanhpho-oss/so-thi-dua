@@ -9,7 +9,6 @@ import {
   createArea,
   createBatch,
   createClass,
-  createClassChangeRequest,
   createCriterion,
   createDepartment,
   createEvaluation,
@@ -184,11 +183,6 @@ export async function createSecurityFixture(
     resolutionNote: 'Đã xem lại'
   })
 
-  const ccr = await createClassChangeRequest(prisma, {
-    studentId: otherClassStudent.id,
-    toClassId: classA.id,
-    fromClassId: classB.id
-  })
   const announcement = await createAnnouncement(prisma, { authorId: admin.user.id })
   await createTimetableSlot(prisma, { classId: classA.id })
 
@@ -274,7 +268,6 @@ export async function createSecurityFixture(
       evaluation: evaluation.id,
       evalDel: evalDel.id,
       appeal: appeal.id,
-      ccr: ccr.id,
       announcement: announcement.id,
       leave: leave.id,
       adHoc: adHoc.id,
@@ -296,8 +289,6 @@ export const PARAM_SOURCE: Record<string, string> = {
   'DELETE /api/v1/evaluations/:id': 'evalDel',
   'POST /api/v1/approvals/users/:id/approve': 'pendingStudent',
   'POST /api/v1/approvals/users/:id/reject': 'pendingStudent',
-  'POST /api/v1/approvals/class-changes/:id/approve': 'ccr',
-  'POST /api/v1/approvals/class-changes/:id/reject': 'ccr',
   'PUT /api/v1/admin/discipline-teachers/:id': 'teacherId',
   'PUT /api/v1/admin/students/:id/red-flag': 'studentId',
   '/api/v1/admin/users/:id': 'victim',
@@ -335,6 +326,7 @@ export function fillPath(method: string, url: string, ids: Record<string, string
   const key = PARAM_SOURCE[`${method} ${url}`] ?? PARAM_SOURCE[url]
   let first = true
   return url.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
+    if (name === 'kind') return 'rooms' // /import/:kind/* (quyền managePlaces)
     if (SECOND_PARAM[name]) return ids[SECOND_PARAM[name]]!
     if (first && key) {
       first = false
@@ -362,7 +354,6 @@ export function sampleBody(
       newPassword: 'matkhaumoi1'
     },
     'DELETE /api/v1/account': { password: 'sai-mat-khau' },
-    'POST /api/v1/account/class-change': { toClassId: ids.classB },
     'PUT /api/v1/admin/discipline-teachers/:id': { value: true },
     'PUT /api/v1/admin/students/:id/red-flag': { value: true },
     'PUT /api/v1/admin/users/:id/role': { role: 'TEACHER' },

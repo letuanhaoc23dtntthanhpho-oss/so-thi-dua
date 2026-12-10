@@ -4,16 +4,16 @@
 
 ## Tính năng
 
-- **Tài khoản:** đăng ký bằng email có mã xác nhận (OTP), duyệt tài khoản, quên/đổi/đặt lại mật khẩu, trang tài khoản cá nhân (đổi họ tên, mật khẩu, xin đổi lớp, xóa tài khoản).
+- **Tài khoản:** đăng ký bằng email có mã xác nhận (OTP), duyệt tài khoản, quên/đổi mật khẩu. Menu tài khoản ở góc phải: xem, sửa thông tin cá nhân, đổi mật khẩu, xóa tài khoản, đăng xuất.
 - **Vai trò:** Học sinh, Lớp trưởng, Cờ đỏ, Giáo viên, Giáo viên chủ nhiệm, Giáo viên phụ trách nề nếp, Tổ trưởng, Bảo vệ, Phó hiệu trưởng, Hiệu trưởng, Quản trị viên.
 - **Quản lý nề nếp:**
   - Chấm điểm phòng ở, khu vực, lớp học (chấm tay, chấm bằng AI từ ảnh, nhắc nhở) — chỉ Cờ đỏ và Giáo viên phụ trách nề nếp.
   - Xem lại: lớp gửi đề nghị xem lại điểm, Giáo viên phụ trách nề nếp xử lý.
   - Tổng kết điểm nề nếp: xếp hạng tuần, chi tiết điểm, xuất Excel.
-  - Tiêu chí chấm điểm, Nhân sự chấm (Cờ đỏ, Giáo viên phụ trách nề nếp).
+  - Tiêu chí chấm điểm, Phòng và khu vực, Nhân sự chấm (Cờ đỏ, Giáo viên phụ trách nề nếp).
 - **Học vụ:** đơn xin ra ngoài trường (học sinh gửi, GVCN duyệt, Bảo vệ xác nhận ra/về ở cổng), thời khóa biểu, thông báo của trường.
-- **Quản lý:** duyệt tài khoản, tài khoản, đổi lớp, Tổ, Phòng, Khu vực, lớp, GVCN, Lớp trưởng, nhập danh sách từ Excel.
-- **Màn danh sách thống nhất:** tìm kiếm, thêm, sửa, xóa, phân trang, **xuất Excel** theo điều kiện tìm kiếm.
+- **Quản lý:** duyệt tài khoản, tài khoản, Tổ, lớp, GVCN, Lớp trưởng.
+- **Màn danh sách thống nhất:** tìm kiếm, thêm, sửa, xóa, phân trang, **xuất Excel** theo điều kiện tìm kiếm và **nhập Excel** hàng loạt (có file mẫu, xem trước lỗi từng dòng).
 - **Thông báo đẩy** về điện thoại/máy tính (Web Push), cài như ứng dụng (PWA).
 - Trang công khai **Quyền riêng tư** (`/quyen-rieng-tu`), tự dọn dữ liệu quá hạn lưu giữ.
 

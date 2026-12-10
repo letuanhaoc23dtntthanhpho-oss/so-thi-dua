@@ -79,6 +79,7 @@ it('Cờ đỏ: Thêm mới tìm học sinh (debounce) rồi PUT value=true', as
     route: '/ne-nep/nhan-su/co-do'
   })
   await screen.findByText('Lò Văn An')
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Thêm mới/ }))
   const dialog = await screen.findByRole('dialog')
   await user.type(within(dialog).getByRole('combobox', { name: 'Học sinh' }), 'bình')

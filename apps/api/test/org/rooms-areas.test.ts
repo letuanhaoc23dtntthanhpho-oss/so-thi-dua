@@ -159,6 +159,27 @@ describe('rooms & areas', () => {
       const vp = await createActor(ctx.app, ctx.prisma, { role: 'VICE_PRINCIPAL' })
       expect((await vp.api.get('/rooms')).statusCode).toBe(200)
     })
+
+    it('GV nề nếp tạo/sửa/xóa phòng được (D-89); GV thường 403', async () => {
+      const d = await createActor(ctx.app, ctx.prisma, {
+        role: 'TEACHER',
+        isDisciplineTeacher: true
+      })
+      const res = await d.api.post('/rooms', { name: 'Phòng nề nếp' })
+      expect(res.statusCode).toBe(201)
+      expect((await d.api.get('/rooms')).statusCode).toBe(200)
+      expect((await d.api.get('/areas')).statusCode).toBe(200)
+      const del = await d.api.delete('/rooms/' + String(res.json().id))
+      expect(del.statusCode).toBe(204)
+      const t = await createActor(ctx.app, ctx.prisma, { role: 'TEACHER' })
+      expect((await t.api.post('/rooms', { name: 'X' })).statusCode).toBe(403)
+    })
+
+    it('đường Đổi lớp cũ đã bỏ (D-88) ⇒ 404', async () => {
+      const s = await createActor(ctx.app, ctx.prisma, { role: 'STUDENT' })
+      expect((await s.api.get('/account/class-change')).statusCode).toBe(404)
+      expect((await api.get('/approvals/class-changes')).statusCode).toBe(404)
+    })
   })
 
   describe('/areas', () => {

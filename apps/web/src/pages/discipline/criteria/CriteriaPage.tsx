@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { App, Form, Input, InputNumber, Select } from 'antd'
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import { Navigate } from 'react-router'
@@ -13,6 +13,7 @@ import { useAuth } from '../../../auth/AuthProvider'
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -111,6 +112,7 @@ function CriteriaView() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        extra={<ImportButton kind="criteria" title="Nhập Excel tiêu chí" />}
         onAdd={() => setForm({ mode: 'create' })}
         exportHref={exportUrl('/criteria/list/export', state.filterParams)}
       >

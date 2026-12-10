@@ -26,26 +26,6 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     }
   ],
   [
-    'class_change approved',
-    { type: 'class_change_decided', approved: true, toClassName: '10A2' },
-    {
-      title: 'Đã được chuyển lớp',
-      body: 'Bạn đã được chuyển sang lớp 10A2.',
-      url: '/tai-khoan',
-      tag: 'class-change'
-    }
-  ],
-  [
-    'class_change rejected',
-    { type: 'class_change_decided', approved: false, toClassName: '10A2' },
-    {
-      title: 'Yêu cầu đổi lớp bị từ chối',
-      body: 'Yêu cầu chuyển sang lớp 10A2 không được chấp nhận.',
-      url: '/tai-khoan',
-      tag: 'class-change'
-    }
-  ],
-  [
     'appeal_new class',
     {
       type: 'appeal_new',

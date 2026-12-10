@@ -5,7 +5,6 @@ import { resetDb } from '../helpers/db'
 import {
   createArea,
   createClass,
-  createClassChangeRequest,
   createCriterion,
   createDepartment,
   createRoom,
@@ -27,25 +26,6 @@ describe('criterion_max', () => {
   })
   it.each([0.5, 100, 1.5])('chấp nhận maxScore %s', async (maxScore) => {
     await expect(createCriterion(prisma, { maxScore })).resolves.toBeTruthy()
-  })
-})
-
-describe('ccr_one_pending', () => {
-  it('chỉ một yêu cầu PENDING cho mỗi HS', async () => {
-    const to = await createClass(prisma)
-    const s = await createUser(prisma)
-    await createClassChangeRequest(prisma, { studentId: s.id, toClassId: to.id })
-    await expect(
-      createClassChangeRequest(prisma, { studentId: s.id, toClassId: to.id })
-    ).rejects.toThrow()
-  })
-  it('PENDING + APPROVED cùng HS được phép', async () => {
-    const to = await createClass(prisma)
-    const s = await createUser(prisma)
-    await createClassChangeRequest(prisma, { studentId: s.id, toClassId: to.id })
-    await expect(
-      createClassChangeRequest(prisma, { studentId: s.id, toClassId: to.id, status: 'APPROVED' })
-    ).resolves.toBeTruthy()
   })
 })
 

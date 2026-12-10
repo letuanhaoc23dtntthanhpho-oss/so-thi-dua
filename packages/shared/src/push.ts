@@ -5,7 +5,6 @@ export const PUSH_BODY_MAX = 180
 export type PushEvent =
   | { type: 'account_approved' }
   | { type: 'account_rejected' }
-  | { type: 'class_change_decided'; approved: boolean; toClassName: string }
   | {
       type: 'appeal_new'
       appealId: string
@@ -85,20 +84,6 @@ function compose(e: PushEvent): PushMessage {
         url: '/cho-duyet',
         tag: 'account'
       }
-    case 'class_change_decided':
-      return e.approved
-        ? {
-            title: 'Đã được chuyển lớp',
-            body: `Bạn đã được chuyển sang lớp ${e.toClassName}.`,
-            url: '/tai-khoan',
-            tag: 'class-change'
-          }
-        : {
-            title: 'Yêu cầu đổi lớp bị từ chối',
-            body: `Yêu cầu chuyển sang lớp ${e.toClassName} không được chấp nhận.`,
-            url: '/tai-khoan',
-            tag: 'class-change'
-          }
     case 'appeal_new':
       return {
         title: 'Đề nghị xem lại mới',

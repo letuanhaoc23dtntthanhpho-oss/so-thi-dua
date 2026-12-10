@@ -19,6 +19,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import {
   DataTable,
   FormModal,
+  ImportButton,
   ResultPanel,
   SearchPanel,
   exportUrl,
@@ -271,6 +272,7 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
         )}
       </SearchPanel>
       <ResultPanel
+        extra={isAdmin ? <ImportButton kind="classes" title="Nhập Excel lớp" /> : null}
         onAdd={isAdmin ? () => setForm({ mode: 'create' }) : undefined}
         exportHref={exportUrl('/classes/list/export', state.filterParams)}
       >

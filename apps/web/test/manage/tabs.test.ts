@@ -15,15 +15,13 @@ const labels = (i: Partial<CapabilityInput>) =>
     })
   ).map((t) => t.label)
 
-it('Admin', () =>
-  expect(labels({ role: 'ADMIN' })).toEqual(['Duyệt', 'Danh sách', 'Tài khoản', 'Đổi lớp']))
-it('Phó hiệu trưởng như Admin', () => expect(labels({ role: 'VICE_PRINCIPAL' })).toHaveLength(4))
-it('GVCN', () => expect(labels({ homeroomClassIds: ['c1'] })).toEqual(['Chờ duyệt', 'Đổi lớp']))
+it('Admin', () => expect(labels({ role: 'ADMIN' })).toEqual(['Duyệt', 'Tổ', 'Tài khoản']))
+it('Phó hiệu trưởng như Admin', () => expect(labels({ role: 'VICE_PRINCIPAL' })).toHaveLength(3))
+it('GVCN', () => expect(labels({ homeroomClassIds: ['c1'] })).toEqual(['Chờ duyệt']))
 it('Tổ trưởng', () => expect(labels({ leadDepartmentId: 'd1' })).toEqual(['Tổ của tôi']))
 it('GVCN kiêm Tổ trưởng', () =>
   expect(labels({ homeroomClassIds: ['c1'], leadDepartmentId: 'd1' })).toEqual([
     'Chờ duyệt',
-    'Đổi lớp',
     'Tổ của tôi'
   ]))
 it('GV thường và HS không có tab', () => {

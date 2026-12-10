@@ -2,11 +2,11 @@ import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import type { RoomDto } from '@sotd/shared'
 import { expect, it, vi } from 'vitest'
-import { RoomsPanel } from '../../src/pages/manage/RoomsPanel'
-import { server } from '../msw'
-import { makeMe } from '../fixtures/me'
-import { renderWithProviders } from '../utils/render'
-import { setViewport } from '../utils/viewport'
+import { RoomsPanel } from '../../../src/pages/discipline/places/RoomsPanel'
+import { server } from '../../msw'
+import { makeMe } from '../../fixtures/me'
+import { renderWithProviders } from '../../utils/render'
+import { setViewport } from '../../utils/viewport'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -106,6 +106,7 @@ it('409 name_taken hiện ở form Thêm phòng', async () => {
     )
   )
   const { user } = renderWithProviders(<RoomsPanel />, { me: admin })
+  expect(await screen.findByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: /Thêm phòng/ }))
   await user.type(await screen.findByRole('textbox', { name: 'Tên' }), 'p101')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))

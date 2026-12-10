@@ -7,7 +7,6 @@ import type {
   AppealSubmitterKind,
   Area,
   Class,
-  ClassChangeRequest,
   Criterion,
   Department,
   DaySession,
@@ -17,7 +16,6 @@ import type {
   LeaveStatus,
   Priority,
   PushSubscription,
-  RequestStatus,
   Room,
   ScoringBatch,
   ScoringTab,
@@ -90,20 +88,6 @@ export async function createCriterion(
       tab: extra.tab ?? 'DORM',
       name: extra.name ?? rand('TC'),
       maxScore: extra.maxScore ?? 5
-    }
-  })
-}
-
-export async function createClassChangeRequest(
-  prisma: PrismaClient,
-  i: { studentId: string; toClassId: string; fromClassId?: string | null; status?: RequestStatus }
-): Promise<ClassChangeRequest> {
-  return prisma.classChangeRequest.create({
-    data: {
-      studentId: i.studentId,
-      toClassId: i.toClassId,
-      fromClassId: i.fromClassId ?? null,
-      status: i.status ?? 'PENDING'
     }
   })
 }

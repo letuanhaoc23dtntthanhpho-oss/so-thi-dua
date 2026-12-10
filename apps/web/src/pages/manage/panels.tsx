@@ -1,7 +1,6 @@
 import type { ComponentType } from 'react'
 import { AccountsTab } from './accounts/AccountsTab'
 import { ApprovalsTab } from './ApprovalsTab'
-import { ClassChangesTab } from './ClassChangesTab'
 import { ListsTab } from './ListsTab'
 import { MyDepartmentTab } from './MyDepartmentTab'
 import type { ManageTabKey } from './tabs'
@@ -14,6 +13,5 @@ export const MANAGE_TAB_PANELS: Record<ManageTabKey, ComponentType> = {
   duyet: ApprovalsTab,
   'danh-sach': ListsTab,
   'tai-khoan': AccountsTab,
-  'doi-lop': ClassChangesTab,
   'to-cua-toi': MyDepartmentTab
 }

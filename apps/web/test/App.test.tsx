@@ -49,10 +49,7 @@ it('chưa đăng nhập thì chuyển sang trang đăng nhập', async () => {
 })
 
 it('route tải theo lazy: trang tải được và có route lazy', async () => {
-  server.use(
-    http.get('*/api/v1/classes', () => HttpResponse.json([])),
-    http.get('*/api/v1/account/class-change', () => HttpResponse.json({ request: null }))
-  )
+  server.use(http.get('*/api/v1/classes', () => HttpResponse.json([])))
   const hasLazy = (routes: RouteObject[]): boolean =>
     routes.some((r) => 'lazy' in r || (r.children ? hasLazy(r.children) : false))
   expect(hasLazy(appRoutes)).toBe(true)
@@ -72,5 +69,5 @@ it('route tải theo lazy: trang tải được và có route lazy', async () =>
       </ConfigProvider>
     </QueryClientProvider>
   )
-  expect(await screen.findByText('Tổ: Chưa có tổ', {}, { timeout: 10_000 })).toBeInTheDocument()
+  expect(await screen.findByText('Chưa có tổ', {}, { timeout: 10_000 })).toBeInTheDocument()
 })

@@ -1,6 +1,6 @@
 import type { Capabilities } from '@sotd/shared'
 
-export type ManageTabKey = 'duyet' | 'danh-sach' | 'tai-khoan' | 'doi-lop' | 'to-cua-toi'
+export type ManageTabKey = 'duyet' | 'danh-sach' | 'tai-khoan' | 'to-cua-toi'
 
 export interface ManageTabDef {
   key: ManageTabKey
@@ -19,9 +19,8 @@ export const MANAGE_TABS: readonly ManageTabDef[] = [
     label: (c) => (c.isAdmin ? 'Duyệt' : 'Chờ duyệt'),
     visible: (c) => c.approveUsers
   },
-  { key: 'danh-sach', label: () => 'Danh sách', visible: (c) => c.manageOrg },
+  { key: 'danh-sach', label: () => 'Tổ', visible: (c) => c.manageOrg },
   { key: 'tai-khoan', label: () => 'Tài khoản', visible: (c) => c.manageOrg },
-  { key: 'doi-lop', label: () => 'Đổi lớp', visible: (c) => c.decideClassChanges },
   { key: 'to-cua-toi', label: () => 'Tổ của tôi', visible: (c) => c.manageDepartment && !c.isAdmin }
 ]
 

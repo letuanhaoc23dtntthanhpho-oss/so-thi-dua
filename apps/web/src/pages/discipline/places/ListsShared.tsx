@@ -1,7 +1,7 @@
 import { App as AntdApp, Select } from 'antd'
 import type { EvaluationImpactDto } from '@sotd/shared'
-import { useClasses } from '../../api/classes'
-import { errorMessage } from '../../lib/errors'
+import { useClasses } from '../../../api/classes'
+import { errorMessage } from '../../../lib/errors'
 
 interface ClassRef {
   classId: string | null

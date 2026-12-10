@@ -1,4 +1,4 @@
-/// <reference types="vitest/config" />
+﻿/// <reference types="vitest/config" />
 import { gzipSync } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -76,6 +76,8 @@ export default defineConfig({
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/setup.ts'],
     // antd Select/Modal chậm trong jsdom khi cả bộ test chạy song song.
-    testTimeout: 60_000
+    testTimeout: 60_000,
+    // Giới hạn worker: 12 luồng làm antd/jsdom quá tải và gây quá thời gian giả.
+    maxWorkers: 4
   }
 })
