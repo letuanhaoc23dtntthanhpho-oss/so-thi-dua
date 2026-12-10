@@ -19,7 +19,7 @@ import {
   type ScoreRowDto
 } from '@sotd/shared'
 import { useClasses } from '../../../api/classes'
-import { useCriteria } from '../../../api/criteria'
+import { useScoringCategories } from '../../../api/scoring-config'
 import { useDeleteScore, useScoreTable, useWithdrawAppeal } from '../../../api/discipline'
 import { useAuth } from '../../../auth/AuthProvider'
 import {
@@ -35,6 +35,8 @@ import {
 } from '../../../components/table'
 import { errorMessage } from '../../../lib/errors'
 import { formatVnDateTime } from '../../../lib/format'
+import { formatScore } from '../content/CriteriaSheet'
+import { CriterionFilter } from '../scoring/CriterionFilter'
 import { AppealModal } from './AppealModal'
 import { ResultDrawer } from './ResultDrawer'
 import { ScoreEditModal } from './ScoreEditModal'
@@ -42,7 +44,7 @@ import { ScoreEditModal } from './ScoreEditModal'
 interface ScoreFilters extends FilterValues {
   from?: string
   to?: string
-  tab?: string
+  categoryId?: string
   classId?: string
   criterionId?: string
   q?: string
@@ -50,13 +52,13 @@ interface ScoreFilters extends FilterValues {
   appeal?: string
 }
 
-const TAB_LABEL = { DORM: 'Kí túc', AREA: 'Khu vực', CLASS: 'Lớp học' } as const
-
 function appealTag(a: ResultAppealDto | null, maxScore: number) {
   if (!a) return null
   if (a.status === 'OPEN') return <Tag color="gold">Đang chờ xem lại</Tag>
   if (a.status === 'ACCEPTED') {
-    return <Tag color="green">{`Đã chấp nhận: ${a.newScore}/${maxScore}`}</Tag>
+    return (
+      <Tag color="green">{`Đã chấp nhận: ${formatScore(a.newScore ?? 0)}/${formatScore(maxScore)}`}</Tag>
+    )
   }
   return <Tag color="red">Bị từ chối</Tag>
 }
@@ -77,7 +79,7 @@ export function ScoresTab() {
     return {
       from,
       to,
-      tab: '',
+      categoryId: '',
       classId: legacy.get('lop') ?? '',
       criterionId: '',
       q: '',
@@ -88,11 +90,7 @@ export function ScoresTab() {
   const state = useTableState<ScoreFilters>(defaults)
   const table = useScoreTable(state.params)
   const classesQ = useClasses()
-  const criteriaQ = {
-    DORM: useCriteria('DORM'),
-    AREA: useCriteria('AREA'),
-    CLASS: useCriteria('CLASS')
-  }
+  const categoriesQ = useScoringCategories()
   const withdraw = useWithdrawAppeal()
   const del = useDeleteScore()
   const [viewId, setViewId] = useState<string | null>(null)
@@ -105,7 +103,6 @@ export function ScoresTab() {
         isRedFlag: me.user.isRedFlag,
         isDisciplineTeacher: me.user.isDisciplineTeacher,
         homeroomClassIds: me.homeroomClasses.map((c) => c.id),
-        leadDepartmentId: null,
         monitorClassId: null,
         classId: me.user.classId
       })
@@ -116,25 +113,23 @@ export function ScoresTab() {
       : scope.kind === 'CLASSES' && scope.classIds.length > 1
         ? me!.homeroomClasses.map((c) => ({ value: c.id, label: c.name }))
         : []
-  const criteriaOptions = [
-    ...(criteriaQ.DORM.data ?? []),
-    ...(criteriaQ.AREA.data ?? []),
-    ...(criteriaQ.CLASS.data ?? [])
-  ]
-    .filter((c, i, all) => all.findIndex((x) => x.name === c.name && x.tab === c.tab) === i)
-    .map((c) => ({ value: c.id, label: `${c.name} (${TAB_LABEL[c.tab]})` }))
   const isStudent = me?.user.role === 'STUDENT'
   const fail = (e: unknown) => void message.error(errorMessage(e))
 
   const columns: DataColumn<ScoreRowDto>[] = [
     { title: 'Thời gian', key: 'time', render: (_v, r) => formatVnDateTime(r.createdAt) },
-    { title: 'Mục', key: 'tab', render: (_v, r) => TAB_LABEL[r.tab] },
+    { title: 'Nội dung', dataIndex: 'categoryName', key: 'category' },
     { title: 'Đối tượng', dataIndex: 'targetName', key: 'target' },
     { title: 'Lớp', key: 'class', render: (_v, r) => r.className ?? '—' },
     {
       title: 'Tiêu chí',
       key: 'criterion',
       render: (_v, r) => (isReminder(r) ? <Tag color="orange">Nhắc nhở</Tag> : r.criterionName)
+    },
+    {
+      title: 'Điểm trừ',
+      key: 'deduction',
+      render: (_v, r) => (isReminder(r) ? '' : formatScore(r.deduction))
     },
     {
       title: 'Điểm',
@@ -144,7 +139,7 @@ export function ScoresTab() {
           ''
         ) : (
           <>
-            {`${r.score}/${r.maxScore}`}
+            {`${formatScore(r.score)}/${formatScore(r.maxScore)}`}
             {r.adjustedByAppeal && <Tag color="blue">Đã sửa qua xem lại</Tag>}
           </>
         )
@@ -210,12 +205,12 @@ export function ScoresTab() {
         <Form.Item name="to" label="Đến ngày">
           <DayField label="Đến ngày" />
         </Form.Item>
-        <Form.Item name="tab" label="Mục">
+        <Form.Item name="categoryId" label="Nội dung chấm">
           <Select
-            aria-label="Mục"
+            aria-label="Nội dung chấm"
             allowClear
             placeholder="Tất cả"
-            options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
+            options={(categoriesQ.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
         </Form.Item>
         {classOptions.length > 0 && (
@@ -230,16 +225,7 @@ export function ScoresTab() {
             />
           </Form.Item>
         )}
-        <Form.Item name="criterionId" label="Tiêu chí">
-          <Select
-            aria-label="Tiêu chí"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Tất cả"
-            options={criteriaOptions}
-          />
-        </Form.Item>
+        <CriterionFilter />
         <Form.Item name="q" label="Đối tượng">
           <Input
             aria-label="Đối tượng"

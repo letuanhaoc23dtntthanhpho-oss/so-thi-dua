@@ -1,13 +1,20 @@
 import {
+  ETHNICITIES,
   IMPORT_KIND_CAP,
-  SCORING_TAB_LABEL,
+  NATIONAL_ID_RE,
+  PHONE_RE,
+  isStudentBirthDate,
+  isValidLevelPoints,
   isValidMaxScore,
   normalizeEmail,
+  parseVnDate,
+  vnDayKey,
+  TEACHER_ROLES,
+  type Role,
   type ImportCommitDto,
   type ImportKind,
   type ImportPreviewDto,
-  type ImportRowIssue,
-  type ScoringTab
+  type ImportRowIssue
 } from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
 import type { PrismaClient } from '../../lib/prisma'
@@ -15,15 +22,23 @@ import type { AuthUser } from '../../plugins/auth'
 import { capabilitiesOf } from '../auth/auth-user'
 import type { SheetRow } from './sheet'
 
-type Db = Pick<PrismaClient, 'class' | 'room' | 'area' | 'department' | 'user' | 'criterion'>
-type RoomKind = 'DORM' | 'FUNCTIONAL'
+type Db = Pick<
+  PrismaClient,
+  | 'class'
+  | 'user'
+  | 'scoringCategory'
+  | 'scoringTarget'
+  | 'criterion'
+  | 'deductionLevel'
+  | 'studentProfile'
+>
 
 /** Khóa so khớp tên: không phân biệt hoa thường (JS, gấp được chữ Việt có dấu), gộp dạng Unicode. */
 const keyOf = (s: string): string => s.normalize('NFC').trim().toLowerCase()
 const clean = (s: string): string => s.normalize('NFC').trim()
 
 type Plan = ImportPreviewDto & { apply: (tx: Db) => Promise<void> }
-type Ctx = { db: Db; actor: AuthUser; rows: SheetRow[] }
+type Ctx = { db: Db; actor: AuthUser; rows: SheetRow[]; categoryId?: string; classId?: string }
 
 class Issues {
   errors: ImportRowIssue[] = []
@@ -78,8 +93,6 @@ type UserRow = {
   id: string
   email: string
   fullName: string
-  departmentId: string | null
-  departmentName: string | null
   isRedFlag: boolean
   isDisciplineTeacher: boolean
 }
@@ -87,21 +100,19 @@ type UserRow = {
 /** Người dùng đang hoạt động theo email (đã chuẩn hóa). */
 async function loadUsers(
   db: Db,
-  role: 'TEACHER' | 'STUDENT',
+  roles: Role[],
   rawEmails: string[]
 ): Promise<Map<string, UserRow>> {
   const emails = [...new Set(rawEmails.filter(Boolean).map(normalizeEmail))]
   if (emails.length === 0) return new Map()
   const rows = await db.user.findMany({
-    where: { email: { in: emails }, role, status: 'ACTIVE', deletedAt: null },
+    where: { email: { in: emails }, role: { in: roles }, status: 'ACTIVE', deletedAt: null },
     select: {
       id: true,
       email: true,
       fullName: true,
-      departmentId: true,
       isRedFlag: true,
-      isDisciplineTeacher: true,
-      department: { select: { name: true } }
+      isDisciplineTeacher: true
     }
   })
   return new Map(
@@ -111,8 +122,6 @@ async function loadUsers(
         id: u.id,
         email: u.email,
         fullName: u.fullName,
-        departmentId: u.departmentId,
-        departmentName: u.department?.name ?? null,
         isRedFlag: u.isRedFlag,
         isDisciplineTeacher: u.isDisciplineTeacher
       }
@@ -132,9 +141,10 @@ const activeClasses = (db: Db) =>
 async function planClasses({ db, rows }: Ctx): Promise<Plan> {
   const is = new Issues()
   const existing = new Map((await activeClasses(db)).map((c) => [keyOf(c.name), c]))
+  // GVCN của lớp phải có vai trò Giáo viên chủ nhiệm (D-105).
   const teachers = await loadUsers(
     db,
-    'TEACHER',
+    ['HOMEROOM_TEACHER'],
     rows.map((r) => r.cells[1]!)
   )
   type Op = { name: string; existingId: string | null; teacherId: string | null }
@@ -153,8 +163,12 @@ async function planClasses({ db, rows }: Ctx): Promise<Plan> {
     let teacherId: string | null = null
     if (email) {
       const t = teachers.get(normalizeEmail(email))
-      if (!t) is.err(r.row, NO_TEACHER(email))
-      else teacherId = t.id
+      if (!t) {
+        is.err(
+          r.row,
+          `Không tìm thấy giáo viên chủ nhiệm đang hoạt động với email ${normalizeEmail(email)} (tài khoản phải có vai trò Giáo viên chủ nhiệm)`
+        )
+      } else teacherId = t.id
     }
     const cur = key ? existing.get(key) : undefined
     if (cur && !email) {
@@ -182,338 +196,197 @@ async function planClasses({ db, rows }: Ctx): Promise<Plan> {
   })
 }
 
-// ---------- departments ----------
-async function planDepartments({ db, rows }: Ctx): Promise<Plan> {
-  const is = new Issues()
-  const departments = await db.department.findMany({
-    select: { id: true, name: true, leaderId: true }
+// ---------- targets / criteria (theo ?categoryId=) ----------
+async function loadCategory(db: Db, categoryId: string | undefined) {
+  if (!categoryId) {
+    throw new HttpError(400, 'category_required', 'Hãy chọn nội dung chấm cần nhập')
+  }
+  const c = await db.scoringCategory.findFirst({
+    where: { id: categoryId, deletedAt: null },
+    select: { id: true, targetKind: true }
   })
-  const deptByKey = new Map(departments.map((d) => [keyOf(d.name), d]))
-  const deptById = new Map(departments.map((d) => [d.id, d]))
-  const teachers = await loadUsers(
-    db,
-    'TEACHER',
-    rows.map((r) => r.cells[1]!)
-  )
-  type Entry = {
-    row: number
-    name: string
-    deptKey: string
-    teacher: UserRow | null
-    leader: boolean
-  }
-  const entries: Entry[] = []
-  const first = new Map<string, number>()
-  for (const r of rows) {
-    const name = clean(r.cells[0]!)
-    const email = r.cells[1]!
-    if (!name) {
-      is.err(r.row, 'Thiếu tên tổ')
-      continue
-    }
-    if (name.length > 100) is.err(r.row, 'Tên tổ tối đa 100 ký tự')
-    const mark = keyOf(r.cells[2]!)
-    if (mark !== '' && mark !== 'x') is.err(r.row, 'Tổ trưởng chỉ nhận dấu "x" hoặc để trống')
-    const leader = mark === 'x'
-    let teacher: UserRow | null = null
-    if (email) {
-      teacher = teachers.get(normalizeEmail(email)) ?? null
-      if (!teacher) is.err(r.row, NO_TEACHER(email))
-    } else if (leader) {
-      is.err(r.row, 'Thiếu email giáo viên')
-    }
-    is.dup(first, `${keyOf(name)}|${email ? normalizeEmail(email) : ''}`, r.row)
-    entries.push({ row: r.row, name, deptKey: keyOf(name), teacher, leader })
-  }
-  const display = (key: string, fallback: string): string => deptByKey.get(key)?.name ?? fallback
-  const byDept = new Map<string, Entry[]>()
-  for (const e of entries) byDept.set(e.deptKey, [...(byDept.get(e.deptKey) ?? []), e])
-  for (const [key, list] of byDept) {
-    const leaders = list.filter((e) => e.leader)
-    if (leaders.length > 1)
-      for (const e of leaders)
-        is.err(e.row, `Tổ "${display(key, list[0]!.name)}" có nhiều hơn một Tổ trưởng`)
-  }
-  const byTeacher = new Map<string, Entry[]>()
-  for (const e of entries)
-    if (e.teacher) byTeacher.set(e.teacher.id, [...(byTeacher.get(e.teacher.id) ?? []), e])
-  for (const list of byTeacher.values()) {
-    if (new Set(list.map((e) => e.deptKey)).size > 1)
-      for (const e of list) is.err(e.row, `Giáo viên ${e.teacher!.email} xuất hiện ở nhiều Tổ`)
-  }
-
-  type Op = Entry & { deptName: string; moveFromLeaderOf: string | null; addMember: boolean }
-  const pending: Pending<Op>[] = []
-  for (const e of entries) {
-    const target = deptByKey.get(e.deptKey)
-    const isMember = !!e.teacher && !!target && e.teacher.departmentId === target.id
-    const old = e.teacher?.departmentId ? deptById.get(e.teacher.departmentId) : undefined
-    const moving = !!e.teacher && !isMember && !!old
-    if (moving)
-      is.warn(
-        e.row,
-        `Giáo viên ${e.teacher!.fullName} sẽ chuyển từ Tổ "${e.teacher!.departmentName}" sang Tổ "${display(e.deptKey, e.name)}"`
-      )
-    pending.push({
-      row: e.row,
-      isNew: e.teacher ? !isMember : !target,
-      op: {
-        ...e,
-        deptName: e.name,
-        addMember: !!e.teacher && !isMember,
-        moveFromLeaderOf: moving && old!.leaderId === e.teacher!.id ? old!.id : null
-      }
-    })
-  }
-  return finish(rows, is, pending, async (tx, ops) => {
-    const idByKey = new Map(departments.map((d) => [keyOf(d.name), d.id]))
-    for (const op of ops) {
-      if (!idByKey.has(op.deptKey))
-        idByKey.set(op.deptKey, (await tx.department.create({ data: { name: op.deptName } })).id)
-    }
-    for (const op of ops) {
-      if (op.moveFromLeaderOf)
-        await tx.department.update({ where: { id: op.moveFromLeaderOf }, data: { leaderId: null } })
-    }
-    for (const op of ops) {
-      if (op.addMember)
-        await tx.user.update({
-          where: { id: op.teacher!.id },
-          data: { departmentId: idByKey.get(op.deptKey)! }
-        })
-    }
-    for (const op of ops) {
-      if (op.leader)
-        await tx.department.update({
-          where: { id: idByKey.get(op.deptKey)! },
-          data: { leaderId: op.teacher!.id }
-        })
-    }
-  })
+  if (!c) throw new HttpError(404, 'not_found', 'Không tìm thấy nội dung chấm')
+  return c
 }
 
-// ---------- members (Tổ của người gọi) ----------
-export function callerDepartmentId(actor: AuthUser): string {
-  const id = actor.leadDepartmentId ?? actor.department?.id ?? null
-  if (!id) throw new HttpError(400, 'no_department', 'Bạn chưa thuộc Tổ nào để nhập thành viên')
-  return id
+/** Số theo kiểu Việt hoặc quốc tế ("7,5" / "7.5"); không hợp lệ ⇒ null. */
+function parseNum(s: string): number | null {
+  const t = s.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(t)) return null
+  return Number(t)
 }
 
-async function planMembers({ db, actor, rows }: Ctx): Promise<Plan> {
-  const is = new Issues()
-  const deptId = callerDepartmentId(actor)
-  const dept = await db.department.findUnique({
-    where: { id: deptId },
-    select: { id: true, name: true }
-  })
-  if (!dept) throw new HttpError(404, 'not_found', 'Không tìm thấy Tổ')
-  const isAdmin = capabilitiesOf(actor).manageOrg
-  const teachers = await loadUsers(
-    db,
-    'TEACHER',
-    rows.map((r) => r.cells[0]!)
-  )
-  const first = new Map<string, number>()
-  type Op = { teacher: UserRow; add: boolean; clearLeaderOf: string | null }
-  const pending: Pending<Op>[] = []
-  for (const r of rows) {
-    const email = r.cells[0]!
-    const t = teachers.get(normalizeEmail(email))
-    if (!t) is.err(r.row, NO_TEACHER(email))
-    is.dup(first, normalizeEmail(email), r.row)
-    if (!t) continue
-    const member = t.departmentId === dept.id
-    let clearLeaderOf: string | null = null
-    if (!member && t.departmentId) {
-      if (!isAdmin) is.err(r.row, `Giáo viên đang thuộc Tổ "${t.departmentName}"`)
-      else {
-        is.warn(
-          r.row,
-          `Giáo viên ${t.fullName} sẽ chuyển từ Tổ "${t.departmentName}" sang Tổ "${dept.name}"`
-        )
-        clearLeaderOf = t.departmentId
-      }
-    }
-    pending.push({ row: r.row, isNew: !member, op: { teacher: t, add: !member, clearLeaderOf } })
+async function planTargets({ db, rows, categoryId }: Ctx): Promise<Plan> {
+  const cat = await loadCategory(db, categoryId)
+  if (cat.targetKind !== 'CUSTOM') {
+    throw new HttpError(
+      400,
+      'category_is_class',
+      'Nội dung chấm theo lớp không có danh sách đối tượng'
+    )
   }
-  return finish(rows, is, pending, async (tx, ops) => {
-    for (const op of ops) {
-      if (!op.add) continue
-      if (op.clearLeaderOf)
-        await tx.department.updateMany({
-          where: { id: op.clearLeaderOf, leaderId: op.teacher.id },
-          data: { leaderId: null }
-        })
-      await tx.user.update({ where: { id: op.teacher.id }, data: { departmentId: dept.id } })
-    }
-  })
-}
-
-// ---------- rooms / areas ----------
-const ROOM_KIND: Record<string, RoomKind> = {
-  '': 'DORM',
-  'kí túc': 'DORM',
-  'ký túc': 'DORM',
-  'phòng ở': 'DORM',
-  'chức năng': 'FUNCTIONAL'
-}
-
-function classLookup(classes: { id: string; name: string }[]) {
-  const byKey = new Map(classes.map((c) => [keyOf(c.name), c.id]))
-  return (is: Issues, row: number, raw: string): string | null => {
-    const name = clean(raw)
-    if (!name) return null
-    const id = byKey.get(keyOf(name))
-    if (!id) is.err(row, `Không tìm thấy lớp ${name}`)
-    return id ?? null
-  }
-}
-
-async function planRooms({ db, rows }: Ctx): Promise<Plan> {
   const is = new Issues()
   const existing = new Map(
-    (await db.room.findMany({ select: { id: true, name: true } })).map((r) => [keyOf(r.name), r.id])
+    (
+      await db.scoringTarget.findMany({
+        where: { categoryId: cat.id, deletedAt: null },
+        select: { id: true, name: true }
+      })
+    ).map((t) => [keyOf(t.name), t])
   )
-  const findClass = classLookup(await activeClasses(db))
-  type Op = {
-    name: string
-    existingId: string | null
-    kind: RoomKind
-    scoring: boolean
-    classId: string | null
-  }
+  const classes = new Map((await activeClasses(db)).map((c) => [keyOf(c.name), c]))
+  type Op = { name: string; existingId: string | null; classId: string | null; enabled: boolean }
   const first = new Map<string, number>()
   const pending: Pending<Op>[] = []
   for (const r of rows) {
     const name = clean(r.cells[0]!)
-    if (!name) is.err(r.row, 'Thiếu tên phòng')
+    const className = clean(r.cells[1]!)
+    const mark = keyOf(r.cells[2]!)
+    let key = ''
+    if (!name) is.err(r.row, 'Thiếu tên đối tượng')
     else {
-      if (name.length > 100) is.err(r.row, 'Tên phòng tối đa 100 ký tự')
-      is.dup(first, keyOf(name), r.row)
+      if (name.length > 100) is.err(r.row, 'Tên đối tượng tối đa 100 ký tự')
+      key = keyOf(name)
+      is.dup(first, key, r.row)
     }
-    const kind = ROOM_KIND[keyOf(r.cells[1]!)]
-    if (!kind) is.err(r.row, 'Loại phải là "Kí túc" hoặc "Chức năng"')
-    const classId = findClass(is, r.row, r.cells[2]!)
-    const s = keyOf(r.cells[3]!)
-    let scoring = true
-    if (s === '' || s === 'x' || s === 'có' || s === 'co') scoring = true
-    else if (s === 'không' || s === 'khong') scoring = false
-    else is.err(r.row, 'Chấm điểm chỉ nhận "x", "Có", "Không" hoặc để trống')
+    let classId: string | null = null
+    if (className) {
+      const c = classes.get(keyOf(className))
+      if (!c) is.err(r.row, `Không tìm thấy lớp ${className}`)
+      else classId = c.id
+    }
+    let enabled = true
+    if (['', 'x', 'có', 'co'].includes(mark)) enabled = true
+    else if (['không', 'khong'].includes(mark)) enabled = false
+    else is.err(r.row, 'Chấm chỉ nhận "x", "Có", "Không" hoặc để trống')
+    const cur = key ? existing.get(key) : undefined
     if (name) {
-      const id = existing.get(keyOf(name)) ?? null
       pending.push({
         row: r.row,
-        isNew: !id,
-        op: { name, existingId: id, kind: kind ?? 'DORM', scoring, classId }
+        isNew: !cur,
+        op: { name, existingId: cur?.id ?? null, classId, enabled }
       })
     }
   }
   return finish(rows, is, pending, async (tx, ops) => {
     for (const op of ops) {
-      const data = { kind: op.kind, scoringEnabled: op.scoring, classId: op.classId }
-      if (op.existingId) await tx.room.update({ where: { id: op.existingId }, data })
-      else await tx.room.create({ data: { name: op.name, ...data } })
+      if (op.existingId) {
+        await tx.scoringTarget.update({
+          where: { id: op.existingId },
+          data: { scoringEnabled: op.enabled, ...(op.classId ? { classId: op.classId } : {}) }
+        })
+      } else {
+        await tx.scoringTarget.create({
+          data: {
+            categoryId: cat.id,
+            name: op.name,
+            classId: op.classId,
+            scoringEnabled: op.enabled
+          }
+        })
+      }
     }
   })
 }
 
-async function planAreas({ db, rows }: Ctx): Promise<Plan> {
+async function planCriteria({ db, rows, categoryId }: Ctx): Promise<Plan> {
+  const cat = await loadCategory(db, categoryId)
   const is = new Issues()
   const existing = new Map(
-    (await db.area.findMany({ select: { id: true, name: true } })).map((r) => [keyOf(r.name), r.id])
+    (
+      await db.criterion.findMany({
+        where: { categoryId: cat.id, deletedAt: null },
+        select: { id: true, name: true }
+      })
+    ).map((c) => [keyOf(c.name), c])
   )
-  const findClass = classLookup(await activeClasses(db))
-  type Op = { name: string; existingId: string | null; classId: string | null }
-  const first = new Map<string, number>()
-  const pending: Pending<Op>[] = []
+  type Level = { code: string | null; description: string; points: number; unit: string | null }
+  type Group = { row: number; name: string; max: number | null; levels: Level[]; bad: boolean }
+  const groups = new Map<string, Group>()
+  const levelKeys = new Map<string, number>()
   for (const r of rows) {
     const name = clean(r.cells[0]!)
-    if (!name) is.err(r.row, 'Thiếu tên khu vực')
-    else {
-      if (name.length > 100) is.err(r.row, 'Tên khu vực tối đa 100 ký tự')
-      is.dup(first, keyOf(name), r.row)
+    if (!name) {
+      is.err(r.row, 'Thiếu tên tiêu chí')
+      continue
     }
-    const classId = findClass(is, r.row, r.cells[1]!)
-    if (name) {
-      const id = existing.get(keyOf(name)) ?? null
-      pending.push({ row: r.row, isNew: !id, op: { name, existingId: id, classId } })
+    if (name.length > 200) is.err(r.row, 'Tên tiêu chí tối đa 200 ký tự')
+    const key = keyOf(name)
+    let g = groups.get(key)
+    if (!g) {
+      g = { row: r.row, name, max: null, levels: [], bad: false }
+      groups.set(key, g)
     }
+    const maxText = r.cells[1]!
+    const max = maxText ? parseNum(maxText) : null
+    if (!maxText) is.err(r.row, 'Thiếu điểm tối đa')
+    else if (max === null || !isValidMaxScore(max)) {
+      is.err(r.row, 'Điểm tối đa phải là bội số của 0,25, lớn hơn 0 và không quá 100')
+    } else if (g.max === null) g.max = max
+    else if (g.max !== max) is.err(r.row, 'Điểm tối đa khác với các dòng cùng tiêu chí')
+    const code = clean(r.cells[2]!)
+    const desc = clean(r.cells[3]!)
+    const ptsText = r.cells[4]!
+    const unit = clean(r.cells[5]!)
+    if (!code && !desc && !ptsText && !unit) continue
+    if (code.length > 10) is.err(r.row, 'Mã mức tối đa 10 ký tự')
+    if (!desc) is.err(r.row, 'Thiếu nội dung vi phạm')
+    else if (desc.length > 500) is.err(r.row, 'Nội dung vi phạm tối đa 500 ký tự')
+    if (unit.length > 20) is.err(r.row, 'Đơn vị tối đa 20 ký tự')
+    const pts = ptsText ? parseNum(ptsText) : null
+    if (!ptsText) is.err(r.row, 'Thiếu điểm trừ')
+    else if (pts === null || !isValidLevelPoints(pts)) {
+      is.err(r.row, 'Điểm trừ phải là bội số của 0,25, lớn hơn 0 và không quá 100')
+    }
+    if (code) is.dup(levelKeys, `${key}|${keyOf(code)}`, r.row)
+    if (desc && pts !== null)
+      g.levels.push({ code: code || null, description: desc, points: pts, unit: unit || null })
+  }
+  const pending: Pending<{ g: Group; existingId: string | null }>[] = []
+  for (const [key, g] of groups) {
+    if (g.max === null || g.levels.length > 30) {
+      if (g.levels.length > 30) is.err(g.row, 'Mỗi tiêu chí tối đa 30 mức')
+      continue
+    }
+    const cur = existing.get(key)
+    pending.push({ row: g.row, isNew: !cur, op: { g, existingId: cur?.id ?? null } })
   }
   return finish(rows, is, pending, async (tx, ops) => {
-    for (const op of ops) {
-      if (op.existingId)
-        await tx.area.update({ where: { id: op.existingId }, data: { classId: op.classId } })
-      else await tx.area.create({ data: { name: op.name, classId: op.classId } })
-    }
-  })
-}
-
-// ---------- criteria ----------
-const TAB_BY_LABEL = new Map<string, ScoringTab>(
-  (Object.entries(SCORING_TAB_LABEL) as [ScoringTab, string][]).map(([tab, label]) => [
-    keyOf(label),
-    tab
-  ])
-)
-const BAD_MAX = 'Điểm tối đa phải là bội số của 0.5, trong (0, 100]'
-
-async function planCriteria({ db, rows }: Ctx): Promise<Plan> {
-  const is = new Issues()
-  const existing = new Map(
-    (await db.criterion.findMany({ select: { id: true, tab: true, name: true } })).map((c) => [
-      `${c.tab}|${keyOf(c.name)}`,
-      c.id
-    ])
-  )
-  type Op = { tab: ScoringTab; name: string; maxScore: number; existingId: string | null }
-  const first = new Map<string, number>()
-  const pending: Pending<Op>[] = []
-  for (const r of rows) {
-    const tab = TAB_BY_LABEL.get(keyOf(r.cells[0]!))
-    if (!tab)
-      is.err(
-        r.row,
-        `Mục chấm phải là ${Object.values(SCORING_TAB_LABEL)
-          .map((l) => `"${l}"`)
-          .join(', ')
-          .replace(/, ([^,]*)$/, ' hoặc $1')}`
-      )
-    const name = clean(r.cells[1]!)
-    if (!name) is.err(r.row, 'Thiếu tên tiêu chí')
-    else if (name.length > 100) is.err(r.row, 'Tên tiêu chí tối đa 100 ký tự')
-    const rawMax = r.cells[2]!
-    let maxScore = 0
-    if (!rawMax) is.err(r.row, 'Thiếu điểm tối đa')
-    else {
-      maxScore = Number(rawMax.replace(',', '.'))
-      if (!Number.isFinite(maxScore) || !isValidMaxScore(maxScore)) is.err(r.row, BAD_MAX)
-    }
-    if (tab && name) {
-      const key = `${tab}|${keyOf(name)}`
-      is.dup(first, key, r.row)
-      const id = existing.get(key) ?? null
-      pending.push({ row: r.row, isNew: !id, op: { tab, name, maxScore, existingId: id } })
-    }
-  }
-  return finish(rows, is, pending, async (tx, ops) => {
-    for (const op of ops) {
-      if (op.existingId)
-        await tx.criterion.update({ where: { id: op.existingId }, data: { maxScore: op.maxScore } })
-      else
-        await tx.criterion.create({
-          data: { tab: op.tab, name: op.name, maxScore: op.maxScore }
+    const agg = await tx.criterion.aggregate({
+      where: { categoryId: cat.id },
+      _max: { sortOrder: true }
+    })
+    let next = (agg._max.sortOrder ?? -1) + 1
+    for (const { g, existingId } of ops) {
+      const levels = g.levels.map((l, i) => ({ ...l, sortOrder: i }))
+      if (existingId) {
+        await tx.deductionLevel.deleteMany({ where: { criterionId: existingId } })
+        await tx.criterion.update({
+          where: { id: existingId },
+          data: { maxScore: g.max!, levels: { create: levels } }
         })
+      } else {
+        await tx.criterion.create({
+          data: {
+            categoryId: cat.id,
+            name: g.name,
+            maxScore: g.max!,
+            sortOrder: next++,
+            levels: { create: levels }
+          }
+        })
+      }
     }
   })
 }
 
 // ---------- cờ đỏ / GV nề nếp ----------
-function planFlag(role: 'STUDENT' | 'TEACHER', flag: 'isRedFlag' | 'isDisciplineTeacher') {
+function planFlag(roles: Role[], flag: 'isRedFlag' | 'isDisciplineTeacher') {
   return async ({ db, rows }: Ctx): Promise<Plan> => {
     const is = new Issues()
     const users = await loadUsers(
       db,
-      role,
+      roles,
       rows.map((r) => r.cells[0]!)
     )
     const first = new Map<string, number>()
@@ -521,48 +394,168 @@ function planFlag(role: 'STUDENT' | 'TEACHER', flag: 'isRedFlag' | 'isDiscipline
     for (const r of rows) {
       const email = r.cells[0]!
       const u = users.get(normalizeEmail(email))
-      if (!u) is.err(r.row, role === 'STUDENT' ? NO_STUDENT(email) : NO_TEACHER(email))
+      if (!u) is.err(r.row, roles.includes('STUDENT') ? NO_STUDENT(email) : NO_TEACHER(email))
       is.dup(first, normalizeEmail(email), r.row)
       if (u) pending.push({ row: r.row, isNew: !u[flag], op: u })
     }
     return finish(rows, is, pending, async (tx, ops) => {
       const ids = ops.filter((u) => !u[flag]).map((u) => u.id)
       if (ids.length > 0)
-        await tx.user.updateMany({ where: { id: { in: ids }, role }, data: { [flag]: true } })
+        await tx.user.updateMany({
+          where: { id: { in: ids }, role: { in: roles } },
+          data: { [flag]: true }
+        })
     })
   }
 }
 
+// ---------- hồ sơ học sinh (theo ?classId=) ----------
+/** Ô số của Excel có thể mất số 0 đầu: bù lại khi thiếu đúng một chữ số. */
+function restoreZero(s: string, len: number): string {
+  return /^\d+$/.test(s) && s.length === len - 1 ? `0${s}` : s
+}
+
+/** `dd/mm/yyyy`, `yyyy-mm-dd` hoặc ISO (ô ngày của Excel) ⇒ `YYYY-MM-DD`; không hợp lệ ⇒ null. */
+function parseDob(s: string): string | null {
+  const iso = /^(\d{4}-\d{2}-\d{2})(T.*)?$/.exec(s)
+  return iso ? (parseVnDate(isoToVn(iso[1]!)) ?? null) : parseVnDate(s)
+}
+const isoToVn = (k: string): string => `${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`
+
+async function planStudentProfiles({ db, actor, rows, classId }: Ctx): Promise<Plan> {
+  if (!classId) throw new HttpError(400, 'class_required', 'Hãy chọn lớp cần nhập hồ sơ')
+  const cls = await db.class.findFirst({
+    where: { id: classId, deletedAt: null },
+    select: { id: true }
+  })
+  if (!cls) throw new HttpError(404, 'not_found', 'Không tìm thấy lớp')
+  const caps = capabilitiesOf(actor)
+  if (!caps.isAdmin && !actor.homeroomClassIds.includes(classId)) {
+    throw new HttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này')
+  }
+  const is = new Issues()
+  const emails = [...new Set(rows.map((r) => normalizeEmail(r.cells[0]!)).filter(Boolean))]
+  const students = await db.user.findMany({
+    where: { email: { in: emails }, role: 'STUDENT', status: 'ACTIVE', deletedAt: null },
+    select: { id: true, email: true, classId: true, studentProfile: { select: { userId: true } } }
+  })
+  const byEmail = new Map(students.map((s) => [s.email, s]))
+  const ethnic = new Map(ETHNICITIES.map((e) => [keyOf(e), e]))
+  const ids = [...new Set(rows.map((r) => restoreZero(r.cells[4]!, 12)).filter(Boolean))]
+  const owners = await db.studentProfile.findMany({
+    where: { nationalId: { in: ids } },
+    select: { userId: true, nationalId: true }
+  })
+  const ownerOf = new Map(owners.map((o) => [o.nationalId, o.userId]))
+  type Op = {
+    userId: string
+    data: {
+      gender: 'MALE' | 'FEMALE'
+      dateOfBirth: Date
+      ethnicity: string
+      nationalId: string
+      phone: string | null
+      parentPhone: string
+    }
+  }
+  const firstEmail = new Map<string, number>()
+  const firstId = new Map<string, number>()
+  const pending: Pending<Op>[] = []
+  const today = vnDayKey(new Date())
+  for (const r of rows) {
+    const [rawEmail, rawGender, rawDob, rawEthnic, rawId, rawPhone, rawParent] = r.cells as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ]
+    const email = normalizeEmail(rawEmail)
+    let student: (typeof students)[number] | undefined
+    if (!email) is.err(r.row, 'Thiếu email học sinh')
+    else {
+      student = byEmail.get(email)
+      if (!student) is.err(r.row, NO_STUDENT(email))
+      else if (student.classId !== classId) {
+        is.err(r.row, `Học sinh ${email} không thuộc lớp này`)
+        student = undefined
+      }
+      is.dup(firstEmail, email, r.row)
+    }
+    const g = keyOf(rawGender)
+    const gender = g === 'nam' ? 'MALE' : g === 'nữ' || g === 'nu' ? 'FEMALE' : null
+    if (!gender) is.err(r.row, 'Giới tính phải là Nam hoặc Nữ')
+    const dobKey = parseDob(rawDob)
+    if (!dobKey) is.err(r.row, 'Ngày sinh không hợp lệ (định dạng dd/mm/yyyy)')
+    else if (!isStudentBirthDate(dobKey, today)) is.err(r.row, 'Tuổi học sinh phải từ 9 đến 22')
+    const ethnicity = ethnic.get(keyOf(rawEthnic))
+    if (!ethnicity) is.err(r.row, 'Dân tộc không hợp lệ')
+    const nationalId = restoreZero(rawId, 12)
+    if (!NATIONAL_ID_RE.test(nationalId)) is.err(r.row, 'Số CCCD phải gồm đúng 12 chữ số')
+    else {
+      const owner = ownerOf.get(nationalId)
+      if (owner && owner !== student?.id) is.err(r.row, 'Số CCCD đã được dùng cho học sinh khác')
+      is.dup(firstId, nationalId, r.row)
+    }
+    const phone = restoreZero(rawPhone, 10)
+    if (phone && !PHONE_RE.test(phone))
+      is.err(r.row, 'SĐT học sinh phải gồm 10 chữ số, bắt đầu bằng 0')
+    const parentPhone = restoreZero(rawParent, 10)
+    if (!PHONE_RE.test(parentPhone)) {
+      is.err(r.row, 'SĐT phụ huynh phải gồm 10 chữ số, bắt đầu bằng 0')
+    }
+    if (student && gender && dobKey && ethnicity) {
+      pending.push({
+        row: r.row,
+        isNew: !student.studentProfile,
+        op: {
+          userId: student.id,
+          data: {
+            gender,
+            dateOfBirth: new Date(`${dobKey}T00:00:00.000Z`),
+            ethnicity,
+            nationalId,
+            phone: phone || null,
+            parentPhone
+          }
+        }
+      })
+    }
+  }
+  return finish(rows, is, pending, async (tx, ops) => {
+    for (const op of ops) {
+      await tx.studentProfile.upsert({
+        where: { userId: op.userId },
+        create: { userId: op.userId, ...op.data },
+        update: op.data
+      })
+    }
+  })
+}
+
 const PLANNERS: Record<ImportKind, (ctx: Ctx) => Promise<Plan>> = {
   classes: planClasses,
-  departments: planDepartments,
-  members: planMembers,
-  rooms: planRooms,
-  areas: planAreas,
+  targets: planTargets,
   criteria: planCriteria,
-  redFlags: planFlag('STUDENT', 'isRedFlag'),
-  disciplineTeachers: planFlag('TEACHER', 'isDisciplineTeacher')
+  redFlags: planFlag(['STUDENT'], 'isRedFlag'),
+  disciplineTeachers: planFlag([...TEACHER_ROLES], 'isDisciplineTeacher'),
+  studentProfiles: planStudentProfiles
 }
 
 /** Khóa advisory theo bảng, cùng khóa với service Phòng/Khu vực. */
 const LOCKS: Partial<Record<ImportKind, string[]>> = {
   classes: ['class'],
-  departments: ['department'],
-  rooms: ['room'],
-  areas: ['area'],
+  targets: ['scoringTarget'],
   criteria: ['criterion']
 }
 
-/** Thiếu quyền ⇒ 403 `forbidden`. Thiếu Tổ (loại `members`) ⇒ 400 `no_department`. */
-export function assertImportAllowed(
-  kind: ImportKind,
-  actor: AuthUser,
-  opts: { needDepartment: boolean }
-): void {
+/** Thiếu quyền ⇒ 403 `forbidden`. */
+export function assertImportAllowed(kind: ImportKind, actor: AuthUser): void {
   if (!capabilitiesOf(actor)[IMPORT_KIND_CAP[kind]]) {
     throw new HttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này')
   }
-  if (opts.needDepartment && kind === 'members') callerDepartmentId(actor)
 }
 
 /** Chỉ đọc; không ghi gì. */
@@ -570,9 +563,17 @@ export async function previewImport(
   prisma: PrismaClient,
   kind: ImportKind,
   actor: AuthUser,
-  rows: SheetRow[]
+  rows: SheetRow[],
+  categoryId?: string,
+  classId?: string
 ): Promise<ImportPreviewDto> {
-  const { apply: _apply, ...dto } = await PLANNERS[kind]({ db: prisma, actor, rows })
+  const { apply: _apply, ...dto } = await PLANNERS[kind]({
+    db: prisma,
+    actor,
+    rows,
+    categoryId,
+    classId
+  })
   return dto
 }
 
@@ -594,7 +595,7 @@ export async function commitImport(
   kind: ImportKind,
   actor: AuthUser,
   rows: SheetRow[],
-  opts: { acknowledgeWarnings: boolean }
+  opts: { acknowledgeWarnings: boolean; categoryId?: string; classId?: string }
 ): Promise<ImportCommitDto> {
   try {
     return await prisma.$transaction(
@@ -602,7 +603,13 @@ export async function commitImport(
         for (const k of LOCKS[kind] ?? []) {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'name:' + k}))`
         }
-        const plan = await PLANNERS[kind]({ db: tx, actor, rows })
+        const plan = await PLANNERS[kind]({
+          db: tx,
+          actor,
+          rows,
+          categoryId: opts.categoryId,
+          classId: opts.classId
+        })
         if (plan.errors.length > 0) {
           throw new HttpError(400, 'import_has_errors', 'File còn lỗi, hãy sửa file rồi tải lại', {
             errors: plan.errors

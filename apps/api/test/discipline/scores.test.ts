@@ -6,11 +6,11 @@ import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 import {
   createAppeal,
-  createArea,
   createClass,
   createCriterion,
   createEvaluation,
-  createRoom
+  makeCategory,
+  makeTarget
 } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 
@@ -32,9 +32,9 @@ beforeEach(async () => {
 const T = new Date('2026-12-08T01:00:00Z')
 
 async function setup() {
-  const gv = await createActor(app, prisma, { role: 'TEACHER', fullName: 'GV Một' })
-  const gvB = await createActor(app, prisma, { role: 'TEACHER' })
-  const gv2 = await createActor(app, prisma, { role: 'TEACHER' })
+  const gv = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
+  const gvB = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
+  const gv2 = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
   const B = await createClass(prisma, '10A2', { homeroomTeacherId: gvB.user.id })
   const C = await createClass(prisma, '10A3')
@@ -51,25 +51,52 @@ async function setup() {
   await prisma.class.update({ where: { id: A.id }, data: { monitorId: lt.user.id } })
   const chi = await createActor(app, prisma, { classId: B.id })
   const ad = await createActor(app, prisma, { role: 'ADMIN' })
-  const p101 = await createRoom(prisma, { classId: A.id, name: 'P101' })
-  const p201 = await createRoom(prisma, { classId: B.id, name: 'P201' })
-  const kv1 = await createArea(prisma, { classId: A.id, name: 'KV1' })
+  const catClass = await makeCategory(prisma, { targetKind: 'CLASS' })
+  const catDorm = await makeCategory(prisma)
+  const catArea = await makeCategory(prisma)
+  const p101 = await makeTarget(prisma, { categoryId: catDorm.id, classId: A.id, name: 'P101' })
+  const p201 = await makeTarget(prisma, { categoryId: catDorm.id, classId: B.id, name: 'P201' })
+  const kv1 = await makeTarget(prisma, { categoryId: catArea.id, classId: A.id, name: 'KV1' })
   const mk = (x: Parameters<typeof createEvaluation>[1]) =>
     createEvaluation(prisma, { scorerId: co.user.id, scorerName: 'Cờ Đỏ', createdAt: T, ...x })
-  const eClass = await mk({ tab: 'CLASS', classId: A.id, score: 3 })
-  const eDorm = await mk({ tab: 'DORM', roomId: p101.id, score: 4 })
-  const eArea = await mk({ tab: 'AREA', areaId: kv1.id, score: 5 })
+  const eClass = await mk({ categoryId: catClass.id, classId: A.id, score: 3 })
+  const eDorm = await mk({ targetId: p101.id, score: 4 })
+  const eArea = await mk({ targetId: kv1.id, score: 5 })
   const eRem = await mk({
-    tab: 'DORM',
-    roomId: p101.id,
+    targetId: p101.id,
     score: 0,
     source: 'REMINDER',
     note: 'Chưa đổ rác'
   })
-  await mk({ tab: 'DORM', roomId: p201.id, score: 2 })
-  await mk({ tab: 'CLASS', classId: A.id, score: 3, createdAt: new Date('2026-12-06T16:00:00Z') })
-  await mk({ tab: 'CLASS', classId: C.id, score: 3 })
-  return { gv, gvB, gv2, A, B, C, an, co, lt, chi, ad, p101, p201, eClass, eDorm, eArea, eRem }
+  await mk({ targetId: p201.id, score: 2 })
+  await mk({
+    categoryId: catClass.id,
+    classId: A.id,
+    score: 3,
+    createdAt: new Date('2026-12-06T16:00:00Z')
+  })
+  await mk({ categoryId: catClass.id, classId: C.id, score: 3 })
+  return {
+    catClass,
+    catDorm,
+    gv,
+    gvB,
+    gv2,
+    A,
+    B,
+    C,
+    an,
+    co,
+    lt,
+    chi,
+    ad,
+    p101,
+    p201,
+    eClass,
+    eDorm,
+    eArea,
+    eRem
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- truy cập linh hoạt vào JSON trong test
@@ -134,7 +161,7 @@ describe('GET /discipline/scores', () => {
     const bad = await s.an.api.get('/discipline/scores?from=2026-12-08&to=2026-12-01')
     expect(bad.statusCode).toBe(400)
     expect(bad.json().error.code).toBe('validation_failed')
-    const dorm = (await s.an.api.get('/discipline/scores?tab=DORM')).json()
+    const dorm = (await s.an.api.get(`/discipline/scores?categoryId=${s.catDorm.id}`)).json()
     expect(byTarget(dorm.items, 'P101')).toHaveLength(2)
     expect(dorm.total).toBe(2)
   })
@@ -217,7 +244,7 @@ describe('GET /discipline/scores', () => {
 
   it('room reassigned to another class moves its rows', async () => {
     const s = await setup()
-    await prisma.room.update({ where: { id: s.p101.id }, data: { classId: s.B.id } })
+    await prisma.scoringTarget.update({ where: { id: s.p101.id }, data: { classId: s.B.id } })
     const an = (await s.an.api.get('/discipline/scores')).json()
     expect(byTarget(an.items, 'P101')).toHaveLength(0)
     expect(byTarget((await s.chi.api.get('/discipline/scores')).json().items, 'P101')).toHaveLength(
@@ -251,7 +278,7 @@ describe('GET /discipline/scores/:id', () => {
     expect(r.json().photoUrls[0]).toContain('/api/v1/files/evaluations/2026/12/a.jpg?exp=')
     expect(r.json().evidenceUrl).toContain('/api/v1/files/appeals/')
     expect(r.json().scorerName).toBeNull()
-    const other = await prisma.evaluation.findFirstOrThrow({ where: { roomId: s.p201.id } })
+    const other = await prisma.evaluation.findFirstOrThrow({ where: { targetId: s.p201.id } })
     expect((await s.an.api.get(`/discipline/scores/${other.id}`)).statusCode).toBe(403)
     expect((await s.gvB.api.get(`/discipline/scores/${s.eClass.id}`)).statusCode).toBe(403)
     const g = await s.gv2.api.get(`/discipline/scores/${s.eClass.id}`)
@@ -292,11 +319,11 @@ describe('Tổng kết điểm nề nếp — phạm vi, bộ lọc, quyền s�
   it('lọc theo tab, tiêu chí, đối tượng, người chấm, đề nghị, khoảng ngày; phân trang', async () => {
     const s = await setup()
     const t = await createActor(app, prisma, { role: 'TEACHER' })
-    const crit = await createCriterion(prisma, { tab: 'DORM' })
+    const crit = await createCriterion(prisma, { categoryId: s.catDorm.id })
     await prisma.evaluation.update({ where: { id: s.eDorm.id }, data: { criterionId: crit.id } })
     await createAppeal(prisma, { evaluationId: s.eClass.id, classId: s.A.id })
     const get = async (qs: string) => (await t.api.get(`/discipline/scores?${qs}`)).json()
-    expect((await get('tab=CLASS')).total).toBe(2)
+    expect((await get(`categoryId=${s.catClass.id}`)).total).toBe(2)
     expect((await get(`criterionId=${crit.id}`)).total).toBe(1)
     expect((await get('q=p10')).total).toBe(2)
     expect((await get('scorer=cờ')).total).toBe(6)
@@ -329,7 +356,7 @@ describe('Tổng kết điểm nề nếp — phạm vi, bộ lọc, quyền s�
   it('xuất Excel đúng số dòng, header, ẩn người chấm với học sinh, 403/400', async () => {
     const s = await setup()
     const t = await createActor(app, prisma, { role: 'TEACHER' })
-    const res = await t.api.get('/discipline/scores/export?tab=CLASS')
+    const res = await t.api.get(`/discipline/scores/export?categoryId=${s.catClass.id}`)
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toContain('spreadsheetml')
     expect(res.headers['content-disposition']).toMatch(/diem-ne-nep_\d{8}_\d{4}\.xlsx/)

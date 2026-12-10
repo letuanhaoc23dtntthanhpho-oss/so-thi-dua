@@ -5,7 +5,7 @@ import type {
   AnnouncementListDto,
   AnnouncementUpdateInput
 } from '@sotd/shared'
-import { apiFetch } from './client'
+import { apiFetch, apiUpload } from './client'
 
 export const ANNOUNCEMENTS_KEY = ['announcements'] as const
 
@@ -59,6 +59,25 @@ export function useDeleteAnnouncement() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => apiFetch<unknown>(`/announcements/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ANNOUNCEMENTS_KEY })
+  })
+}
+
+/** Tải một tệp đính kèm lên thông báo (mỗi lần một tệp). */
+export function useUploadAnnouncementAttachment() {
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File }) =>
+      apiUpload<AnnouncementDto>(`/announcements/${id}/attachments`, file)
+  })
+}
+
+export function useDeleteAnnouncementAttachment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, attId }: { id: string; attId: string }) =>
+      apiFetch<AnnouncementDto>(`/announcements/${id}/attachments/${attId}`, {
+        method: 'DELETE'
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ANNOUNCEMENTS_KEY })
   })
 }

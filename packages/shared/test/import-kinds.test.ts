@@ -8,15 +8,14 @@ import {
 } from '../src'
 
 describe('import kinds', () => {
-  it('8 loại, mỗi loại có quyền và nhãn; quyền là capability có thật', () => {
-    expect(IMPORT_KINDS).toHaveLength(8)
+  it('6 loại, mỗi loại có quyền và nhãn; quyền là capability có thật', () => {
+    expect(IMPORT_KINDS).toHaveLength(6)
     const caps = Object.keys(
       computeCapabilities({
         role: 'ADMIN',
         isRedFlag: false,
         isDisciplineTeacher: false,
         homeroomClassIds: [],
-        leadDepartmentId: null,
         monitorClassId: null
       } as never)
     )

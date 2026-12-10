@@ -1,11 +1,10 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { createTestApp } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import { createBatch, createCriterion, createEvaluation, createRoom } from '../helpers/factories'
-import { jpegBase64 } from '../helpers/images'
+import { createBatch, createCriterion, createEvaluation, makeTarget } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 import type { InMemoryStorage } from '../../src/lib/storage'
 
@@ -28,9 +27,9 @@ describe('POST /scoring/undo', () => {
   it('deletes at exactly 5:00, skips at 5:01, other people and unknown ids', async () => {
     const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
     const other = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
-    const room = await createRoom(prisma)
+    const room = await makeTarget(prisma)
     const mk = (iso: string, scorerId: string) =>
-      createEvaluation(prisma, { roomId: room.id, scorerId, createdAt: new Date(iso) })
+      createEvaluation(prisma, { targetId: room.id, scorerId, createdAt: new Date(iso) })
     const edge = await mk('2026-12-09T01:55:00Z', me.user.id)
     const late = await mk('2026-12-09T01:54:59Z', me.user.id)
     const theirs = await mk('2026-12-09T01:59:00Z', other.user.id)
@@ -51,17 +50,17 @@ describe('POST /scoring/undo', () => {
     await storage.put(kOwn, enc.encode('x'), 'image/jpeg')
     await storage.put(kShared, enc.encode('x'), 'image/jpeg')
     const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
-    const room = await createRoom(prisma)
+    const room = await makeTarget(prisma)
     const fresh = new Date('2026-12-09T01:58:00Z')
     const old = new Date('2026-12-09T01:00:00Z')
     const undone = await createEvaluation(prisma, {
-      roomId: room.id,
+      targetId: room.id,
       scorerId: me.user.id,
       createdAt: fresh,
       photoKeys: [kOwn, kShared]
     })
     const kept = await createEvaluation(prisma, {
-      roomId: room.id,
+      targetId: room.id,
       scorerId: me.user.id,
       createdAt: old,
       photoKeys: [kShared]
@@ -73,14 +72,18 @@ describe('POST /scoring/undo', () => {
 
   it('keeps the ScoringBatch so a resubmit returns an empty 200', async () => {
     const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
-    const room = await createRoom(prisma)
-    const crit = await createCriterion(prisma, { tab: 'DORM', name: 'Vệ sinh', maxScore: 5 })
+    const room = await makeTarget(prisma)
+    const crit = await createCriterion(prisma, {
+      categoryId: room.categoryId,
+      name: 'Vệ sinh',
+      maxScore: 5
+    })
     const batch = await createBatch(prisma, {
       scorerId: me.user.id,
       createdAt: new Date('2026-12-09T01:58:00Z')
     })
     const ev = await createEvaluation(prisma, {
-      roomId: room.id,
+      targetId: room.id,
       batchId: batch.id,
       scorerId: me.user.id,
       criterionId: crit.id,
@@ -90,11 +93,10 @@ describe('POST /scoring/undo', () => {
     expect(await prisma.scoringBatch.count({ where: { id: batch.id } })).toBe(1)
     const again = await me.api.post('/scoring/batches', {
       batchId: batch.id,
-      mode: 'MANUAL',
-      tab: 'DORM',
+      mode: 'SCORE',
+      categoryId: room.categoryId,
       targetId: room.id,
-      items: [{ criterionId: crit.id, score: 5 }],
-      images: [jpegBase64()]
+      items: [{ criterionId: crit.id, levels: [] }]
     })
     expect(again.statusCode).toBe(200)
     expect(again.json().evaluations).toEqual([])

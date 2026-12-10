@@ -17,7 +17,10 @@ function useUserAction<V>(fn: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ADMIN_USERS_KEY })
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ADMIN_USERS_KEY })
+      await qc.invalidateQueries({ queryKey: ['classes'] })
+    }
   })
 }
 

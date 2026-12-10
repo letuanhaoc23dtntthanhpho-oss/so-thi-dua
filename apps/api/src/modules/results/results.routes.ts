@@ -9,7 +9,6 @@ import { sendXlsx } from '../../lib/table'
 import { requireCap } from '../../plugins/auth'
 import { createResultService } from './results.service'
 
-const TAB_LABEL = { DORM: 'Kí túc', AREA: 'Khu vực', CLASS: 'Lớp học' } as const
 const APPEAL_LABEL = {
   OPEN: 'Đang chờ xem lại',
   ACCEPTED: 'Đã chấp nhận',
@@ -43,10 +42,11 @@ export function resultsRoutes(deps: {
           rows,
           columns: [
             { header: 'Thời gian', value: (r) => vnDateTimeText(new Date(r.createdAt)), width: 20 },
-            { header: 'Mục', value: (r) => TAB_LABEL[r.tab], width: 12 },
+            { header: 'Nội dung', value: (r) => r.categoryName, width: 16 },
             { header: 'Đối tượng', value: (r) => r.targetName, width: 16 },
             { header: 'Lớp', value: (r) => r.className, width: 12 },
             { header: 'Tiêu chí', value: (r) => r.criterionName, width: 30 },
+            { header: 'Điểm trừ', value: (r) => r.deduction, width: 10 },
             { header: 'Điểm', value: (r) => r.score, width: 8 },
             { header: 'Tối đa', value: (r) => r.maxScore, width: 8 },
             { header: 'Ghi chú', value: (r) => r.note, width: 30 },

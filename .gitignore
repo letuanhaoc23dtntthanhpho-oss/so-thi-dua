@@ -35,3 +35,6 @@ Thumbs.db
 # e2e artefacts
 e2e/.cache/
 e2e/test-results/
+
+# Cấu hình triển khai riêng của từng máy
+deploy/.deploy.local.ps1

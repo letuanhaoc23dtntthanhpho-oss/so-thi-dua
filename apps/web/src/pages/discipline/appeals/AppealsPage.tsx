@@ -5,12 +5,11 @@ import {
   APPEAL_OVERDUE_MS,
   APPEAL_STATUS_LABEL,
   APPEAL_SUBMITTER_LABEL,
-  SCORING_TAB_LABEL,
-  ScoringTab,
   type AppealDto
 } from '@sotd/shared'
 import { useAppeals } from '../../../api/appeals'
 import { useClasses } from '../../../api/classes'
+import { useScoringCategories } from '../../../api/scoring-config'
 import { useAuth } from '../../../auth/AuthProvider'
 import {
   DayField,
@@ -25,11 +24,12 @@ import {
   type RowAction
 } from '../../../components/table'
 import { formatVnDateTime } from '../../../lib/format'
+import { formatScore } from '../content/CriteriaSheet'
 import { AppealDrawer } from './AppealDrawer'
 
 interface AppealFilters extends FilterValues {
   status?: string
-  tab?: string
+  categoryId?: string
   classId?: string
   from?: string
   to?: string
@@ -39,7 +39,7 @@ interface AppealFilters extends FilterValues {
 
 const DEFAULTS: AppealFilters = {
   status: 'OPEN',
-  tab: '',
+  categoryId: '',
   classId: '',
   from: '',
   to: '',
@@ -49,8 +49,10 @@ const DEFAULTS: AppealFilters = {
 
 const targetCell = (a: AppealDto) => a.evaluation.targetName
 const scoreCell = (a: AppealDto) => {
-  const base = `${a.evaluation.score}/${a.evaluation.maxScore}`
-  return a.evaluation.score !== a.originalScore ? `${base} (lúc gửi ${a.originalScore})` : base
+  const base = `${formatScore(a.evaluation.score)}/${formatScore(a.evaluation.maxScore)}`
+  return a.evaluation.score !== a.originalScore
+    ? `${base} (lúc gửi ${formatScore(a.originalScore)})`
+    : base
 }
 const dueText = (a: AppealDto) =>
   formatVnDateTime(new Date(Date.parse(a.createdAt) + APPEAL_OVERDUE_MS).toISOString())
@@ -60,6 +62,7 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
   const state = useTableState<AppealFilters>(DEFAULTS)
   const list = useAppeals(state.params)
   const classes = useClasses()
+  const categories = useScoringCategories()
   const openId = params.get('id')
 
   function open(id: string | null) {
@@ -81,7 +84,7 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
       )
     },
     { title: 'Lớp', dataIndex: 'className', key: 'class' },
-    { title: 'Mục', key: 'tab', render: (_v, a) => SCORING_TAB_LABEL[a.evaluation.tab] },
+    { title: 'Nội dung', key: 'category', render: (_v, a) => a.evaluation.categoryName },
     { title: 'Đối tượng', key: 'target', render: (_v, a) => targetCell(a) },
     { title: 'Tiêu chí', key: 'crit', render: (_v, a) => a.evaluation.criterionName },
     { title: 'Điểm', key: 'score', render: (_v, a) => scoreCell(a) },
@@ -138,14 +141,11 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
             ]}
           />
         </Form.Item>
-        <Form.Item name="tab" label="Mục">
+        <Form.Item name="categoryId" label="Nội dung chấm">
           <Select
             allowClear
             placeholder="Tất cả"
-            options={Object.values(ScoringTab).map((t) => ({
-              value: t,
-              label: SCORING_TAB_LABEL[t]
-            }))}
+            options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
         </Form.Item>
         <Form.Item name="classId" label="Lớp">

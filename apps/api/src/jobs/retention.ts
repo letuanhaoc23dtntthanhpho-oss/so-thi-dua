@@ -24,7 +24,6 @@ export type RetentionResult = { cutoff: Date; results: Record<string, number | n
 
 export const RETENTION_CHUNK = 500
 export const OTP_KEEP_AFTER_EXPIRY_MS = 86_400_000
-export const AI_USAGE_KEEP_MS = 86_400_000
 export const PHOTO_SWEEP_MONTHS = 24
 
 /** Thư mục ảnh của `months` tháng, lùi từ tháng thứ 2 trước tháng VN của `cutoff` (chừa 1 tháng an toàn). */
@@ -106,21 +105,12 @@ export const emailOtpsStep: RetentionStep = {
   }
 }
 
-export const aiUsagesStep: RetentionStep = {
-  name: 'aiUsages',
-  async run(deps, now) {
-    const before = new Date(now.getTime() - AI_USAGE_KEEP_MS)
-    return (await deps.prisma.aiUsage.deleteMany({ where: { createdAt: { lt: before } } })).count
-  }
-}
-
 export const retentionSteps: RetentionStep[] = [
   evaluationsStep,
   scoringBatchesStep,
   photoFoldersStep,
   sessionsStep,
   emailOtpsStep,
-  aiUsagesStep,
   leaveRequestsStep,
   announcementsStep,
   deletedAccountsStep

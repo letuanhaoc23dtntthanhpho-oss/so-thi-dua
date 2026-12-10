@@ -248,7 +248,7 @@ describe('access matrix over every registered route', () => {
     expect(bad).toEqual([])
   })
 
-  describe('ca bắt buộc theo thiết kế', () => {
+  describe('ca bắt buộc theo spec', () => {
     const status = async (k: ActorKey, method: 'get' | 'post', url: string, body?: unknown) =>
       (await fx.actors[k].api[method](url, body)).statusCode
 
@@ -264,7 +264,6 @@ describe('access matrix over every registered route', () => {
           `DELETE ${P}/account`,
           `GET ${P}/leave-requests/gate`,
           `GET ${P}/leave-requests/students`,
-          `PATCH ${P}/account/preferences`,
           `POST ${P}/account/password`,
           `POST ${P}/leave-requests/:id/out`,
           `POST ${P}/leave-requests/:id/return`,
@@ -279,7 +278,7 @@ describe('access matrix over every registered route', () => {
     it('GV không chủ nhiệm: 403 ở mọi /leave-requests*', async () => {
       for (const r of routes) {
         if (!r.url.startsWith('/api/v1/leave-requests')) continue
-        for (const k of ['teacher', 'deptLeader', 'discipline'] as const) {
+        for (const k of ['teacher', 'discipline'] as const) {
           const res = await send(fx.actors[k], callFor(r))
           expect(`${k} ${r.method} ${r.url} ${res.statusCode}`).toBe(
             `${k} ${r.method} ${r.url} 403`
@@ -288,7 +287,7 @@ describe('access matrix over every registered route', () => {
       }
     })
 
-    it('Lịch: chỉ Quản lý sửa Lịch và xem danh sách GV (D-66)', async () => {
+    it('Lịch: chỉ Quản lý sửa Lịch và xem danh sách GV', async () => {
       const put = `/timetable/classes/${fx.ids.classA}`
       for (const k of ACTOR_KEYS) {
         const adminLike = k === 'admin' || k === 'principal' || k === 'vice'
@@ -312,14 +311,13 @@ describe('access matrix over every registered route', () => {
       }
     })
 
-    it('Thông báo: cả trường chỉ Quản lý; mọi GV đăng cho một lớp bất kỳ; HS/Bảo vệ không đăng (D-64)', async () => {
+    it('Thông báo: cả trường chỉ Quản lý; mọi GV đăng cho một lớp bất kỳ; HS/Bảo vệ không đăng (Q1, D-64)', async () => {
       const post = async (k: ActorKey, classId: string | null) =>
         (await fx.actors[k].api.post('/announcements', { title: 'T', body: 'B', classId }))
           .statusCode
       expect(await post('homeroom', fx.ids.classB!)).toBe(201)
       expect(await post('teacher', fx.ids.classA!)).toBe(201)
       expect(await post('homeroom', null)).toBe(403)
-      expect(await post('deptLeader', null)).toBe(403)
       expect(await post('admin', null)).toBe(201)
       for (const k of ['student', 'monitor', 'redFlag', 'guard'] as const) {
         expect([k, await post(k, fx.ids.classA!)]).toEqual([k, 403])

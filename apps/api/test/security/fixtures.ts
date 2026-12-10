@@ -6,15 +6,14 @@ import { createActor, anonApi, type TestApi } from '../helpers/http'
 import {
   createAnnouncement,
   createAppeal,
-  createArea,
   createBatch,
   createClass,
-  createCriterion,
-  createDepartment,
   createEvaluation,
   createLeave,
-  createRoom,
   createTimetableSlot,
+  makeCategory,
+  makeCriterion,
+  makeTarget,
   createUser
 } from '../helpers/factories'
 
@@ -25,7 +24,6 @@ export type RoleKey =
   | 'monitor'
   | 'teacher'
   | 'homeroom'
-  | 'deptLeader'
   | 'discipline'
   | 'admin'
   | 'principal'
@@ -39,7 +37,6 @@ export const ACTOR_KEYS: ActorKey[] = [
   'monitor',
   'teacher',
   'homeroom',
-  'deptLeader',
   'discipline',
   'admin',
   'principal',
@@ -65,6 +62,9 @@ export type SecurityFixture = {
     leaveReason: string
     decisionNote: string
     otherEmail: string
+    /** Hồ sơ HS (D-105): chỉ lộ ở route hồ sơ riêng. */
+    nationalId: string
+    parentPhone: string
   }
 }
 
@@ -73,7 +73,9 @@ export const SENTINELS = {
   resolverName: 'Người-Xử-Lý-Bí-Mật',
   leaveReason: 'Lý-do-riêng-tư-ra-ngoài',
   decisionNote: 'Ghi-chú-quyết-định-riêng',
-  otherEmail: 'nguoi-khac-bi-mat@test.vn'
+  otherEmail: 'nguoi-khac-bi-mat@test.vn',
+  nationalId: '022999888777',
+  parentPhone: '0999111222'
 }
 
 /** Tạo bộ dữ liệu + người dùng cho ma trận phân quyền. Gọi sau `resetDb`. */
@@ -87,7 +89,7 @@ export async function createSecurityFixture(
 
   const actor = (o: Parameters<typeof createUser>[1] = {}) => createActor(app, prisma, o)
 
-  const homeroom = await actor({ role: 'TEACHER', fullName: 'GVCN Thử' })
+  const homeroom = await actor({ role: 'HOMEROOM_TEACHER', fullName: 'GVCN Thử' })
   await prisma.class.update({
     where: { id: classA.id },
     data: { homeroomTeacherId: homeroom.user.id }
@@ -102,10 +104,6 @@ export async function createSecurityFixture(
     fullName: 'Cờ Đỏ Thử'
   })
   const teacher = await actor({ role: 'TEACHER', fullName: 'Giáo Viên Thử' })
-  const deptLeader = await actor({ role: 'TEACHER', fullName: 'Tổ Trưởng Thử' })
-  const dept = await createDepartment(prisma)
-  await prisma.department.update({ where: { id: dept.id }, data: { leaderId: deptLeader.user.id } })
-  await prisma.user.update({ where: { id: deptLeader.user.id }, data: { departmentId: dept.id } })
   const discipline = await actor({
     role: 'TEACHER',
     isDisciplineTeacher: true,
@@ -130,32 +128,43 @@ export async function createSecurityFixture(
     email: SENTINELS.otherEmail,
     fullName: 'Học Sinh Khác'
   })
+  await prisma.studentProfile.create({
+    data: {
+      userId: otherStudent.id,
+      gender: 'FEMALE',
+      dateOfBirth: new Date('2012-01-02T00:00:00Z'),
+      ethnicity: 'Dao',
+      nationalId: SENTINELS.nationalId,
+      parentPhone: SENTINELS.parentPhone
+    }
+  })
   const otherClassStudent = await createUser(prisma, { role: 'STUDENT', classId: classB.id })
 
   // Dữ liệu.
-  const criterion = {} as Record<string, string>
-  for (const tab of ['DORM', 'AREA', 'CLASS'] as const) {
-    criterion[tab] = (await createCriterion(prisma, { tab })).id
-  }
-  const criterionDel = await createCriterion(prisma, { tab: 'DORM' })
-  const room = await createRoom(prisma, { classId: classA.id })
-  const roomDel = await createRoom(prisma, { classId: classA.id })
-  const area = await createArea(prisma, { classId: classA.id })
-  const areaDel = await createArea(prisma, { classId: classA.id })
-  const deptDel = await createDepartment(prisma)
+  const category = await makeCategory(prisma, { name: 'SEC-NOIDUNG' })
+  const categoryDel = await makeCategory(prisma, { name: 'SEC-NOIDUNG-XOA' })
+  const categoryClass = await makeCategory(prisma, { name: 'SEC-LOP', targetKind: 'CLASS' })
+  const criterion = await makeCriterion(prisma, {
+    categoryId: category.id,
+    levels: [{ points: 1 }]
+  })
+  const criterionDel = await makeCriterion(prisma, { categoryId: category.id })
+  await makeCriterion(prisma, { categoryId: categoryClass.id })
+  const target = await makeTarget(prisma, { categoryId: category.id, classId: classA.id })
+  const targetDel = await makeTarget(prisma, { categoryId: category.id, classId: classA.id })
 
   const scorer = await createUser(prisma, { role: 'TEACHER', fullName: SENTINELS.scorerName })
   const resolver = await createUser(prisma, { role: 'TEACHER', fullName: SENTINELS.resolverName })
   const batch = await createBatch(prisma, { scorerId: scorer.id })
   const evaluation = await createEvaluation(prisma, {
-    tab: 'CLASS',
+    categoryId: categoryClass.id,
     classId: classA.id,
     batchId: batch.id,
     scorerId: scorer.id,
     scorerName: SENTINELS.scorerName
   })
   const evalDel = await createEvaluation(prisma, {
-    tab: 'CLASS',
+    categoryId: categoryClass.id,
     classId: classA.id,
     scorerId: scorer.id,
     scorerName: SENTINELS.scorerName
@@ -167,7 +176,7 @@ export async function createSecurityFixture(
   })
   // Một đề nghị đã xử lý để lộ tên người xử lý nếu DTO sai.
   const resolvedEval = await createEvaluation(prisma, {
-    tab: 'CLASS',
+    categoryId: categoryClass.id,
     classId: classA.id,
     scorerId: scorer.id,
     scorerName: SENTINELS.scorerName
@@ -234,7 +243,6 @@ export async function createSecurityFixture(
       monitor,
       teacher,
       homeroom,
-      deptLeader,
       discipline,
       admin,
       principal,
@@ -254,17 +262,14 @@ export async function createSecurityFixture(
       studentId: student.user.id,
       monitorId: monitor.user.id,
       homeroomId: homeroom.user.id,
-      deptLeaderId: deptLeader.user.id,
       teacherId: teacher.user.id,
-      criterion: criterion.DORM!,
-      criterionClass: criterion.CLASS!,
+      category: category.id,
+      categoryDel: categoryDel.id,
+      categoryClass: categoryClass.id,
+      criterion: criterion.id,
       criterionDel: criterionDel.id,
-      room: room.id,
-      roomDel: roomDel.id,
-      area: area.id,
-      areaDel: areaDel.id,
-      dept: dept.id,
-      deptDel: deptDel.id,
+      target: target.id,
+      targetDel: targetDel.id,
       evaluation: evaluation.id,
       evalDel: evalDel.id,
       appeal: appeal.id,
@@ -283,9 +288,8 @@ export const PARAM_SOURCE: Record<string, string> = {
   'DELETE /api/v1/classes/:id': 'classDel',
   'POST /api/v1/classes/:id/restore': 'classDel',
   'DELETE /api/v1/criteria/:id': 'criterionDel',
-  'DELETE /api/v1/rooms/:id': 'roomDel',
-  'DELETE /api/v1/areas/:id': 'areaDel',
-  'DELETE /api/v1/departments/:id': 'deptDel',
+  'DELETE /api/v1/scoring/categories/:id': 'categoryDel',
+  'DELETE /api/v1/scoring/targets/:id': 'targetDel',
   'DELETE /api/v1/evaluations/:id': 'evalDel',
   'POST /api/v1/approvals/users/:id/approve': 'pendingStudent',
   'POST /api/v1/approvals/users/:id/reject': 'pendingStudent',
@@ -293,16 +297,17 @@ export const PARAM_SOURCE: Record<string, string> = {
   'PUT /api/v1/admin/students/:id/red-flag': 'studentId',
   '/api/v1/admin/users/:id': 'victim',
   '/api/v1/announcements/:id': 'announcement',
+  '/api/v1/announcements/:id/attachments': 'announcement',
+  '/api/v1/announcements/:id/attachments/:attId': 'announcement',
   '/api/v1/appeals/:id': 'appeal',
   '/api/v1/appeals/:id/accept': 'appeal',
   '/api/v1/appeals/:id/reject': 'appeal',
-  '/api/v1/areas/:id': 'area',
-  '/api/v1/areas/:id/delete-impact': 'area',
+  '/api/v1/scoring/categories/:id': 'category',
+  '/api/v1/scoring/categories/:id/criteria': 'category',
+  '/api/v1/scoring/targets/:id': 'target',
   '/api/v1/classes/:id': 'classA',
-  '/api/v1/departments/:id': 'dept',
-  '/api/v1/departments/:id/members': 'dept',
-  '/api/v1/departments/:id/members/:userId': 'dept',
-  '/api/v1/departments/:id/leader': 'dept',
+  '/api/v1/classes/:id/students/export': 'classA',
+  '/api/v1/students/:id/profile': 'studentId',
   '/api/v1/criteria/:id': 'criterion',
   '/api/v1/evaluations/:id': 'evaluation',
   '/api/v1/leave-requests/:id': 'leave',
@@ -314,8 +319,6 @@ export const PARAM_SOURCE: Record<string, string> = {
   '/api/v1/leave-requests/:id/undo': 'leave',
   '/api/v1/leave-requests/:id/acknowledge': 'leave',
   '/api/v1/discipline/scores/:id': 'evaluation',
-  '/api/v1/rooms/:id': 'room',
-  '/api/v1/rooms/:id/delete-impact': 'room',
   '/api/v1/timetable/classes/:classId': 'classA'
 }
 
@@ -326,7 +329,7 @@ export function fillPath(method: string, url: string, ids: Record<string, string
   const key = PARAM_SOURCE[`${method} ${url}`] ?? PARAM_SOURCE[url]
   let first = true
   return url.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
-    if (name === 'kind') return 'rooms' // /import/:kind/* (quyền managePlaces)
+    if (name === 'kind') return 'targets' // /import/:kind/* (quyền manageCriteria)
     if (SECOND_PARAM[name]) return ids[SECOND_PARAM[name]]!
     if (first && key) {
       first = false
@@ -344,11 +347,9 @@ export function sampleBody(
   ids: Record<string, string>
 ): unknown | undefined {
   const k = `${method} ${url}`
-  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')
   const bodies: Record<string, unknown> = {
     'POST /api/v1/auth/register': {},
     'PATCH /api/v1/account': { fullName: 'Tên Mới' },
-    'PATCH /api/v1/account/preferences': { autoScore: true },
     'POST /api/v1/account/password': {
       currentPassword: 'sai-mat-khau',
       newPassword: 'matkhaumoi1'
@@ -362,8 +363,16 @@ export function sampleBody(
     'POST /api/v1/appeals': { evaluationId: ids.evaluation, reason: 'Lý do' },
     'POST /api/v1/appeals/:id/accept': { newScore: 1 },
     'POST /api/v1/appeals/:id/reject': { note: 'Không đồng ý' },
-    'POST /api/v1/areas': { name: 'Khu mới' },
-    'PATCH /api/v1/areas/:id': { name: 'Khu đổi tên' },
+    'POST /api/v1/scoring/categories': {
+      name: `ND-${randomUUID().slice(0, 6)}`,
+      targetKind: 'CUSTOM'
+    },
+    'PATCH /api/v1/scoring/categories/:id': { sortOrder: 3 },
+    'POST /api/v1/scoring/targets': {
+      categoryId: ids.category,
+      name: `DT-${randomUUID().slice(0, 6)}`
+    },
+    'PATCH /api/v1/scoring/targets/:id': { name: `DT-${randomUUID().slice(0, 6)}` },
     'POST /api/v1/auth/login': { email: 'khong-ton-tai@test.vn', password: 'sai' },
     'POST /api/v1/auth/password/forgot': { email: 'khong-ton-tai@test.vn' },
     'POST /api/v1/auth/password/reset': {
@@ -376,12 +385,15 @@ export function sampleBody(
     'PATCH /api/v1/classes/:id': { name: 'SEC-A' },
     'PUT /api/v1/classes/:id/homeroom': { teacherId: ids.homeroomId },
     'PUT /api/v1/classes/:id/monitor': { studentId: ids.monitorId },
-    'POST /api/v1/criteria': { tab: 'DORM', name: 'Tiêu chí mới', maxScore: 5 },
+    'PUT /api/v1/students/:id/profile': {
+      gender: 'MALE',
+      dateOfBirth: '2012-05-20',
+      ethnicity: 'Tày',
+      nationalId: '022012000999',
+      parentPhone: '0912345678'
+    },
+    'POST /api/v1/criteria': { categoryId: ids.category, name: 'Tiêu chí mới', maxScore: 5 },
     'PATCH /api/v1/criteria/:id': { name: 'Tiêu chí đổi tên' },
-    'POST /api/v1/departments': { name: `Tổ-${randomUUID().slice(0, 6)}` },
-    'PATCH /api/v1/departments/:id': { name: `Tổ-${randomUUID().slice(0, 6)}` },
-    'PUT /api/v1/departments/:id/leader': { userId: ids.deptLeaderId },
-    'POST /api/v1/departments/:id/members': { userId: ids.teacherId },
     'PATCH /api/v1/evaluations/:id': { note: 'Ghi chú' },
     'POST /api/v1/leave-requests': {
       reason: 'Về nhà',
@@ -402,12 +414,9 @@ export function sampleBody(
       keys: { p256dh: 'abc', auth: 'def' }
     },
     'DELETE /api/v1/push/subscriptions': { endpoint: 'https://push.example.test/sec' },
-    'POST /api/v1/rooms': { name: `Phòng-${randomUUID().slice(0, 6)}` },
-    'PATCH /api/v1/rooms/:id': { name: `Phòng-${randomUUID().slice(0, 6)}` },
-    'POST /api/v1/scoring/ai-analyze': { tab: 'CLASS', targetId: ids.classA, images: [jpeg] },
     'POST /api/v1/scoring/batches': {
       batchId: randomUUID(),
-      tab: 'CLASS',
+      categoryId: ids.categoryClass,
       targetId: ids.classA,
       mode: 'SKIP'
     },
@@ -417,6 +426,9 @@ export function sampleBody(
   return bodies[k]
 }
 
+/** UUID hợp lệ không tồn tại: qua kiểm tra query, người được phép nhận 404/200 (không phải lỗi quyền). */
+const ANY_ID = '00000000-0000-4000-8000-0000000000aa'
+
 /** Query tối thiểu hợp lệ. */
 export function sampleQuery(method: string, url: string): string {
   const k = `${method} ${url}`
@@ -425,7 +437,11 @@ export function sampleQuery(method: string, url: string): string {
     'GET /api/v1/leave-requests/export': '?view=class',
     'GET /api/v1/reports/weekly': '?weekStart=2026-12-07',
     'GET /api/v1/reports/weekly/export': '?weekStart=2026-12-07',
-    'GET /api/v1/scoring/targets': '?tab=CLASS'
+    'GET /api/v1/scoring/targets': `?categoryId=${ANY_ID}`,
+    'GET /api/v1/scoring/targets/list': `?categoryId=${ANY_ID}`,
+    'GET /api/v1/scoring/targets/list/export': `?categoryId=${ANY_ID}`,
+    'GET /api/v1/criteria/list': `?categoryId=${ANY_ID}`,
+    'GET /api/v1/criteria/list/export': `?categoryId=${ANY_ID}`
   }
   return q[k] ?? ''
 }

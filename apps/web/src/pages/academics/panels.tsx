@@ -5,11 +5,10 @@ import { LeaveTab } from './leave/LeaveTab'
 import { TimetableTab } from './timetable/TimetableTab'
 
 /**
- * Nội dung từng tab Học vụ. Mỗi tab ánh xạ tới một component
- * (thêm/đổi tab chỉ sửa một dòng ở đây, không phải sửa AcademicsPage).
+ * Nội dung từng tab Học vụ (một dòng mỗi tab, không phải sửa AcademicsPage).
  */
 export const ACADEMICS_TAB_PANELS: Record<AcademicsTabKey, ComponentType> = {
-  lich: TimetableTab,
+  'thoi-khoa-bieu': TimetableTab,
   'ra-ngoai': LeaveTab,
   'thong-bao': AnnouncementsTab
 }

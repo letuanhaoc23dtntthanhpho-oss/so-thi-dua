@@ -34,13 +34,15 @@ test('Quản trị xuất báo cáo tuần ra Excel và nội dung đúng', asyn
     v === null || v === undefined ? '' : String(v)
   // Hàng 1 là tiêu đề báo cáo, hàng 2 là tiêu đề cột.
   const header = (ws.getRow(2).values as ExcelJS.CellValue[]).slice(1).map(cellText)
-  expect(header).toEqual(['Hạng', 'Lớp', 'GVCN', 'Lớp học', 'Khu vực', 'Kí túc', 'Tổng'])
+  expect(header.slice(0, 3)).toEqual(['Khối', 'Hạng', 'Lớp'])
+  expect(header.at(-1)).toBe('Tổng trừ')
+  expect(header).toContain('Nền nếp')
   let found = false
   ws.eachRow((row, n) => {
-    if (n < 3 || cellText(row.getCell(2).value) !== lane.className) return
+    if (n < 3 || cellText(row.getCell(3).value) !== lane.className) return
     found = true
-    expect(cellText(row.getCell(3).value)).toBe(lane.gvcn.fullName)
-    expect(Number(row.getCell(4).value)).toBeGreaterThanOrEqual(3)
+    // dòng seed trừ 2 (có thể đã được xem lại giảm còn 0,5)
+    expect(Number(row.getCell(header.length).value)).toBeGreaterThan(0)
   })
   expect(found).toBe(true)
 })

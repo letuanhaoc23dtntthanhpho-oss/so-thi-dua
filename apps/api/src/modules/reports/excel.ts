@@ -1,22 +1,16 @@
-﻿import {
-  addDays,
-  dayKeyText,
-  SCORING_TAB_LABEL,
-  vnDateTimeText,
-  type ScoringTab,
-  type WeeklyReportDto
-} from '@sotd/shared'
+﻿import { addDays, dayKeyText, vnDateTimeText, type WeeklyRankingDto } from '@sotd/shared'
 import ExcelJS from 'exceljs'
 import { addTableSheet } from '../../lib/excel.js'
 
 export type ReportDetailRow = {
   createdAt: Date
-  tab: ScoringTab
+  categoryName: string
   targetName: string
   className: string | null
   criterionName: string
   score: number
   maxScore: number
+  deduction: number
   note: string | null
   scorerName: string
   isReminder: boolean
@@ -25,15 +19,14 @@ export type ReportDetailRow = {
 
 export const REPORT_SUMMARY_SHEET = 'Tổng hợp'
 export const REPORT_DETAIL_SHEET = 'Chi tiết'
-export const SUMMARY_HEADERS = [
+/** Tiêu đề bảng tổng hợp: Khối, Hạng, Lớp, từng nội dung chấm (điểm trừ), Tổng trừ. */
+export const summaryHeaders = (categories: { name: string }[]): string[] => [
+  'Khối',
   'Hạng',
   'Lớp',
-  'GVCN',
-  'Lớp học',
-  'Khu vực',
-  'Kí túc',
-  'Tổng'
-] as const
+  ...categories.map((c) => c.name),
+  'Tổng trừ'
+]
 export const DETAIL_HEADERS = [
   'Thời gian',
   'Loại',
@@ -42,6 +35,7 @@ export const DETAIL_HEADERS = [
   'Tiêu chí',
   'Điểm',
   'Tối đa',
+  'Điểm trừ',
   'Ghi chú',
   'Người chấm',
   'Nhắc nhở',
@@ -57,7 +51,7 @@ export function reportFileName(weekStart: string): string {
 }
 
 export async function buildWeeklyReportWorkbook(
-  report: WeeklyReportDto,
+  report: WeeklyRankingDto,
   details: ReportDetailRow[]
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
@@ -66,16 +60,16 @@ export async function buildWeeklyReportWorkbook(
     wb,
     REPORT_SUMMARY_SHEET,
     title,
-    SUMMARY_HEADERS,
-    report.rows.map((r) => [
-      r.rank,
-      r.className,
-      r.homeroomTeacherName,
-      r.classScore,
-      r.areaScore,
-      r.dormScore,
-      r.total
-    ])
+    summaryHeaders(report.categories),
+    report.groups.flatMap((g) =>
+      g.rows.map((r) => [
+        g.label,
+        r.rank,
+        r.className,
+        ...report.categories.map((c) => r.deductions[c.id] ?? 0),
+        r.total
+      ])
+    )
   )
   const detail = addTableSheet(
     wb,
@@ -84,18 +78,19 @@ export async function buildWeeklyReportWorkbook(
     DETAIL_HEADERS,
     details.map((d) => [
       vnDateTimeText(d.createdAt),
-      SCORING_TAB_LABEL[d.tab],
+      d.categoryName,
       d.targetName,
       d.className,
       d.criterionName,
       d.isReminder ? null : d.score,
       d.isReminder ? null : d.maxScore,
+      d.isReminder ? null : d.deduction,
       d.note,
       d.scorerName,
       d.isReminder ? 'Có' : 'Không',
       d.adjustedByAppeal ? 'Có' : 'Không'
     ])
   )
-  detail.autoFilter = 'A2:K2'
+  detail.autoFilter = 'A2:L2'
   return Buffer.from(await wb.xlsx.writeBuffer())
 }

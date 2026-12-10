@@ -59,7 +59,7 @@ it('gọi onAuthLost khi mutation class_deleted', async () => {
     .catch(() => undefined)
   expect(spy).toHaveBeenCalledTimes(1)
 })
-it('mutation không tạm dừng khi mất mạng (không xếp hàng ghi)', () => {
+it('mutation không tạm dừng khi mất mạng (Q3, không xếp hàng ghi)', () => {
   const qc = createQueryClient(() => undefined)
   expect(qc.getDefaultOptions().mutations?.networkMode).toBe('always')
 })

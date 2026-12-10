@@ -6,14 +6,14 @@ import {
   evaluationPatchSchema,
   historyExportQuerySchema,
   historyQuerySchema,
-  SCORING_TAB_LABEL,
-  isValidScore,
+  criterionScore,
   vnDateTimeText,
   undoSchema,
   vnDayKey,
   vnDayRangeUtc,
   weekStartOf,
   type EvaluationDetailDto,
+  type EvaluationDetails,
   type EvaluationPatchInput,
   type EvaluationHistoryRowDto,
   type HistoryExportQuery,
@@ -27,7 +27,7 @@ import { assertExportSize, sendXlsx, skipTake } from '../../lib/table'
 import { requireAnyCap, requireCap, type AuthUser } from '../../plugins/auth'
 import { capabilitiesOf } from '../auth/auth-user'
 import type { ScoringDeps } from './deps'
-import { evaluationInclude, toEvaluationRowDto } from './evaluation-dto'
+import { detailsOf, evaluationInclude, toEvaluationRowDto } from './evaluation-dto'
 import { collectEvidenceKeys, deleteUnreferencedPhotos, savePhotos } from './photos'
 
 export const UNDO_WINDOW_MS = 300_000
@@ -56,28 +56,15 @@ export function createEvaluationService(deps: ScoringDeps) {
     const to = q.to ?? today
     const and: Prisma.EvaluationWhereInput[] = []
     if (q.classId) {
-      and.push({
-        OR: [
-          { classId: q.classId },
-          { room: { classId: q.classId } },
-          { area: { classId: q.classId } }
-        ]
-      })
+      and.push({ OR: [{ classId: q.classId }, { target: { classId: q.classId } }] })
     }
     if (q.q) {
-      const contains = { contains: q.q, mode: 'insensitive' as const }
-      and.push({
-        OR: [
-          { room: { name: contains } },
-          { area: { name: contains } },
-          { class: { name: contains } }
-        ]
-      })
+      and.push({ targetName: { contains: q.q, mode: 'insensitive' as const } })
     }
     return {
       scorerId: actor.id,
       createdAt: { gte: vnDayRangeUtc(from).from, lt: vnDayRangeUtc(to).to },
-      ...(q.tab ? { tab: q.tab } : {}),
+      ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       ...(q.criterionId ? { criterionId: q.criterionId } : {}),
       ...(and.length ? { AND: and } : {})
     }
@@ -156,15 +143,29 @@ export function createEvaluationService(deps: ScoringDeps) {
         'Đã quá 24 giờ, bạn không thể sửa dòng điểm này'
       )
     }
-    const max = row.maxScore.toNumber()
-    if (input.score !== undefined && !isValidScore(input.score, max)) {
-      throw new HttpError(400, 'invalid_score', `Điểm phải là bội số của 0.5, từ 0 đến ${max}`, {
-        criterionId: row.criterionId
-      })
-    }
-
     const data: Prisma.EvaluationUpdateInput = {}
-    if (input.score !== undefined) data.score = input.score
+    if (input.levels !== undefined || input.extra !== undefined) {
+      if (row.criterionId === null && row.source === 'REMINDER') {
+        throw new HttpError(400, 'validation_failed', 'Dòng Nhắc nhở không có mức trừ')
+      }
+      const cur = detailsOf(row)
+      const qty = new Map(input.levels?.map((l) => [l.levelId, l.quantity]) ?? [])
+      for (const id of qty.keys()) {
+        if (!cur.levels.some((l) => l.levelId === id)) {
+          throw new HttpError(400, 'validation_failed', 'Mức trừ không thuộc dòng điểm này', {
+            levelId: id
+          })
+        }
+      }
+      const next: EvaluationDetails = {
+        levels: cur.levels.map((l) => ({ ...l, quantity: qty.get(l.levelId) ?? l.quantity })),
+        extra: input.extra === undefined ? cur.extra : input.extra
+      }
+      const { score, deduction } = criterionScore(row.maxScore.toNumber(), next)
+      data.details = next as unknown as Prisma.InputJsonValue
+      data.score = score
+      data.deduction = deduction
+    }
     if (input.note !== undefined)
       data.note = input.note === null || input.note === '' ? null : input.note
     let newKeys: string[] = []
@@ -253,14 +254,11 @@ export function evaluationRoutes(deps: ScoringDeps): FastifyPluginAsync {
           rows: rows.map((r) => toEvaluationRowDto(r, req.user!, clock.now())),
           columns: [
             { header: 'Thời gian', value: (r) => vnDateTimeText(new Date(r.createdAt)), width: 18 },
-            { header: 'Mục', value: (r) => SCORING_TAB_LABEL[r.tab], width: 12 },
+            { header: 'Nội dung', value: (r) => r.categoryName, width: 16 },
             { header: 'Đối tượng', value: (r) => r.targetName, width: 20 },
-            {
-              header: 'Lớp',
-              value: (r) => r.className ?? (r.tab === 'CLASS' ? r.targetName : ''),
-              width: 12
-            },
+            { header: 'Lớp', value: (r) => r.className ?? '', width: 12 },
             { header: 'Tiêu chí', value: (r) => r.criterionName, width: 28 },
+            { header: 'Điểm trừ', value: (r) => r.deduction, width: 10 },
             { header: 'Điểm', value: (r) => r.score, width: 8 },
             { header: 'Tối đa', value: (r) => r.maxScore, width: 8 },
             { header: 'Ghi chú', value: (r) => r.note, width: 30 },

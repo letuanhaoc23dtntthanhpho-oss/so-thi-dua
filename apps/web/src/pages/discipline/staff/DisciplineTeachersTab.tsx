@@ -3,7 +3,6 @@ import { Alert, App, Form, Input, Select } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import type { DisciplineTeacherRowDto } from '@sotd/shared'
 import {
-  useDepartmentOptions,
   useDisciplineTeacherTable,
   useSetDisciplineTeacher,
   useTeacherSearch
@@ -24,9 +23,8 @@ import { errorMessage } from '../../../lib/errors'
 
 interface Filters extends FilterValues {
   q?: string
-  departmentId?: string
 }
-const DEFAULTS: Filters = { q: '', departmentId: '' }
+const DEFAULTS: Filters = { q: '' }
 const DEBOUNCE_MS = 300
 
 function TeacherPicker({ onChange }: { value?: string; onChange?: (v: string) => void }) {
@@ -49,8 +47,8 @@ function TeacherPicker({ onChange }: { value?: string; onChange?: (v: string) =>
       onChange={onChange}
       options={(search.data ?? []).map((t) => ({
         value: t.id,
-        label: `${t.fullName}${t.department ? ` — ${t.department.name}` : ''}`,
-        title: `${t.fullName}${t.department ? ` — ${t.department.name}` : ''}`
+        label: t.fullName,
+        title: t.fullName
       }))}
     />
   )
@@ -60,14 +58,12 @@ export function DisciplineTeachersTab() {
   const { message } = App.useApp()
   const state = useTableState<Filters>(DEFAULTS)
   const table = useDisciplineTeacherTable(state.params)
-  const departments = useDepartmentOptions(true)
   const setFlag = useSetDisciplineTeacher()
   const [adding, setAdding] = useState(false)
 
   const columns: DataColumn<DisciplineTeacherRowDto>[] = [
     { title: 'Họ tên', dataIndex: 'fullName', key: 'fullName' },
-    { title: 'Email', dataIndex: 'email', key: 'email' },
-    { title: 'Tổ', key: 'department', render: (_v, t) => t.departmentName ?? '—' }
+    { title: 'Email', dataIndex: 'email', key: 'email' }
   ]
   const actions: RowAction<DisciplineTeacherRowDto>[] = [
     {
@@ -84,7 +80,7 @@ export function DisciplineTeachersTab() {
     }
   ]
 
-  const noFilter = !state.filterParams.q && !state.filterParams.departmentId
+  const noFilter = !state.filterParams.q
   return (
     <div>
       <SearchPanel<Filters>
@@ -94,15 +90,6 @@ export function DisciplineTeachersTab() {
       >
         <Form.Item name="q" label="Họ tên / email">
           <Input maxLength={100} allowClear />
-        </Form.Item>
-        <Form.Item name="departmentId" label="Tổ">
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Tất cả"
-            options={(departments.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
-          />
         </Form.Item>
       </SearchPanel>
       {table.isSuccess && table.data.total === 0 && noFilter && (

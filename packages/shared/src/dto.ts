@@ -8,19 +8,49 @@ import type {
   LeaveStatus,
   Priority,
   Role,
-  RoomKind,
-  ScoringTab,
+  TargetKind,
   UserStatus
 } from './enums'
 import type { LeaveState } from './leave'
-import type { NormalizedAiItem } from './scoring'
+import type { EvaluationDetails } from './deduction'
+import type { SchoolLevel } from './deduction'
 
 export type Paged<T> = { items: T[]; total: number }
 
-type IdName = { id: string; name: string }
 type IdFullName = { id: string; fullName: string }
 
-export type CriterionDto = { id: string; tab: ScoringTab; name: string; maxScore: number }
+export type ScoringCategoryDto = {
+  id: string
+  name: string
+  targetKind: TargetKind
+  sortOrder: number
+  targetCount: number
+  criterionCount: number
+}
+export type DeductionLevelDto = {
+  id: string
+  code: string | null
+  description: string
+  points: number
+  unit: string | null
+}
+export type CriterionDto = {
+  id: string
+  categoryId: string
+  name: string
+  maxScore: number
+  sortOrder: number
+  levels: DeductionLevelDto[]
+}
+/** Dòng bảng Đối tượng của nội dung kiểu danh sách riêng. */
+export type ScoringTargetRowDto = {
+  id: string
+  categoryId: string
+  name: string
+  classId: string | null
+  className: string | null
+  scoringEnabled: boolean
+}
 
 export type ClassDto = {
   id: string
@@ -39,51 +69,14 @@ export type ClassRowDto = ClassDto & {
 
 export type ClassStudentDto = IdFullName
 
-export type DepartmentSummaryDto = {
-  id: string
-  name: string
-  leader: IdFullName | null
-  memberCount: number
-}
-export type DepartmentRowDto = {
-  id: string
-  name: string
-  leaderName: string | null
-  memberCount: number
-}
-export type DepartmentMemberDto = { id: string; fullName: string; email: string; isLeader: boolean }
-export type DepartmentDetailDto = {
-  id: string
-  name: string
-  leaderId: string | null
-  members: DepartmentMemberDto[]
-}
 export type DisciplineTeacherDto = {
   id: string
   fullName: string
   email: string
-  department: IdName | null
   isDisciplineTeacher: boolean
 }
 
-export type TeacherDto = { id: string; fullName: string; email: string; department: IdName | null }
-
-export type RoomDto = {
-  id: string
-  name: string
-  kind: RoomKind
-  scoringEnabled: boolean
-  classId: string | null
-  className: string | null
-  classDeleted: boolean
-}
-export type AreaDto = {
-  id: string
-  name: string
-  classId: string | null
-  className: string | null
-  classDeleted: boolean
-}
+export type TeacherDto = { id: string; fullName: string; email: string }
 
 export type ApprovalUserDto = {
   id: string
@@ -93,7 +86,6 @@ export type ApprovalUserDto = {
   status: UserStatus
   classId: string | null
   className: string | null
-  department: IdName | null
   rejectCount: number
   lastRejectedAt: string | null
   createdAt: string
@@ -111,10 +103,12 @@ export type RedFlagStudentDto = {
 export type ClassDeleteImpactDto = {
   students: number
   evaluations: number
-  rooms: number
-  areas: number
+  targets: number
 }
 export type EvaluationImpactDto = { evaluations: number }
+
+/** Kết quả đổi vai trò: có `releasedClasses` (tên các lớp bị gỡ GVCN). */
+export type AdminUserRoleResultDto = AdminUserDto & { releasedClasses: string[] }
 
 export type AdminUserDto = {
   id: string
@@ -124,7 +118,6 @@ export type AdminUserDto = {
   status: UserStatus
   classId: string | null
   className: string | null
-  department: IdName | null
   isRedFlag: boolean
   lockedAt: string | null
   deletedAt: string | null
@@ -138,17 +131,19 @@ export type ScoringTargetDto = {
   className: string | null
   todayCount: number
 }
-export type AiAnalyzeItemDto = NormalizedAiItem
-export type AiAnalyzeResultDto = { items: AiAnalyzeItemDto[] }
 export type EvaluationRowDto = {
   id: string
   batchId: string
-  tab: ScoringTab
+  categoryId: string
+  categoryName: string
   source: EvaluationSource
   criterionId: string | null
   criterionName: string
   maxScore: number
   score: number
+  /** Phần thực trừ = maxScore − score. */
+  deduction: number
+  details: EvaluationDetails
   note: string | null
   targetId: string
   targetName: string
@@ -188,11 +183,14 @@ export type ResultAppealDto = {
 
 export type ResultRowDto = {
   id: string
-  tab: ScoringTab
+  categoryId: string
+  categoryName: string
   source: EvaluationSource
   criterionName: string
   maxScore: number
   score: number
+  deduction: number
+  details: EvaluationDetails
   note: string | null
   targetName: string
   scorerName: string | null
@@ -228,7 +226,8 @@ export type AppealExistsDetails = {
 
 export type AppealEvaluationDto = {
   id: string
-  tab: ScoringTab
+  categoryId: string
+  categoryName: string
   source: EvaluationSource
   criterionName: string
   maxScore: number
@@ -264,22 +263,6 @@ export type AppealDetailDto = AppealDto & {
 
 export type ReportWeekDto = { weekStart: string; weekEnd: string; isCurrent: boolean }
 export type ReportWeeksDto = { weeks: ReportWeekDto[]; defaultWeek: string; keptFrom: string }
-export type ClassReportRowDto = {
-  rank: number
-  classId: string
-  className: string
-  homeroomTeacherName: string | null
-  classScore: number
-  areaScore: number
-  dormScore: number
-  total: number
-}
-export type WeeklyReportDto = {
-  weekStart: string
-  weekEnd: string
-  openAppeals: number
-  rows: ClassReportRowDto[]
-}
 
 export type LeaveDto = {
   id: string
@@ -327,6 +310,17 @@ export type TimetableSlotDto = {
 export type TimetableDto = { classId: string; className: string; slots: TimetableSlotDto[] }
 export type TimetableTeacherDto = { id: string; fullName: string; email: string }
 
+export type AnnouncementAttachmentDto = {
+  id: string
+  fileName: string
+  mimeType: string
+  size: number
+  /** Signed URL tải về (Content-Disposition có tên gốc). */
+  url: string
+  /** Signed URL xem trước (ảnh/PDF), `null` với loại khác. */
+  previewUrl: string | null
+}
+
 export type AnnouncementDto = {
   id: string
   title: string
@@ -338,6 +332,7 @@ export type AnnouncementDto = {
   authorName: string
   read: boolean
   canEdit: boolean
+  attachments: AnnouncementAttachmentDto[]
   createdAt: string
   updatedAt: string
 }
@@ -345,3 +340,20 @@ export type AnnouncementListDto = Paged<AnnouncementDto> & { unreadCount: number
 
 /** Mật khẩu tạm Quản lý đặt lại cho người dùng — hiện một lần. */
 export type TemporaryPasswordDto = { temporaryPassword: string }
+
+/** Xếp hạng tuần theo tổng điểm trừ, tách THCS/THPT/Khác (D-96). */
+export type WeeklyRankingDto = {
+  weekStart: string
+  categories: { id: string; name: string }[]
+  groups: {
+    key: SchoolLevel
+    label: string
+    rows: {
+      rank: number
+      classId: string
+      className: string
+      deductions: Record<string, number>
+      total: number
+    }[]
+  }[]
+}

@@ -4,12 +4,19 @@
 export const Role = {
   STUDENT: 'STUDENT',
   TEACHER: 'TEACHER',
+  HOMEROOM_TEACHER: 'HOMEROOM_TEACHER', // Giáo viên chủ nhiệm (D-105)
   VICE_PRINCIPAL: 'VICE_PRINCIPAL',
   PRINCIPAL: 'PRINCIPAL',
   ADMIN: 'ADMIN', // Quản trị viên hệ thống, tài khoản riêng, tách khỏi Hiệu trưởng (D-29)
   GUARD: 'GUARD' // Bảo vệ: chỉ xem/xác nhận Ra ngoài ở cổng
 } as const
 export type Role = (typeof Role)[keyof typeof Role]
+
+export const Gender = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE'
+} as const
+export type Gender = (typeof Gender)[keyof typeof Gender]
 
 export const UserStatus = {
   UNVERIFIED: 'UNVERIFIED',
@@ -19,21 +26,13 @@ export const UserStatus = {
 } as const
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
 
-export const ScoringTab = {
-  DORM: 'DORM',
-  AREA: 'AREA',
-  CLASS: 'CLASS'
+export const TargetKind = {
+  CLASS: 'CLASS', // đối tượng chấm là các lớp
+  CUSTOM: 'CUSTOM' // danh sách riêng (phòng, khu vực, vườn rau...)
 } as const
-export type ScoringTab = (typeof ScoringTab)[keyof typeof ScoringTab]
-
-export const RoomKind = {
-  DORM: 'DORM',
-  FUNCTIONAL: 'FUNCTIONAL'
-} as const
-export type RoomKind = (typeof RoomKind)[keyof typeof RoomKind]
+export type TargetKind = (typeof TargetKind)[keyof typeof TargetKind]
 
 export const EvaluationSource = {
-  AI: 'AI',
   MANUAL: 'MANUAL',
   SKIP: 'SKIP',
   REMINDER: 'REMINDER'
@@ -66,11 +65,6 @@ export const Priority = {
   URGENT: 'URGENT'
 } as const
 export type Priority = (typeof Priority)[keyof typeof Priority]
-
-export const AiUsageKind = {
-  SCORING: 'SCORING'
-} as const
-export type AiUsageKind = (typeof AiUsageKind)[keyof typeof AiUsageKind]
 
 export const LeaveStatus = {
   PENDING: 'PENDING',

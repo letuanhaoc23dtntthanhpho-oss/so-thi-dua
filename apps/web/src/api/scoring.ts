@@ -1,14 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
-  AiAnalyzeInput,
-  AiAnalyzeResultDto,
   EvaluationDetailDto,
   EvaluationPatchInput,
   EvaluationHistoryRowDto,
   Paged,
   ScoringBatchInput,
   ScoringBatchResultDto,
-  ScoringTab,
   ScoringTargetDto,
   UndoInput,
   UndoResultDto
@@ -17,17 +14,11 @@ import { apiFetch } from './client'
 
 export const SCORING_KEY = ['scoring'] as const
 
-export function useScoringTargets(tab: ScoringTab) {
+export function useScoringTargets(categoryId: string | null | undefined) {
   return useQuery({
-    queryKey: [...SCORING_KEY, 'targets', tab],
-    queryFn: () => apiFetch<ScoringTargetDto[]>(`/scoring/targets?tab=${tab}`)
-  })
-}
-
-export function useAiAnalyze() {
-  return useMutation({
-    mutationFn: (input: AiAnalyzeInput) =>
-      apiFetch<AiAnalyzeResultDto>('/scoring/ai-analyze', { method: 'POST', body: input })
+    queryKey: [...SCORING_KEY, 'targets', categoryId],
+    queryFn: () => apiFetch<ScoringTargetDto[]>(`/scoring/targets?categoryId=${categoryId}`),
+    enabled: !!categoryId
   })
 }
 

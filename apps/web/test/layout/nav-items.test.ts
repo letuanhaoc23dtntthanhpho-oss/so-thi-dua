@@ -14,7 +14,6 @@ const caps = (i: Partial<CapabilityInput>) =>
     isRedFlag: false,
     isDisciplineTeacher: false,
     homeroomClassIds: [],
-    leadDepartmentId: null,
     monitorClassId: null,
     ...i
   })
@@ -30,33 +29,31 @@ it('Cờ đỏ: nhóm có Chấm điểm, Xem lại, Tổng kết', () =>
     'Xem lại',
     'Tổng kết điểm nề nếp'
   ]))
-it('GV phụ trách nề nếp: đủ 6 lá (có Phòng và khu vực, D-89)', () =>
+it('GV phụ trách nề nếp: đủ 5 lá (có Nội dung chấm, D-92)', () =>
   expect(group(caps({ role: 'TEACHER', isDisciplineTeacher: true }))).toEqual([
     'Chấm điểm',
     'Xem lại',
     'Tổng kết điểm nề nếp',
-    'Tiêu chí chấm điểm',
-    'Phòng và khu vực',
+    'Nội dung chấm',
     'Quản lý nhân sự chấm nề nếp'
   ]))
-it('Hiệu trưởng: Tổng kết, Tiêu chí, Phòng và khu vực, Nhân sự', () =>
+it('Hiệu trưởng: Tổng kết, Nội dung chấm, Nhân sự', () =>
   expect(group(caps({ role: 'PRINCIPAL' }))).toEqual([
     'Tổng kết điểm nề nếp',
-    'Tiêu chí chấm điểm',
-    'Phòng và khu vực',
+    'Nội dung chấm',
     'Quản lý nhân sự chấm nề nếp'
   ]))
-it('Cờ đỏ không có Phòng và khu vực', () =>
-  expect(group(caps({ isRedFlag: true }))).not.toContain('Phòng và khu vực'))
+it('Cờ đỏ không có Nội dung chấm', () =>
+  expect(group(caps({ isRedFlag: true }))).not.toContain('Nội dung chấm'))
 it('học sinh thường: chỉ Tổng kết', () => {
   expect(group(caps({}))).toEqual(['Tổng kết điểm nề nếp'])
   expect(top(caps({}))).toEqual(['Quản lý nề nếp', 'Học vụ'])
 })
-it('GVCN có thêm Quản lý và Lớp sau nhóm', () =>
-  expect(top(caps({ role: 'TEACHER', homeroomClassIds: ['c1'] }))).toEqual([
+it('GVCN có thêm Quản lý tài khoản và Quản lý lớp học sau nhóm', () =>
+  expect(top(caps({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'] }))).toEqual([
     'Quản lý nề nếp',
-    'Quản lý',
-    'Lớp',
+    'Quản lý tài khoản',
+    'Quản lý lớp học',
     'Học vụ'
   ]))
 it('Bảo vệ: không có nhóm, home = /hoc-vu/ra-ngoai', () => {

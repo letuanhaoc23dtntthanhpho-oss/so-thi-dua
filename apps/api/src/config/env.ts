@@ -1,15 +1,8 @@
 import { z } from 'zod'
 import { APP_NAME } from '@sotd/shared'
 
-const AI_PROVIDERS = ['gemini', 'claude', 'fake'] as const
-
 const envSchema = z
   .object({
-    AI_PROVIDER: z.enum(AI_PROVIDERS).default('fake'),
-    GEMINI_API_KEY: z.string().min(1).optional(),
-    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
-    ANTHROPIC_API_KEY: z.string().min(1).optional(),
-    ANTHROPIC_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_URL: z.string().min(1),
@@ -43,24 +36,14 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    ALLOW_DEMO_IN_PRODUCTION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     MAIL_OUTBOX_DIR: z.string().min(1).optional(),
     PRIVACY_CONTACT: z.string().trim().min(1).max(200).optional()
   })
   .superRefine((env, ctx) => {
-    if (env.AI_PROVIDER === 'gemini' && !env.GEMINI_API_KEY) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['GEMINI_API_KEY'],
-        message: 'AI_PROVIDER=gemini cần GEMINI_API_KEY'
-      })
-    }
-    if (env.AI_PROVIDER === 'claude' && !env.ANTHROPIC_API_KEY) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ANTHROPIC_API_KEY'],
-        message: 'AI_PROVIDER=claude cần ANTHROPIC_API_KEY'
-      })
-    }
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
       ctx.addIssue({
         code: 'custom',
@@ -121,12 +104,5 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 /** Cảnh báo khi khởi động ở production (không chặn). */
 export function productionWarnings(env: Env): string[] {
   if (env.NODE_ENV !== 'production') return []
-  const out: string[] = []
-  if (env.AI_PROVIDER === 'gemini') {
-    out.push(
-      'AI_PROVIDER=gemini: điều khoản Gemini không cho dùng với người dưới 18 tuổi — chuyển sang claude trước khi học sinh dùng thật (D-17)'
-    )
-  }
-  if (env.AI_PROVIDER === 'fake') out.push('AI_PROVIDER=fake: chấm AI đang ở chế độ thử')
-  return out
+  return []
 }

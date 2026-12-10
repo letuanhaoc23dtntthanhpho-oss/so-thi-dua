@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Alert, Button, Form, Input, Typography } from 'antd'
+import { Alert, Button, Form, Input } from 'antd'
+import { LockOutlined, MailOutlined } from '@ant-design/icons'
 import { Link, useNavigate } from 'react-router'
 import { useLogin } from '../../api/auth'
 import { consumeAuthLostMessage } from '../../lib/auth-lost'
 import { ApiError, errorMessage } from '../../lib/errors'
 import { routeForUser } from '../../auth/route-for-user'
+import { AuthTitle } from '../../layouts/AuthLayout'
 
 interface LoginValues {
   email: string
@@ -24,7 +26,7 @@ export function LoginPage() {
 
   return (
     <Form<LoginValues> name="login" layout="vertical" onFinish={onFinish} requiredMark={false}>
-      <Typography.Title level={4}>Đăng nhập</Typography.Title>
+      <AuthTitle>Thông tin đăng nhập</AuthTitle>
       {lostMessage && (
         <Alert type="warning" showIcon title={lostMessage} style={{ marginBottom: 16 }} />
       )}
@@ -49,14 +51,14 @@ export function LoginPage() {
           { type: 'email', message: 'Email không hợp lệ' }
         ]}
       >
-        <Input autoComplete="username" inputMode="email" />
+        <Input prefix={<MailOutlined />} autoComplete="username" inputMode="email" />
       </Form.Item>
       <Form.Item
         label="Mật khẩu"
         name="password"
         rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}
       >
-        <Input.Password autoComplete="current-password" />
+        <Input.Password prefix={<LockOutlined />} autoComplete="current-password" />
       </Form.Item>
       <div style={{ marginBottom: 16, textAlign: 'right' }}>
         <Link to="/quen-mat-khau">Quên mật khẩu?</Link>

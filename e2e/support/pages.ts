@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import type { E2eActor, E2eLane, E2eManifest } from './manifest'
 
@@ -21,7 +21,7 @@ export const PAGES: PageEntry[] = [
     routes: [
       '/ne-nep/tong-ket/xep-hang',
       '/ne-nep/tong-ket/chi-tiet',
-      '/hoc-vu/lich',
+      '/hoc-vu/thoi-khoa-bieu',
       '/hoc-vu/ra-ngoai',
       '/hoc-vu/thong-bao',
       '/tai-khoan/thong-tin'
@@ -37,7 +37,7 @@ export const PAGES: PageEntry[] = [
     actor: (_m, l) => l.discipline,
     routes: [
       '/ne-nep/xem-lai',
-      '/ne-nep/tieu-chi',
+      '/ne-nep/noi-dung',
       '/ne-nep/nhan-su/co-do',
       '/ne-nep/nhan-su/gv-ne-nep'
     ]
@@ -51,10 +51,9 @@ export const PAGES: PageEntry[] = [
     role: 'admin',
     actor: (m) => m.admin,
     routes: [
-      '/ne-nep/tieu-chi',
+      '/ne-nep/noi-dung',
       '/ne-nep/nhan-su/co-do',
       '/ne-nep/tong-ket/xep-hang',
-      '/quan-ly/danh-sach',
       '/quan-ly/tai-khoan',
       '/lop'
     ]
@@ -71,4 +70,12 @@ export async function settle(page: Page): Promise<void> {
 export async function expandSearch(page: Page): Promise<void> {
   const open = page.getByRole('button', { name: 'Mở rộng điều kiện tìm kiếm' })
   if (await open.isVisible()) await open.click()
+}
+
+/** Hàng bảng (≥ 768 px) hoặc thẻ (màn hẹp) khớp `name`. */
+export function rowOrCard(page: Page, name: RegExp | string): Locator {
+  const wide = (page.viewportSize()?.width ?? 0) >= 768
+  return wide
+    ? page.locator('tr.ant-table-row').filter({ hasText: name })
+    : page.locator('.ant-card .ant-card').filter({ hasText: name })
 }

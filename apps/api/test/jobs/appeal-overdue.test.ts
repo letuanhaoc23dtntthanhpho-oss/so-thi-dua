@@ -7,7 +7,7 @@ import {
   createClass,
   createEvaluation,
   createPushSubscription,
-  createRoom,
+  makeTarget,
   createUser
 } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
@@ -52,11 +52,11 @@ async function setup(opts: { withTeachers?: boolean } = {}) {
   const nn2 = withTeachers ? await withSub({ role: 'TEACHER', isDisciplineTeacher: true }) : null
   const ad = await withSub({ role: 'ADMIN' })
   const ht = await withSub({ role: 'PRINCIPAL' })
-  const gv = await withSub({ role: 'TEACHER' })
+  const gv = await withSub({ role: 'HOMEROOM_TEACHER' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
-  const room = await createRoom(prisma, { classId: A.id, name: 'P101' })
+  const room = await makeTarget(prisma, { classId: A.id, name: 'P101' })
   const mkAppeal = async (o: Partial<Parameters<typeof createAppeal>[1]> = {}) => {
-    const e = await createEvaluation(prisma, { tab: 'DORM', roomId: room.id, score: 3 })
+    const e = await createEvaluation(prisma, { targetId: room.id, score: 3 })
     return createAppeal(prisma, {
       evaluationId: e.id,
       submittedById: gv.user.id,

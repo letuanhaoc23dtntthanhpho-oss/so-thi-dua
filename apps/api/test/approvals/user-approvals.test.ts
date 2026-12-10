@@ -20,8 +20,8 @@ describe('user approvals', () => {
   })
 
   async function setup() {
-    const gv1 = await createActor(app, prisma, { role: 'TEACHER' })
-    const gv2 = await createActor(app, prisma, { role: 'TEACHER' })
+    const gv1 = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
+    const gv2 = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     const c1 = await createClass(prisma, '10A1', { homeroomTeacherId: gv1.user.id })
     const c2 = await createClass(prisma, '10A2', { homeroomTeacherId: gv2.user.id })
     const admin = await createActor(app, prisma, { role: 'ADMIN' })
@@ -51,7 +51,7 @@ describe('user approvals', () => {
       expect(ids).toEqual([s1.id, s2.id, t.id])
       expect(a.json().total).toBe(3)
       const item = a.json().items.find((i: { id: string }) => i.id === t.id)
-      expect(item.department).toBeNull()
+      expect(item).not.toHaveProperty('department')
       expect(item).not.toHaveProperty('passwordHash')
       expect(a.json().items[0].className).toBe('10A1')
 

@@ -23,7 +23,7 @@ export type JobsDeps = {
   }
 }
 
-/** Khởi động các job nền. Gồm cả job `leave-overdue`. */
+/** Khởi động các job nền. */
 export function startJobs(deps: JobsDeps): { jobs: Cron[]; stop(): void } {
   const jobs = [
     new Cron(

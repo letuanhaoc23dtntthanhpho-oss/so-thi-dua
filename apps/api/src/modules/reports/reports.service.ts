@@ -1,15 +1,14 @@
 import {
   addDays,
   defaultReportWeek,
-  rankClasses,
+  buildWeeklyRanking,
   reportWeeks,
   retentionCutoff,
   vnDayKey,
   weekRangeUtc,
   weekStartOf,
-  type ClassScoreInput,
   type ReportWeeksDto,
-  type WeeklyReportDto
+  type WeeklyRankingDto
 } from '@sotd/shared'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { Clock } from '../../lib/clock'
@@ -22,9 +21,8 @@ export type ReportDeps = { prisma: PrismaClient; clock: Clock }
 export const notDeletedOwnerWhere: Prisma.EvaluationWhereInput = {
   NOT: {
     OR: [
-      { tab: 'CLASS', class: { deletedAt: { not: null } } },
-      { tab: 'DORM', room: { class: { deletedAt: { not: null } } } },
-      { tab: 'AREA', area: { class: { deletedAt: { not: null } } } }
+      { class: { deletedAt: { not: null } } },
+      { target: { class: { deletedAt: { not: null } } } }
     ]
   }
 }
@@ -52,79 +50,45 @@ export function createReportService(deps: ReportDeps) {
     }
   }
 
-  async function weekly(weekStart: string): Promise<WeeklyReportDto> {
+  /** Xếp hạng tuần theo tổng điểm trừ, tách THCS/THPT/Khác (D-96). */
+  async function weekly(weekStart: string): Promise<WeeklyRankingDto> {
     assertWeekInRange(weekStart)
     const { from, to } = weekRangeUtc(weekStart)
-    const where = { source: { not: 'REMINDER' as const }, createdAt: { gte: from, lt: to } }
-
-    const [byClass, byRoom, byArea, classes, openAppeals] = await Promise.all([
-      prisma.evaluation.groupBy({
-        by: ['classId'],
-        where: { ...where, tab: 'CLASS' },
-        _sum: { score: true }
-      }),
-      prisma.evaluation.groupBy({
-        by: ['roomId'],
-        where: { ...where, tab: 'DORM' },
-        _sum: { score: true }
-      }),
-      prisma.evaluation.groupBy({
-        by: ['areaId'],
-        where: { ...where, tab: 'AREA' },
-        _sum: { score: true }
-      }),
-      prisma.class.findMany({
+    const [classes, cats, evals] = await Promise.all([
+      prisma.class.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
+      prisma.scoringCategory.findMany({
         where: { deletedAt: null },
-        select: { id: true, name: true, homeroomTeacher: { select: { fullName: true } } }
+        select: { id: true, name: true, sortOrder: true }
       }),
-      prisma.appeal.count({
-        where: {
-          status: 'OPEN',
-          evaluation: { createdAt: { gte: from, lt: to }, ...notDeletedOwnerWhere }
+      prisma.evaluation.findMany({
+        where: { createdAt: { gte: from, lt: to }, ...notDeletedOwnerWhere },
+        select: {
+          classId: true,
+          categoryId: true,
+          categoryName: true,
+          deduction: true,
+          target: { select: { classId: true } }
         }
       })
     ])
-    const [rooms, areas] = await Promise.all([
-      prisma.room.findMany({
-        where: { id: { in: byRoom.flatMap((r) => (r.roomId ? [r.roomId] : [])) } },
-        select: { id: true, classId: true }
-      }),
-      prisma.area.findMany({
-        where: { id: { in: byArea.flatMap((r) => (r.areaId ? [r.areaId] : [])) } },
-        select: { id: true, classId: true }
-      })
-    ])
-
-    const acc = new Map<string, { classScore: number; areaScore: number; dormScore: number }>()
-    for (const c of classes) acc.set(c.id, { classScore: 0, areaScore: 0, dormScore: 0 })
-    const add = (
-      classId: string | null | undefined,
-      key: 'classScore' | 'areaScore' | 'dormScore',
-      sum: Prisma.Decimal | null
-    ) => {
-      const slot = classId ? acc.get(classId) : undefined
-      if (slot && sum) slot[key] += sum.toNumber()
+    const categories = new Map(cats.map((c) => [c.id, { ...c }]))
+    const deductions = new Map<string, Map<string, number>>()
+    for (const e of evals) {
+      if (!categories.has(e.categoryId)) {
+        // Nội dung đã xóa mềm nhưng tuần này có phiếu: vẫn hiện tên (xếp sau).
+        categories.set(e.categoryId, { id: e.categoryId, name: e.categoryName, sortOrder: 1e9 })
+      }
+      const owner = e.classId ?? e.target?.classId ?? null
+      const d = e.deduction.toNumber()
+      if (!owner || d === 0) continue
+      const per = deductions.get(owner) ?? new Map<string, number>()
+      per.set(e.categoryId, (per.get(e.categoryId) ?? 0) + d)
+      deductions.set(owner, per)
     }
-    for (const r of byClass) add(r.classId, 'classScore', r._sum.score)
-    const roomClass = new Map(rooms.map((r) => [r.id, r.classId]))
-    for (const r of byRoom)
-      add(r.roomId ? roomClass.get(r.roomId) : null, 'dormScore', r._sum.score)
-    const areaClass = new Map(areas.map((a) => [a.id, a.classId]))
-    for (const r of byArea)
-      add(r.areaId ? areaClass.get(r.areaId) : null, 'areaScore', r._sum.score)
-
-    const inputs: ClassScoreInput[] = classes.map((c) => ({
-      classId: c.id,
-      className: c.name,
-      homeroomTeacherName: c.homeroomTeacher?.fullName ?? null,
-      ...acc.get(c.id)!
-    }))
-    return {
-      weekStart,
-      weekEnd: addDays(weekStart, 6),
-      openAppeals,
-      rows: rankClasses(inputs)
-    }
+    const ordered = [...categories.values()]
+      .sort((x, y) => x.sortOrder - y.sortOrder || x.name.localeCompare(y.name, 'vi'))
+      .map((c) => ({ id: c.id, name: c.name }))
+    return buildWeeklyRanking({ weekStart, categories: ordered, classes, deductions })
   }
 
   return { weeks, assertWeekInRange, weekly }

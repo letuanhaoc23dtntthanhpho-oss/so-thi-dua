@@ -2,7 +2,9 @@
 
 > Đơn vị: Trường PTDT Nội trú THCS và THPT thành phố Quảng Ninh (hệ thống **đơn trường**).
 > Tài liệu này mô tả thiết kế hệ thống: lược đồ CSDL, API, phân quyền, màn hình. Các diễn giải nghiệp vụ và lựa chọn kỹ thuật nằm ở [`docs/DECISIONS.md`](DECISIONS.md) (mã `D-xx`).
-> **Phạm vi:** hệ thống không có Tài liệu, Bài tập, Giao việc, Đề AI (AI chỉ dùng để chấm điểm); thay điểm danh theo tiết/buổi Tối bằng **Ra ngoài** (điểm danh ra khỏi trường) với vai trò **Bảo vệ**; **Lịch** chỉ để xem; **Thông báo** giữ nguyên (D-35..D-46).
+> **Phạm vi:** hệ thống không có Tài liệu, Bài tập, Giao việc, Đề AI; thay điểm danh theo tiết/buổi Tối bằng **Ra ngoài** (điểm danh ra khỏi trường) với vai trò **Bảo vệ**; **Thời khóa biểu** chỉ để xem; **Thông báo** có đính kèm tệp (D-35..D-46, D-101, D-109).
+> **Chấm điểm:** theo **phiếu trừ điểm** với **Nội dung chấm tự cấu hình** (`ScoringCategory`, `ScoringTarget`, `Criterion`, `DeductionLevel`); không còn chấm bằng AI (D-93); xếp hạng tuần theo **tổng điểm trừ**, tách THCS/THPT/Khác (D-92..D-98).
+> **Tổ chức:** không còn Tổ chuyên môn (D-99); có vai trò **Giáo viên chủ nhiệm** riêng (`HOMEROOM_TEACHER`, D-105), **hồ sơ học sinh** (`StudentProfile`, D-106) và **Quản lý tài khoản / Quản lý lớp học** (D-99, D-100). Triển khai thật bằng Docker Compose + Caddy: xem [`docs/DEPLOY.md`](DEPLOY.md) (D-112..D-115).
 
 ---
 
@@ -16,14 +18,14 @@
 │  TanStack Query      │                          │  jobs: croner             │
 │  Service Worker (Web │                          └──┬──────────┬──────────┬──┘
 │  Push) + PWA manifest│                             │          │          │
-└──────────────────────┘                    PostgreSQL 17   Kho file     Claude API
-          ▲                                          │      (thư mục     (@anthropic-ai/sdk)
-          │ Signed URL (GET /api/v1/files, 10 phút)  │      riêng tư)    SMTP (Mailpit dev)
-          └──────────────────────────────────────────┘                   Web Push (VAPID)
+└──────────────────────┘                    PostgreSQL 17   Kho file     SMTP, Web Push
+          ▲                                          │      (thư mục
+          │ Signed URL (GET /api/v1/files, 10 phút)  │      riêng tư)    (VAPID)
+          └──────────────────────────────────────────┘
 ```
 
 - **Monorepo pnpm** — 3 gói:
-  - `apps/api` — Backend API (Fastify + Prisma). Là nơi **duy nhất** chạm DB, kho file, Claude, SMTP.
+  - `apps/api` — Backend API (Fastify + Prisma). Là nơi **duy nhất** chạm DB, kho file, SMTP.
   - `apps/web` — Frontend SPA (React + antd). Chỉ gọi API; ảnh/tệp xem qua Signed URL do API cấp.
   - `packages/shared` — Code thuần TypeScript dùng chung: enum, schema zod (DTO), quy tắc nghiệp vụ thuần (làm tròn điểm, tuần theo giờ VN, quy tắc gửi duyệt lại, trạng thái đơn ra ngoài, tính quyền). **Không** phụ thuộc Node/DOM → test đơn vị nhanh.
 - **Múi giờ nghiệp vụ:** `Asia/Ho_Chi_Minh` (UTC+7) cho mọi khái niệm "hôm nay", "tuần", "tháng" (kể cả "đơn ra ngoài hôm nay" ở màn cổng). DB lưu `timestamptz` (UTC).
@@ -69,20 +71,20 @@
 
 ### 1.2 Thư viện chính (sàn phiên bản)
 
-| Vai trò  | Thư viện                                                                                                                                                                                                                                                                                                            |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime  | Node.js ≥ 22 (khuyến nghị 24 LTS), pnpm ≥ 10, TypeScript ≥ 5.9, ESM                                                                                                                                                                                                                                                 |
-| API      | `fastify@5`, `fastify-type-provider-zod` (bản hỗ trợ zod 4), `zod@4`, `@fastify/cookie`, `@fastify/multipart`, `@fastify/helmet`                                                                                                                                                                                    |
-| DB       | PostgreSQL 17, `prisma@7` + `@prisma/client@7` + `@prisma/adapter-pg` (Prisma 7 bắt buộc driver adapter và `prisma.config.ts`)                                                                                                                                                                                      |
-| Mật khẩu | `@node-rs/argon2` (argon2id)                                                                                                                                                                                                                                                                                        |
-| Lưu trữ  | Không cần thư viện/dịch vụ ngoài: `LocalDiskStorage` (Node `fs` + Signed URL HMAC) — D-23. Nếu sau này cần S3 thì thêm adapter `@aws-sdk/client-s3` cùng giao diện `ObjectStorage`                                                                                                                                  |
-| AI       | Giao diện `AiClient` (D-17), chọn bằng `AI_PROVIDER`: `gemini` — `@google/genai` (`ai.models.generateContent` + `responseMimeType: 'application/json'` + `responseJsonSchema`, ảnh/PDF dạng `inlineData`); `claude` — `@anthropic-ai/sdk` (`client.messages.parse()` + `output_config.format`); `fake` cho dev/test |
-| Email    | `nodemailer` (SMTP)                                                                                                                                                                                                                                                                                                 |
-| Push     | `web-push` (VAPID)                                                                                                                                                                                                                                                                                                  |
-| Excel    | `exceljs` (đọc + ghi phía server)                                                                                                                                                                                                                                                                                   |
-| Jobs     | `croner`                                                                                                                                                                                                                                                                                                            |
-| Web      | `react@19`, `react-dom@19`, `vite`, `antd@6`, `@ant-design/icons@6`, `react-router@7`, `@tanstack/react-query@5`, `dayjs`, `browser-image-compression`                                                                                                                                                              |
-| Test     | `vitest`, `@testing-library/react`, `msw@2`, `@playwright/test` (e2e, 3 viewport)                                                                                                                                                                                                                                   |
+| Vai trò  | Thư viện                                                                                                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime  | Node.js ≥ 22 (khuyến nghị 24 LTS), pnpm ≥ 10, TypeScript ≥ 5.9, ESM                                                                                                                |
+| API      | `fastify@5`, `fastify-type-provider-zod` (bản hỗ trợ zod 4), `zod@4`, `@fastify/cookie`, `@fastify/multipart`, `@fastify/helmet`                                                   |
+| DB       | PostgreSQL 17, `prisma@7` + `@prisma/client@7` + `@prisma/adapter-pg` (Prisma 7 bắt buộc driver adapter và `prisma.config.ts`)                                                     |
+| Mật khẩu | `@node-rs/argon2` (argon2id)                                                                                                                                                       |
+| Lưu trữ  | Không cần thư viện/dịch vụ ngoài: `LocalDiskStorage` (Node `fs` + Signed URL HMAC) — D-23. Nếu sau này cần S3 thì thêm adapter `@aws-sdk/client-s3` cùng giao diện `ObjectStorage` |
+| AI       | **Đã bỏ (D-93)** — không còn `AiClient`, `AI_PROVIDER`, khóa nhà cung cấp AI; mọi điểm do người chấm nhập                                                                          |
+| Email    | `nodemailer` (SMTP)                                                                                                                                                                |
+| Push     | `web-push` (VAPID)                                                                                                                                                                 |
+| Excel    | `exceljs` (đọc + ghi phía server)                                                                                                                                                  |
+| Jobs     | `croner`                                                                                                                                                                           |
+| Web      | `react@19`, `react-dom@19`, `vite`, `antd@6`, `@ant-design/icons@6`, `react-router@7`, `@tanstack/react-query@5`, `dayjs`, `gsap` (tải chậm — D-98), `browser-image-compression`   |
+| Test     | `vitest`, `@testing-library/react`, `msw@2`, `@playwright/test` (e2e, 3 viewport)                                                                                                  |
 
 ---
 
@@ -90,16 +92,16 @@
 
 ### 2.1 Mô hình vai trò
 
-- `User.role`: `STUDENT | TEACHER | VICE_PRINCIPAL | PRINCIPAL | ADMIN | GUARD`.
+- `User.role`: `STUDENT | TEACHER | HOMEROOM_TEACHER | VICE_PRINCIPAL | PRINCIPAL | ADMIN | GUARD`.
   - Đăng ký chỉ chọn được `STUDENT` (mặc định) hoặc `TEACHER`.
+  - **Giáo viên chủ nhiệm** (`HOMEROOM_TEACHER`, D-105): có mọi quyền của Giáo viên; **chỉ vai trò này** được chọn làm GVCN của lớp (`400 not_homeroom_teacher`). Đăng ký vẫn chọn "Giáo viên"; Admin-level đổi vai trò ở Quản lý tài khoản › Danh sách tài khoản. Đổi sang vai trò khác ⇒ tự rời các lớp đang chủ nhiệm.
   - **Bảo vệ** (`GUARD`, nhãn "Bảo vệ" — D-39): đăng ký như giáo viên → Admin duyệt → Admin đổi vai trò sang Bảo vệ ở Quản lý › Tài khoản (mọi Admin-level đều cấp/thu hồi được, quy tắc D-30 áp dụng). Bảo vệ chỉ dùng màn **Ra ngoài** (xác nhận ở cổng — §5.8) và **Tài khoản**; không chấm điểm, không Quản lý, không Lịch/Thông báo. Bảo vệ không phải giáo viên: không làm GVCN, không thuộc Tổ, không hiện trong danh sách GV.
   - `ADMIN`/`PRINCIPAL`/`VICE_PRINCIPAL` (gọi chung **Quản lý / Admin**, hàm `isAdminRole`; `ADMIN` là tài khoản quản trị tách riêng khỏi Hiệu trưởng — D-29) tạo bằng seed `SEED_ADMIN_*`/`SEED_PRINCIPAL_*` hoặc lệnh CLI `pnpm --filter @sotd/api user:set-role <email> <role>` (D-03).
   - **Khóa tài khoản (D-30):** `User.lockedAt != null` ⇒ `403 account_locked` ở đăng nhập (sau khi mật khẩu đúng; sai mật khẩu vẫn `401`) và mọi request có phiên; khóa ⇒ hủy mọi phiên. Thứ tự kiểm khi có phiên: `account_locked` trước `class_deleted`.
 - **Vai trò suy ra** (không lưu cột riêng):
   - **Cờ đỏ** = `role = STUDENT` và `isRedFlag = true` (chấm điểm, xem báo cáo — **không** gửi/xử lý đề nghị xem lại, D-47/D-48).
-  - **Giáo viên phụ trách nề nếp** (gọi tắt **GV nề nếp**, D-49) = `role = TEACHER` và `isDisciplineTeacher = true` — cờ lưu trên tài khoản như Cờ đỏ; một hoặc nhiều người; Admin-level bật/tắt ở Quản lý › Nề nếp, chỉ cho GV `ACTIVE` chưa xóa (CHECK `user_discipline_teacher` — §3.1); cờ mất khi đổi vai trò khỏi GV hoặc xóa tài khoản (`releaseRoles`), khôi phục không trả lại. GV nề nếp **xử lý đề nghị xem lại toàn trường** và nhận thông báo đề nghị mới/quá hạn (D-48, D-50, D-56).
-  - **GVCN** = giáo viên có `Class.homeroomTeacherId = user.id` (có thể chủ nhiệm ≥ 1 lớp). Xem Kết quả và **gửi/rút đề nghị xem lại** cho dòng điểm của lớp CN (D-47).
-  - **Tổ trưởng** = giáo viên có `Department.leaderId = user.id` (mỗi Tổ 1 tổ trưởng; tổ trưởng phải là thành viên Tổ). Chỉ quản lý thành viên Tổ (D-14), không giao việc (D-46).
+  - **Giáo viên phụ trách nề nếp** (gọi tắt **GV nề nếp**, D-49) = `role = TEACHER` hoặc `HOMEROOM_TEACHER` và `isDisciplineTeacher = true` — cờ lưu trên tài khoản như Cờ đỏ; một hoặc nhiều người; Admin-level bật/tắt ở Quản lý › Nề nếp, chỉ cho GV `ACTIVE` chưa xóa (CHECK `user_discipline_teacher` — §3.1); cờ mất khi đổi vai trò khỏi GV hoặc xóa tài khoản (`releaseRoles`), khôi phục không trả lại. GV nề nếp **xử lý đề nghị xem lại toàn trường** và nhận thông báo đề nghị mới/quá hạn (D-48, D-50, D-56).
+  - **GVCN** = tài khoản vai trò `HOMEROOM_TEACHER` được gán `Class.homeroomTeacherId = user.id` (có thể chủ nhiệm ≥ 1 lớp). Xem Kết quả, duyệt HS và đơn ra ngoài của lớp, xem/sửa **hồ sơ học sinh** lớp mình (D-106) và **gửi/rút đề nghị xem lại** cho dòng điểm của lớp CN (D-47).
   - **Lớp trưởng** = học sinh có `Class.monitorId = user.id` (mỗi lớp 1 lớp trưởng, do GVCN lớp đó hoặc Admin chỉ định — D-28). Kế thừa quyền HS (và Cờ đỏ nếu có) + **tạo đơn ra ngoài thay cho bạn cùng lớp** và xem các đơn mình đã tạo (D-46) + **gửi/rút đề nghị xem lại** cho dòng điểm của lớp mình (D-47).
 - **Truy cập màn nghiệp vụ** chỉ khi: `emailVerifiedAt != null` **và** `status = ACTIVE` **và** `deletedAt = null`. Kiểm tra **mỗi request** từ DB (không cache trong token) → đổi trạng thái/xóa mềm có hiệu lực ngay.
 
@@ -122,35 +124,33 @@ Bất kỳ trạng thái + deletedAt != null  ⇒ "Đã xóa" (màn Chờ duyệ
 
 ### 2.3 Ma trận quyền (capabilities)
 
-Cột **Admin** áp dụng cho cả ba vai trò `ADMIN`, `PRINCIPAL`, `VICE_PRINCIPAL` — **trừ** `handleAppeals` chỉ dành cho `ADMIN` (Hiệu trưởng/Phó HT chỉ xem hàng đợi Xem lại — D-48). Các cột "Cờ đỏ", "Lớp trưởng" kế thừa cột HS; "GVCN", "Tổ trưởng", "GV nề nếp" kế thừa cột GV (một người có thể vừa là GVCN vừa là Tổ trưởng và/hoặc GV nề nếp).
+Cột **Admin** áp dụng cho cả ba vai trò `ADMIN`, `PRINCIPAL`, `VICE_PRINCIPAL` — **trừ** `handleAppeals` chỉ dành cho `ADMIN` (Hiệu trưởng/Phó HT chỉ xem hàng đợi Xem lại — D-48). Các cột "Cờ đỏ", "Lớp trưởng" kế thừa cột HS; "GVCN", "GV nề nếp" kế thừa cột GV (một người có thể vừa là GVCN vừa là GV nề nếp).
 
-`computeCapabilities(input)` (shared) nhận `{ role, isRedFlag, isDisciplineTeacher, homeroomClassIds, leadDepartmentId, monitorClassId }` và trả object dưới. API trả object này trong `GET /auth/me`; web dùng để dựng menu; **API luôn tự kiểm tra lại** (không tin client).
+`computeCapabilities(input)` (shared) nhận `{ role, isRedFlag, isDisciplineTeacher, homeroomClassIds, monitorClassId }` và trả object dưới. API trả object này trong `GET /auth/me`; web dùng để dựng menu; **API luôn tự kiểm tra lại** (không tin client).
 
-| Capability                                                                                                                                                        | HS           | Cờ đỏ        | Lớp trưởng     | GV          | GVCN               | Tổ trưởng | GV nề nếp   | Admin                  | Bảo vệ      |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------ | -------------- | ----------- | ------------------ | --------- | ----------- | ---------------------- | ----------- |
-| `viewOwnClassResults` (Kết quả — xem điểm của lớp)                                                                                                                | ✓            | ✓            | ✓              |             | lớp CN             |           |             |                        |             |
-| `submitAppeals` (gửi/rút đề nghị xem lại — D-47)                                                                                                                  |              |              | lớp mình       |             | lớp CN             |           |             |                        |             |
-| `score` (Chấm điểm — D-78: chỉ Cờ đỏ và GV nề nếp)                                                                                                                |              | ✓            |                |             |                    |           | ✓           |                        |             |
-| `viewAppeals` (màn Xem lại — D-48, D-78)                                                                                                                          |              | ✓ (chỉ xem)  |                |             |                    |           | toàn trường |                        |             |
-| `handleAppeals` (chấp nhận/từ chối đề nghị — D-78)                                                                                                                |              |              |                |             |                    |           | toàn trường |                        |             |
-| `viewDisciplineSummary` (Tổng kết điểm nề nếp — D-80: Xếp hạng tuần toàn trường + Chi tiết điểm theo phạm vi lớp; sửa/xóa dòng điểm: GV nề nếp và `ADMIN` — D-83) | ✓ (lớp mình) | ✓ (mọi lớp)  | ✓ (lớp mình)   | ✓ (mọi lớp) | lớp CN             |           | ✓ (mọi lớp) | ✓ (mọi lớp)            |             |
-| `approveUsers`                                                                                                                                                    |              |              |                |             | HS lớp CN          |           |             | toàn trường            |             |
-| `decideClassChanges`                                                                                                                                              |              |              |                |             | lớp đích là lớp CN |           |             | toàn trường            |             |
-| `manageCriteria` / `manageRedFlags` (Tiêu chí; tab Cờ đỏ — D-81, D-82)                                                                                            |              |              |                |             |                    |           | ✓           | ✓                      |             |
-| `manageDisciplineTeachers` (tab GV phụ trách nề nếp)                                                                                                              |              |              |                |             |                    |           |             | ✓                      |             |
-| `manageOrg` (Danh sách, Lớp, Tài khoản)                                                                                                                           |              |              |                |             |                    |           |             | ✓                      |             |
-| `manageAcademics` (Thông báo — tạo/sửa; cả trường chỉ Admin, D-64)                                                                                                |              |              |                | ✓           | ✓                  | ✓         | ✓           | ✓                      |             |
-| `viewAcademics` (Lịch, Thông báo — xem)                                                                                                                           | ✓            | ✓            | ✓              | ✓           | ✓                  | ✓         | ✓           | ✓                      |             |
-| Sửa Lịch (`isAdmin`)                                                                                                                                              |              |              |                |             |                    |           |             | ✓                      |             |
-| `manageDepartment` (thêm/bớt GV trong Tổ)                                                                                                                         |              |              |                |             |                    | Tổ mình   |             | mọi Tổ                 |             |
-| `requestClassChange`                                                                                                                                              | ✓            | ✓            | ✓              |             |                    |           |             |                        |             |
-| `viewLeave` (tab **Ra ngoài**)                                                                                                                                    | đơn của mình | đơn của mình | + đơn mình tạo |             | lớp CN             |           |             | toàn trường            | màn cổng    |
-| `requestLeave` (tự tạo đơn ra ngoài cho mình)                                                                                                                     | ✓            | ✓            | ✓              |             |                    |           |             |                        |             |
-| `requestLeaveForClassmates` (tạo đơn thay bạn cùng lớp)                                                                                                           |              |              | lớp mình       |             |                    |           |             |                        |             |
-| `approveLeave` (duyệt/từ chối/thu hồi, tạo đơn cho HS — tự duyệt, "Đã biết" bản ghi không có đơn)                                                                 |              |              |                |             | lớp CN             |           |             | toàn trường            |             |
-| `confirmGate` (Đã ra / Đã về, ghi nhận ra ngoài không có đơn)                                                                                                     |              |              |                |             | lớp CN (dự phòng)  |           |             | toàn trường (dự phòng) | toàn trường |
+| Capability                                                                                                                                                        | HS           | Cờ đỏ        | Lớp trưởng     | GV          | GVCN              | GV nề nếp   | Admin                  | Bảo vệ      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------ | -------------- | ----------- | ----------------- | ----------- | ---------------------- | ----------- |
+| `viewOwnClassResults` (Kết quả — xem điểm của lớp)                                                                                                                | ✓            | ✓            | ✓              |             | lớp CN            |             |                        |             |
+| `submitAppeals` (gửi/rút đề nghị xem lại — D-47)                                                                                                                  |              |              | lớp mình       |             | lớp CN            |             |                        |             |
+| `score` (Chấm điểm — D-78: chỉ Cờ đỏ và GV nề nếp)                                                                                                                |              | ✓            |                |             |                   | ✓           |                        |             |
+| `viewAppeals` (màn Xem lại — D-48, D-78)                                                                                                                          |              | ✓ (chỉ xem)  |                |             |                   | toàn trường |                        |             |
+| `handleAppeals` (chấp nhận/từ chối đề nghị — D-78)                                                                                                                |              |              |                |             |                   | toàn trường |                        |             |
+| `viewDisciplineSummary` (Tổng kết điểm nề nếp — D-80: Xếp hạng tuần toàn trường + Chi tiết điểm theo phạm vi lớp; sửa/xóa dòng điểm: GV nề nếp và `ADMIN` — D-83) | ✓ (lớp mình) | ✓ (mọi lớp)  | ✓ (lớp mình)   | ✓ (mọi lớp) | lớp CN            | ✓ (mọi lớp) | ✓ (mọi lớp)            |             |
+| `approveUsers`                                                                                                                                                    |              |              |                |             | HS lớp CN         |             | toàn trường            |             |
+| `manageCriteria` / `manageRedFlags` (Tiêu chí; tab Cờ đỏ — D-81, D-82)                                                                                            |              |              |                |             |                   | ✓           | ✓                      |             |
+| `manageDisciplineTeachers` (tab GV phụ trách nề nếp)                                                                                                              |              |              |                |             |                   |             | ✓                      |             |
+| `manageOrg` (Danh sách, Lớp, Tài khoản)                                                                                                                           |              |              |                |             |                   |             | ✓                      |             |
+| `manageAcademics` (Thông báo — tạo/sửa; cả trường chỉ Admin, D-64)                                                                                                |              |              |                | ✓           | ✓                 | ✓           | ✓                      |             |
+| `viewStudentProfiles` (xem/sửa hồ sơ học sinh, Nhập/Xuất Excel hồ sơ — D-106)                                                                                     |              |              |                |             | lớp CN            |             | ✓                      |             |
+| `viewAcademics` (Lịch, Thông báo — xem)                                                                                                                           | ✓            | ✓            | ✓              | ✓           | ✓                 | ✓           | ✓                      |             |
+| Sửa Lịch (`isAdmin`)                                                                                                                                              |              |              |                |             |                   |             | ✓                      |             |
+| `viewLeave` (tab **Ra ngoài**)                                                                                                                                    | đơn của mình | đơn của mình | + đơn mình tạo |             | lớp CN            |             | toàn trường            | màn cổng    |
+| `requestLeave` (tự tạo đơn ra ngoài cho mình)                                                                                                                     | ✓            | ✓            | ✓              |             |                   |             |                        |             |
+| `requestLeaveForClassmates` (tạo đơn thay bạn cùng lớp)                                                                                                           |              |              | lớp mình       |             |                   |             |                        |             |
+| `approveLeave` (duyệt/từ chối/thu hồi, tạo đơn cho HS — tự duyệt, "Đã biết" bản ghi không có đơn)                                                                 |              |              |                |             | lớp CN            |             | toàn trường            |             |
+| `confirmGate` (Đã ra / Đã về, ghi nhận ra ngoài không có đơn)                                                                                                     |              |              |                |             | lớp CN (dự phòng) |             | toàn trường (dự phòng) | toàn trường |
 
-Quy tắc quyền nề nếp (`permissions.ts`, D-78..D-83): `redFlag = isStudent && isRedFlag`; `discipline = isTeacher && isDisciplineTeacher`; `score = redFlag || discipline`; `viewAppeals = redFlag || discipline`; `handleAppeals = discipline`; `submitAppeals = (isStudent && monitorClassId !== null) || isHomeroom` (gửi từ Tổng kết → Chi tiết điểm, nút **Đề nghị xem lại** — D-79); `manageCriteria = manageRedFlags = isAdmin || discipline`; `manageDisciplineTeachers = isAdmin`; `viewDisciplineSummary = !isGuard`. Cờ `isDisciplineTeacher` trên vai trò khác `TEACHER` không có tác dụng. Phạm vi lớp (lớp mình, lớp CN) do API kiểm (§5.5, `summaryScopeOf`).
+Quy tắc quyền nề nếp (`permissions.ts`: D-78..D-83): `redFlag = isStudent && isRedFlag`; `discipline = isTeacher && isDisciplineTeacher`; `score = redFlag || discipline`; `viewAppeals = redFlag || discipline`; `handleAppeals = discipline`; `submitAppeals = (isStudent && monitorClassId !== null) || isHomeroom` (gửi từ Tổng kết → Chi tiết điểm, nút **Đề nghị xem lại** — D-79); `manageCriteria = manageRedFlags = isAdmin || discipline`; `manageDisciplineTeachers = isAdmin`; `viewDisciplineSummary = !isGuard`. Cờ `isDisciplineTeacher` trên vai trò khác `TEACHER` không có tác dụng. Phạm vi lớp (lớp mình, lớp CN) do API kiểm (§5.5, `summaryScopeOf`).
 
 Quy tắc tính Ra ngoài (`permissions.ts`): `isGuard = role === GUARD`; `viewAcademics = !isGuard`; `viewLeave = isStudent || isHomeroom || isAdmin || isGuard`; `requestLeave = isStudent`; `requestLeaveForClassmates = isStudent && monitorClassId !== null`; `approveLeave = isHomeroom || isAdmin`; `confirmGate = isGuard || isHomeroom || isAdmin`. Bảo vệ mọi capability khác `false`. Phạm vi (lớp CN, lớp mình) do API kiểm (§5.8).
 
@@ -160,23 +160,23 @@ Quy tắc tính Ra ngoài (`permissions.ts`): `isGuard = role === GUARD`; `viewA
 
 Menu có **nhóm sổ xuống** (D-77, D-86). Nhóm **Quản lý nề nếp** (`/ne-nep`) gồm các chức năng con dưới đây; đường cũ `/cham-diem`, `/xem-lai`, `/ket-qua`, `/bao-cao`, `/quan-ly/tieu-chi|co-do|ne-nep` chuyển hướng sang đường mới (giữ query). Máy tính/máy tính bảng: menu trái sổ xuống + breadcrumb `Trang chủ > Quản lý nề nếp > …`; điện thoại: thanh dưới có nút nhóm "Nề nếp" mở danh sách con. Trang mặc định sau đăng nhập là chức năng con đầu tiên của menu.
 
-| Mục menu                                         | Route                                                                                                                             | Hiện cho                                                                                                                                                                                                                           |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Quản lý nề nếp** › Chấm điểm                   | `/ne-nep/cham-diem` (tab Lịch sử: `/ne-nep/cham-diem/lich-su`)                                                                    | `score` (Cờ đỏ, GV nề nếp)                                                                                                                                                                                                         |
-| **Quản lý nề nếp** › Xem lại                     | `/ne-nep/xem-lai` (`?id=`)                                                                                                        | `viewAppeals` — GV nề nếp xử lý; Cờ đỏ chỉ xem                                                                                                                                                                                     |
-| **Quản lý nề nếp** › Tổng kết điểm nề nếp        | `/ne-nep/tong-ket/xep-hang`, `/ne-nep/tong-ket/chi-tiet`                                                                          | `viewDisciplineSummary` (mọi vai trừ Bảo vệ); thay Kết quả + Báo cáo                                                                                                                                                               |
-| **Quản lý nề nếp** › Tiêu chí chấm điểm          | `/ne-nep/tieu-chi`                                                                                                                | `manageCriteria`                                                                                                                                                                                                                   |
-| **Quản lý nề nếp** › Quản lý nhân sự chấm nề nếp | `/ne-nep/nhan-su/co-do`, `/ne-nep/nhan-su/gv-ne-nep`                                                                              | `manageRedFlags` (tab GV nề nếp chỉ `manageDisciplineTeachers`)                                                                                                                                                                    |
-| Quản lý                                          | `/quan-ly` (tab: Duyệt, Tổ, Tài khoản, Tổ của tôi; Tiêu chí, Phòng và khu vực, Cờ đỏ, GV nề nếp thuộc nhóm Quản lý nề nếp — D-89) | Admin đủ tab (trừ Tổ của tôi; tab **Tài khoản** `/quan-ly/tai-khoan` chỉ `manageOrg`, D-30); GVCN tab Chờ duyệt (không còn Đổi lớp — D-88); Tổ trưởng tab Tổ của tôi. Hiện khi `approveUsers \|\| manageOrg \|\| manageDepartment` |
-| Lớp                                              | `/lop`                                                                                                                            | `manageOrg`                                                                                                                                                                                                                        |
-| Học vụ                                           | `/hoc-vu/:tab` — `lich` (Lịch), `ra-ngoai` (Ra ngoài), `thong-bao` (Thông báo)                                                    | `viewAcademics \|\| viewLeave`; tab hiển thị theo capability. Với **Bảo vệ** mục này có nhãn **"Ra ngoài"** và trỏ thẳng `/hoc-vu/ra-ngoai` (không có thanh tab)                                                                   |
-| Tài khoản (menu góc phải, D-91)                  | `/tai-khoan/thong-tin`, `/tai-khoan/chinh-sua`, `/tai-khoan/doi-mat-khau` (`/tai-khoan` chuyển sang `thong-tin`)                  | tất cả                                                                                                                                                                                                                             |
+| Mục menu                                         | Route                                                                                                                                                             | Hiện cho                                                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quản lý nề nếp** › Chấm điểm                   | `/ne-nep/cham-diem` (tab Lịch sử: `/ne-nep/cham-diem/lich-su`)                                                                                                    | `score` (Cờ đỏ, GV nề nếp)                                                                                                                                           |
+| **Quản lý nề nếp** › Xem lại                     | `/ne-nep/xem-lai` (`?id=`)                                                                                                                                        | `viewAppeals` — GV nề nếp xử lý; Cờ đỏ chỉ xem                                                                                                                       |
+| **Quản lý nề nếp** › Tổng kết điểm nề nếp        | `/ne-nep/tong-ket/xep-hang`, `/ne-nep/tong-ket/chi-tiet`                                                                                                          | `viewDisciplineSummary` (mọi vai trừ Bảo vệ); thay Kết quả + Báo cáo                                                                                                 |
+| **Quản lý nề nếp** › Nội dung chấm               | `/ne-nep/noi-dung` (chi tiết `/ne-nep/noi-dung/:id`: tab Đối tượng, Tiêu chí; đường cũ `/ne-nep/tieu-chi`, `/ne-nep/phong-khu-vuc` chuyển về đây)                 | `manageCriteria`                                                                                                                                                     |
+| **Quản lý nề nếp** › Quản lý nhân sự chấm nề nếp | `/ne-nep/nhan-su/co-do`, `/ne-nep/nhan-su/gv-ne-nep`                                                                                                              | `manageRedFlags` (tab GV nề nếp chỉ `manageDisciplineTeachers`)                                                                                                      |
+| Quản lý tài khoản                                | `/quan-ly` (tab **Duyệt tài khoản** `?tab=duyet`, **Danh sách tài khoản** `/quan-ly/tai-khoan` — D-99). Nội dung chấm, Cờ đỏ, GV nề nếp thuộc nhóm Quản lý nề nếp | Admin đủ tab (tab Danh sách tài khoản chỉ `manageOrg`, D-30); GVCN tab Duyệt tài khoản (HS lớp CN; không còn Đổi lớp — D-88). Hiện khi `approveUsers \|\| manageOrg` |
+| Quản lý lớp học                                  | `/lop` (bấm HS trong lớp ⇒ hồ sơ học sinh — D-106)                                                                                                                | `manageOrg` (hồ sơ: `viewStudentProfiles`)                                                                                                                           |
+| Học vụ                                           | `/hoc-vu/:tab` — `thoi-khoa-bieu` (Thời khóa biểu; `lich` cũ chuyển hướng — D-101), `ra-ngoai` (Ra ngoài), `thong-bao` (Thông báo)                                | `viewAcademics \|\| viewLeave`; tab hiển thị theo capability. Với **Bảo vệ** mục này có nhãn **"Ra ngoài"** và trỏ thẳng `/hoc-vu/ra-ngoai` (không có thanh tab)     |
+| Tài khoản (menu góc phải, D-91)                  | `/tai-khoan/thong-tin`, `/tai-khoan/chinh-sua`, `/tai-khoan/doi-mat-khau` (`/tai-khoan` chuyển sang `thong-tin`)                                                  | tất cả                                                                                                                                                               |
 
 Tab Học vụ (D-35, D-36):
 
 - **HS / Cờ đỏ:** Lịch (lớp mình), Ra ngoài (đơn của tôi + nút "Xin ra ngoài"), Thông báo.
 - **Lớp trưởng:** như HS; tab Ra ngoài có thêm chọn "Cho bạn" khi tạo đơn và bộ lọc "Đơn tôi tạo" (D-46).
-- **GV thường / Tổ trưởng (không chủ nhiệm):** Lịch, Thông báo.
+- **GV thường (không chủ nhiệm):** Lịch, Thông báo.
 - **GVCN:** Lịch, Ra ngoài (đơn của lớp CN: Chờ duyệt, Đang ở ngoài, Cổng, Lịch sử), Thông báo.
 - **Admin:** Lịch, Ra ngoài (toàn trường, lọc theo lớp), Thông báo.
 - **Bảo vệ:** menu chỉ gồm **Ra ngoài** + **Tài khoản**; `/` chuyển thẳng tới `/hoc-vu/ra-ngoai` (mục đầu tiên của menu); vào `/hoc-vu/lich` hay `/hoc-vu/thong-bao` ⇒ chuyển về `/hoc-vu/ra-ngoai`.
@@ -197,17 +197,16 @@ datasource db {
   provider = "postgresql"   // URL nằm trong prisma.config.ts (Prisma 7)
 }
 
-enum Role             { STUDENT TEACHER VICE_PRINCIPAL PRINCIPAL ADMIN GUARD }   // GUARD = Bảo vệ (D-39)
+enum Role             { STUDENT TEACHER HOMEROOM_TEACHER VICE_PRINCIPAL PRINCIPAL ADMIN GUARD }   // GUARD = Bảo vệ (D-39); HOMEROOM_TEACHER = GVCN (D-105)
+enum Gender           { MALE FEMALE }
 enum UserStatus       { UNVERIFIED PENDING ACTIVE REJECTED }
-enum ScoringTab       { DORM AREA CLASS }
-enum RoomKind         { DORM FUNCTIONAL }
-enum EvaluationSource { AI MANUAL SKIP REMINDER }
+enum TargetKind        { CLASS CUSTOM }                  // Nội dung chấm theo lớp / theo danh sách riêng (D-92)
+enum EvaluationSource { MANUAL SKIP REMINDER }          // đã bỏ AI (D-93)
 enum AppealStatus     { OPEN ACCEPTED REJECTED }
 enum AppealSubmitterKind { HOMEROOM MONITOR }        // người gửi đề nghị: GVCN / Lớp trưởng (D-47)
 enum RequestStatus    { PENDING APPROVED REJECTED }
 enum DaySession       { MORNING AFTERNOON }            // chỉ dùng cho ô Lịch (đã bỏ EVENING — D-36)
 enum Priority         { LOW NORMAL HIGH URGENT }
-enum AiUsageKind      { SCORING }                       // đã bỏ QUIZ (D-35)
 enum OtpPurpose        { VERIFY_EMAIL RESET_PASSWORD }   // mã OTP theo mục đích (D-69)
 enum LeaveStatus      { PENDING APPROVED REJECTED CANCELLED }   // đơn ra ngoài (D-36..D-38)
 // Đã bỏ (D-35, D-36): AttendanceStatus, AttendanceRequestKind, DocumentType, TaskStatus, QuizStatus
@@ -223,9 +222,6 @@ model User {
   isDisciplineTeacher Boolean @default(false)        // Giáo viên phụ trách nề nếp — chỉ TEACHER (CHECK user_discipline_teacher, D-49)
   classId         String?    @db.Uuid
   class           Class?     @relation("ClassStudents", fields: [classId], references: [id], onDelete: SetNull)
-  departmentId    String?    @db.Uuid
-  department      Department? @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
-  autoScore       Boolean    @default(true)          // "Chấm tự động" ở Tài khoản
   rejectCount     Int        @default(0)
   lastRejectedAt  DateTime?
   emailVerifiedAt DateTime?
@@ -239,20 +235,16 @@ model User {
   otps              EmailOtp[]
   homeroomClasses   Class[]        @relation("ClassHomeroom")
   monitorOf         Class?         @relation("ClassMonitor")
-  leadsDepartment   Department?    @relation("DepartmentLeader")
   evaluations       Evaluation[]   @relation("EvaluationScorer")
   submittedAppeals  Appeal[]       @relation("AppealSubmitter")
   resolvedAppeals   Appeal[]       @relation("AppealResolver")
-  classChangeRequests ClassChangeRequest[] @relation("CCRStudent")
-  decidedClassChanges ClassChangeRequest[] @relation("CCRDecider")
   pushSubscriptions PushSubscription[]
   leaveRequests     LeaveRequest[] @relation("LeaveStudent")
   announcementReads AnnouncementRead[]
-  aiUsages          AiUsage[]
+  profile           StudentProfile?                      // hồ sơ học sinh (D-106)
 
   @@index([status])
   @@index([classId])
-  @@index([departmentId])
 }
 
 model EmailOtp {
@@ -282,13 +274,16 @@ model AuthSession {
   @@index([expiresAt])
 }
 
-model Department {                       // "Tổ"
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @unique
-  leaderId  String?  @unique @db.Uuid
-  leader    User?    @relation("DepartmentLeader", fields: [leaderId], references: [id], onDelete: SetNull)
-  members   User[]   @relation("DepartmentMembers")
-  createdAt DateTime @default(now())
+model StudentProfile {                   // hồ sơ học sinh (D-106) — dữ liệu nhạy cảm
+  userId      String   @id @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gender      Gender
+  dateOfBirth DateTime @db.Date
+  ethnicity   String                       // 1 trong 54 dân tộc
+  nationalId  String   @unique             // CCCD/mã định danh, 12 chữ số
+  phone       String?                      // SĐT học sinh (tùy chọn)
+  parentPhone String                       // SĐT phụ huynh
+  updatedAt   DateTime @updatedAt
 }
 
 model Class {
@@ -301,46 +296,61 @@ model Class {
   monitorId         String?  @unique @db.Uuid   // Lớp trưởng (D-28) — HS ACTIVE thuộc lớp này
   monitor           User?    @relation("ClassMonitor", fields: [monitorId], references: [id], onDelete: SetNull)
   students          User[]   @relation("ClassStudents")
-  rooms             Room[]
-  areas             Area[]
   evaluations       Evaluation[]
   appeals           Appeal[]                     // đề nghị xem lại gửi cho dòng của lớp (Appeal.classId)
   timetableSlots    TimetableSlot[]
   leaveRequests     LeaveRequest[]
   announcements     Announcement[]
-  classChangeTargets ClassChangeRequest[] @relation("CCRTo")
-  classChangeSources ClassChangeRequest[] @relation("CCRFrom")
   createdAt         DateTime @default(now())
 }
 
-model Room {
-  id             String   @id @default(uuid()) @db.Uuid
-  name           String   @unique
-  kind           RoomKind @default(DORM)
-  scoringEnabled Boolean  @default(true)     // cờ "tắt chấm"
-  classId        String?  @db.Uuid
-  class          Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
-  evaluations    Evaluation[]
-  createdAt      DateTime @default(now())
+model ScoringCategory {                   // "Nội dung chấm" (D-92)
+  id         String     @id @default(uuid()) @db.Uuid
+  name       String                                // duy nhất (không phân biệt hoa thường) trong các bản chưa xóa
+  targetKind TargetKind                            // CLASS: đối tượng là lớp; CUSTOM: danh sách riêng (phòng, khu vực, vườn rau...)
+  sortOrder  Int        @default(0)
+  deletedAt  DateTime?                             // có phiếu ⇒ xóa mềm
+  createdAt  DateTime   @default(now())
+  targets     ScoringTarget[]
+  criteria    Criterion[]
+  evaluations Evaluation[]
 }
 
-model Area {
+model ScoringTarget {                            // đối tượng của nội dung CUSTOM
+  id             String   @id @default(uuid()) @db.Uuid
+  categoryId     String   @db.Uuid
+  category       ScoringCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name           String                            // duy nhất trong nội dung (bản chưa xóa)
+  classId        String?  @db.Uuid                 // lớp phụ trách (D-63)
+  class          Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  scoringEnabled Boolean  @default(true)           // cờ "tắt chấm"
+  deletedAt      DateTime?
+  createdAt      DateTime @default(now())
+  evaluations    Evaluation[]
+}
+
+model Criterion {
   id          String   @id @default(uuid()) @db.Uuid
-  name        String   @unique
-  classId     String?  @db.Uuid
-  class       Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  categoryId  String   @db.Uuid
+  category    ScoringCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  maxScore    Decimal  @db.Decimal(5, 2)           // > 0, ≤ 100, bội số 0,25
+  sortOrder   Int      @default(0)
+  deletedAt   DateTime?
+  levels      DeductionLevel[]
   evaluations Evaluation[]
   createdAt   DateTime @default(now())
 }
 
-model Criterion {
-  id          String     @id @default(uuid()) @db.Uuid
-  tab         ScoringTab
-  name        String
-  maxScore    Decimal    @db.Decimal(4, 1)   // > 0, ≤ 100, bội số 0.5
-  evaluations Evaluation[]
-  createdAt   DateTime   @default(now())
-  @@unique([tab, name])
+model DeductionLevel {                           // mức trừ của tiêu chí (D-94)
+  id          String   @id @default(uuid()) @db.Uuid
+  criterionId String   @db.Uuid
+  criterion   Criterion @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+  code        String?                              // "V1", "V2"...
+  description String                               // nội dung vi phạm, ≤ 500 ký tự
+  points      Decimal  @db.Decimal(5, 2)           // điểm trừ mỗi đơn vị: > 0, ≤ 100, bội số 0,25
+  unit        String?                              // "lỗi", "HS", "giường"...; null ⇒ trừ một lần
+  sortOrder   Int      @default(0)
 }
 
 model ScoringBatch {                         // 1 lần bấm Lưu = 1 batch; id do client sinh (idempotency)
@@ -355,19 +365,22 @@ model Evaluation {                           // 1 dòng = 1 tiêu chí (hoặc 1
   id            String           @id @default(uuid()) @db.Uuid
   batchId       String           @db.Uuid
   batch         ScoringBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  tab           ScoringTab
+  categoryId    String           @db.Uuid
+  category      ScoringCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryName  String                       // bản chụp
   source        EvaluationSource
   criterionId   String?          @db.Uuid
   criterion     Criterion?       @relation(fields: [criterionId], references: [id], onDelete: SetNull)
   criterionName String                       // bản chụp ("Nhắc nhở" với REMINDER)
-  maxScore      Decimal          @db.Decimal(4, 1)   // bản chụp (0 với REMINDER)
-  classId       String?          @db.Uuid
+  maxScore      Decimal          @db.Decimal(5, 2)   // bản chụp (0 với REMINDER)
+  classId       String?          @db.Uuid            // nội dung CLASS ⇒ lớp đối tượng; CUSTOM ⇒ null (lớp tính theo ScoringTarget.classId lúc xem, D-63)
   class         Class?           @relation(fields: [classId], references: [id], onDelete: Cascade)
-  roomId        String?          @db.Uuid
-  room          Room?            @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  areaId        String?          @db.Uuid
-  area          Area?            @relation(fields: [areaId], references: [id], onDelete: Cascade)
-  score         Decimal          @db.Decimal(4, 1)
+  targetId      String?          @db.Uuid            // nội dung CUSTOM
+  target        ScoringTarget?   @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  targetName    String                       // bản chụp (CLASS ⇒ tên lớp)
+  score         Decimal          @db.Decimal(5, 2)   // = max(0, maxScore − trừ), tính ở server
+  deduction     Decimal          @db.Decimal(5, 2)   // phần thực trừ = maxScore − score (dùng cho xếp hạng)
+  details       Json                         // EvaluationDetails: bản chụp mức trừ × số lượng + dòng phát sinh (D-94, D-95)
   note          String?
   photoKeys     String[]         @default([])
   scorerId      String?          @db.Uuid
@@ -378,8 +391,8 @@ model Evaluation {                           // 1 dòng = 1 tiêu chí (hoặc 1
   updatedAt     DateTime         @updatedAt
   @@index([createdAt])
   @@index([classId, createdAt])
-  @@index([roomId, createdAt])
-  @@index([areaId, createdAt])
+  @@index([targetId, createdAt])
+  @@index([categoryId, createdAt])
   @@index([scorerId, createdAt])
   @@index([batchId])
   @@index([photoKeys], type: Gin)          // tìm ảnh còn được tham chiếu khi dọn ảnh
@@ -413,22 +426,6 @@ model Appeal {                               // "Đề nghị xem lại" (D-47..
   // Mỗi dòng tối đa 1 đề nghị OPEN: index một phần appeal_one_open (§3.1)
 }
 
-model ClassChangeRequest {
-  id          String        @id @default(uuid()) @db.Uuid
-  studentId   String        @db.Uuid
-  student     User          @relation("CCRStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  fromClassId String?       @db.Uuid
-  fromClass   Class?        @relation("CCRFrom", fields: [fromClassId], references: [id], onDelete: SetNull)
-  toClassId   String        @db.Uuid
-  toClass     Class         @relation("CCRTo", fields: [toClassId], references: [id], onDelete: Cascade)
-  status      RequestStatus @default(PENDING)
-  decidedById String?       @db.Uuid
-  decidedBy   User?         @relation("CCRDecider", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt   DateTime?
-  createdAt   DateTime      @default(now())
-  @@index([toClassId, status])
-}
-
 model PushSubscription {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
@@ -438,16 +435,6 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
   @@index([userId])
-}
-
-model AiUsage {                              // đếm lượt gọi AI cho rate limit bền (qua restart)
-  id        String      @id @default(uuid()) @db.Uuid
-  userId    String      @db.Uuid
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind      AiUsageKind
-  createdAt DateTime    @default(now())
-  @@index([userId, kind, createdAt])
-  @@index([createdAt])
 }
 
 model TimetableSlot {                        // Lịch — chỉ để xem (D-45)
@@ -513,9 +500,22 @@ model Announcement {
   authorId  String?  @db.Uuid
   authorName String                          // bản chụp
   reads     AnnouncementRead[]
+  attachments AnnouncementAttachment[]      // tệp đính kèm (D-109)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([classId, createdAt])
+}
+
+model AnnouncementAttachment {          // tối đa 5 tệp/thông báo, mỗi tệp ≤ 10 MB (D-109)
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @db.Uuid
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  fileName       String
+  mimeType       String
+  size           Int
+  storageKey     String                    // trong STORAGE_DIR, tải qua Signed URL (§4)
+  createdAt      DateTime     @default(now())
+  @@index([announcementId])
 }
 
 model AnnouncementRead {
@@ -537,16 +537,13 @@ ALTER TABLE "Evaluation" ADD CONSTRAINT evaluation_target CHECK (
   ("tab"='AREA'  AND "areaId"  IS NOT NULL AND "roomId" IS NULL AND "classId" IS NULL) OR
   ("tab"='CLASS' AND "classId" IS NOT NULL AND "roomId" IS NULL AND "areaId"  IS NULL));
 ALTER TABLE "Evaluation" ADD CONSTRAINT evaluation_score CHECK ("score" >= 0 AND "score" <= "maxScore");
-ALTER TABLE "Criterion"  ADD CONSTRAINT criterion_max CHECK ("maxScore" > 0 AND "maxScore" <= 100 AND mod("maxScore" * 2, 1) = 0);
--- (Đã bỏ bảng ClassChangeRequest — D-88)
-CREATE UNIQUE INDEX ccr_one_pending ON "ClassChangeRequest"("studentId") WHERE "status" = 'PENDING';
+ALTER TABLE "Criterion"  ADD CONSTRAINT criterion_max CHECK ("maxScore" > 0 AND "maxScore" <= 100 AND mod("maxScore" * 4, 1) = 0);
+ALTER TABLE "DeductionLevel" ADD CONSTRAINT deduction_points CHECK ("points" > 0 AND "points" <= 100 AND mod("points" * 4, 1) = 0);
 -- Tên lớp duy nhất (không phân biệt hoa thường) trong các lớp chưa xóa
 CREATE UNIQUE INDEX class_name_active ON "Class"(lower("name")) WHERE "deletedAt" IS NULL;
 -- Tên không phân biệt hoa thường (cộng thêm @unique của Prisma; lớp chặn cuối khi hai request đến cùng lúc)
-CREATE UNIQUE INDEX "Room_name_lower_key" ON "Room"(lower("name"));
-CREATE UNIQUE INDEX "Area_name_lower_key" ON "Area"(lower("name"));
-CREATE UNIQUE INDEX "Department_name_lower_key" ON "Department"(lower("name"));
-CREATE UNIQUE INDEX "Criterion_tab_name_lower_key" ON "Criterion"("tab", lower("name"));
+CREATE UNIQUE INDEX scoring_category_name_active ON "ScoringCategory"(lower("name")) WHERE "deletedAt" IS NULL;
+CREATE UNIQUE INDEX scoring_target_name_active ON "ScoringTarget"("categoryId", lower("name")) WHERE "deletedAt" IS NULL;
 -- Đề nghị xem lại (D-47..D-56)
 ALTER TABLE "Appeal" ADD CONSTRAINT appeal_reason CHECK (char_length("reason") BETWEEN 1 AND 500);
 ALTER TABLE "Appeal" ADD CONSTRAINT appeal_resolution CHECK (
@@ -614,26 +611,29 @@ CREATE INDEX leave_approved_waiting ON "LeaveRequest"("plannedOutAt") WHERE "sta
 
 **Công khai & xác thực (Module A)**
 
-| Method | Path                     | Quyền                            | Ghi chú                                                                                                                                      |
-| ------ | ------------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/public/classes`        | công khai                        | `[{id,name}]` cho form đăng ký                                                                                                               |
-| GET    | `/files/<key>?exp=&sig=` | chữ ký hợp lệ (không cần cookie) | trả file từ kho (§3.2); sai/hết hạn ⇒ `403 invalid_signature`                                                                                |
-| POST   | `/auth/register`         | công khai                        | `{fullName, role: STUDENT\|TEACHER, classId?, email, password, acceptPrivacy: true}` (D-73) → 201, tạo `UNVERIFIED`, gửi OTP, **đặt cookie** |
-| POST   | `/auth/verify-email`     | auth, `UNVERIFIED`               | `{code}` → `PENDING`                                                                                                                         |
-| POST   | `/auth/resend-otp`       | auth, `UNVERIFIED`               | chờ 60 giây giữa 2 lần                                                                                                                       |
-| POST   | `/auth/login`            | công khai                        | `{email,password}` → cookie + `me`. HS thuộc lớp đã xóa ⇒ `403 class_deleted` (D-06)                                                         |
-| POST   | `/auth/logout`           | auth                             | xóa phiên hiện tại                                                                                                                           |
-| GET    | `/auth/me`               | auth                             | `{user, capabilities, homeroomClasses, department}`                                                                                          |
-| POST   | `/auth/password/forgot`  | công khai                        | `{email}` → luôn `204` (không lộ email nào đã đăng ký); gửi mã đặt lại nếu email có tài khoản (D-69)                                         |
-| POST   | `/auth/password/reset`   | công khai                        | `{email, code, newPassword}` → `204`, hủy mọi phiên của người đó (D-69)                                                                      |
-| GET    | `/public/app-info`       | công khai                        | `AppInfoDto` = `{aiProvider, privacyContact}` cho trang `/quyen-rieng-tu` (§5.11)                                                            |
+| Method      | Path                                      | Quyền                                                                                                | Ghi chú                                                                                                                                      |
+| ----------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET         | `/public/classes`                         | công khai                                                                                            | `[{id,name}]` cho form đăng ký                                                                                                               |
+| GET         | `/files/<key>?exp=&sig=`                  | chữ ký hợp lệ (không cần cookie)                                                                     | trả file từ kho (§3.2); sai/hết hạn ⇒ `403 invalid_signature`                                                                                |
+| POST        | `/auth/register`                          | công khai                                                                                            | `{fullName, role: STUDENT\|TEACHER, classId?, email, password, acceptPrivacy: true}` (D-73) → 201, tạo `UNVERIFIED`, gửi OTP, **đặt cookie** |
+| POST        | `/auth/verify-email`                      | auth, `UNVERIFIED`                                                                                   | `{code}` → `PENDING`                                                                                                                         |
+| POST        | `/auth/resend-otp`                        | auth, `UNVERIFIED`                                                                                   | chờ 60 giây giữa 2 lần                                                                                                                       |
+| POST        | `/auth/login`                             | công khai                                                                                            | `{email,password}` → cookie + `me`. HS thuộc lớp đã xóa ⇒ `403 class_deleted` (D-06)                                                         |
+| POST        | `/auth/logout`                            | auth                                                                                                 | xóa phiên hiện tại                                                                                                                           |
+| GET         | `/auth/me`                                | auth                                                                                                 | `{user, capabilities, homeroomClasses}`                                                                                                      |
+| GET/PUT     | `/students/:id/profile`                   | `viewStudentProfiles` — xem/sửa hồ sơ học sinh (GVCN lớp đó, Admin-level; D-106)                     |
+| GET         | `/account/profile`                        | HS — hồ sơ của chính mình (chỉ đọc)                                                                  |
+| GET         | `/classes/:id/students/export`            | `viewStudentProfiles` — Xuất Excel danh sách lớp kèm hồ sơ                                           |
+| POST/DELETE | `/announcements/:id/attachments[/:attId]` | `manageAcademics` — đính kèm tệp (multipart, ≤ 10 MB, tối đa 5 tệp; kiểm đuôi và magic bytes; D-109) |
+| POST        | `/auth/password/forgot`                   | công khai                                                                                            | `{email}` → luôn `204` (không lộ email nào đã đăng ký); gửi mã đặt lại nếu email có tài khoản (D-69)                                         |
+| POST        | `/auth/password/reset`                    | công khai                                                                                            | `{email, code, newPassword}` → `204`, hủy mọi phiên của người đó (D-69)                                                                      |
+| GET         | `/public/app-info`                        | công khai                                                                                            | `AppInfoDto` = `{aiProvider, privacyContact}` cho trang `/quyen-rieng-tu` (§5.11)                                                            |
 
 **Tài khoản**
 
 | Method | Path                        | Quyền                                                                                                                                                                               |
 | ------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PATCH  | `/account`                  | auth (cả khi chưa active) — `{fullName}`                                                                                                                                            |
-| PATCH  | `/account/preferences`      | active — `{autoScore}`                                                                                                                                                              |
 | POST   | `/account/resubmit`         | auth, `REJECTED`, chưa xóa — theo `canResubmit`                                                                                                                                     |
 | DELETE | `/account`                  | active — `{password}` → xóa mềm + hủy mọi phiên                                                                                                                                     |
 | POST   | `/account/password`         | active — `{currentPassword, newPassword}` → `204`, hủy mọi phiên khác (thiết bị đang dùng vẫn đăng nhập) (D-69)                                                                     |
@@ -651,24 +651,18 @@ CREATE INDEX leave_approved_waiting ON "LeaveRequest"("plannedOutAt") WHERE "sta
 | —                     | ~~`/approvals/class-changes`~~                           | Đã bỏ (D-88)                                                                                                                                                        |
 | —                     | ~~`/approvals/class-changes/:id/*`~~                     | Đã bỏ (D-88)                                                                                                                                                        |
 | GET/POST/PATCH/DELETE | `/criteria[/:id]`                                        | GET: `score`; ghi: Admin                                                                                                                                            |
-| GET/POST/PATCH/DELETE | `/departments[/:id]`                                     | Admin                                                                                                                                                               |
-| POST                  | `/departments/:id/members`                               | Admin, Tổ trưởng của Tổ đó — `{userId}` (D-14: Tổ trưởng chỉ thêm GV "Chưa có tổ"; Admin chuyển được GV từ Tổ khác)                                                 |
-| DELETE                | `/departments/:id/members/:userId`                       | Admin, Tổ trưởng của Tổ đó — không bỏ được chính Tổ trưởng (`400 cannot_remove_leader`)                                                                             |
-| PUT                   | `/departments/:id/leader`                                | Admin — `{userId\|null}` (phải là thành viên)                                                                                                                       |
-| GET                   | `/departments/mine`                                      | Tổ trưởng — thành viên (không có "số việc đang mở" — Giao việc đã bỏ, D-46)                                                                                         |
 | GET/POST/PATCH/DELETE | `/classes[/:id]`                                         | GET: active (chỉ lớp chưa xóa; Admin thêm `?includeDeleted=true`); ghi: Admin. GET trả `studentCount` (HS `ACTIVE`, chưa xóa). DELETE = xóa mềm (§5.7)              |
 | POST                  | `/classes/:id/restore`                                   | Admin — mở lại lớp đã xóa (`409 class_name_taken` nếu đã có lớp cùng tên)                                                                                           |
 | PUT                   | `/classes/:id/homeroom`                                  | Admin — `{teacherId\|null}`                                                                                                                                         |
 | PUT                   | `/classes/:id/monitor`                                   | Admin, GVCN của lớp — `{studentId\|null}`; HS phải `ACTIVE` và thuộc lớp (`400 student_not_in_class`)                                                               |
-| GET                   | `/classes/:id/delete-impact`                             | Admin → `{students, evaluations, rooms, areas, pendingClassChanges}`                                                                                                |
-| GET/POST/PATCH/DELETE | `/rooms[/:id]` · `/areas[/:id]`                          | Admin; `GET /rooms/:id/delete-impact` → `{evaluations}`                                                                                                             |
-| GET                   | `/teachers?q=&department=none\|<id>`                     | Admin, Tổ trưởng — GV active kèm `department: {id,name} \| null` (null hiển thị "Chưa có tổ")                                                                       |
-| GET                   | `/import/:kind/template`                                 | Quyền thêm của màn (D-90) — file mẫu `.xlsx`; `kind` = classes, departments, members, rooms, areas, criteria, redFlags, disciplineTeachers                          |
+| GET                   | `/classes/:id/delete-impact`                             | Admin → `{students, evaluations}`                                                                                                                                   |
+| GET                   | `/teachers?q=`                                           | Admin-level — danh sách GV active (chọn GVCN ở Quản lý lớp học: chỉ GV vai trò `HOMEROOM_TEACHER` — D-100, D-105)                                                   |
+| GET                   | `/import/:kind/template`                                 | Quyền thêm của màn (D-90) — file mẫu `.xlsx`; `kind` = classes, studentProfiles, targets, criteria (kèm `?categoryId=`), redFlags, disciplineTeachers               |
 | POST                  | `/import/:kind/preview`                                  | như trên — multipart `.xlsx` → số lượng thêm/cập nhật + lỗi và cảnh báo từng dòng                                                                                   |
 | POST                  | `/import/:kind/commit`                                   | như trên — cùng file → thực hiện trong 1 transaction (còn lỗi thì không nhập gì; cảnh báo cần `acknowledgeWarnings`)                                                |
 | GET                   | `/admin/students?q=&redFlag=true`                        | Admin — HS `ACTIVE`; bộ lọc `redFlag=true` chỉ liệt kê HS đang là Cờ đỏ                                                                                             |
 | PUT                   | `/admin/students/:id/red-flag`                           | Admin — `{value: boolean}`                                                                                                                                          |
-| GET                   | `/admin/discipline-teachers?q=&flagged=true`             | Admin (`manageOrg`) — GV `ACTIVE` chưa xóa (tối đa 50) `[{id, fullName, email, department, isDisciplineTeacher}]`; `flagged=true` chỉ GV phụ trách nề nếp (D-49)    |
+| GET                   | `/admin/discipline-teachers?q=&flagged=true`             | Admin (`manageOrg`) — GV `ACTIVE` chưa xóa (tối đa 50) `[{id, fullName, email, isDisciplineTeacher}]`; `flagged=true` chỉ GV phụ trách nề nếp (D-49)                |
 | PUT                   | `/admin/discipline-teachers/:id`                         | Admin — `{value: boolean}`; không phải GV `ACTIVE` chưa xóa ⇒ `400 not_active_teacher`; id lạ ⇒ `404`                                                               |
 | GET                   | `/admin/users?q=&role=&status=&classId=&page=&pageSize=` | Admin (`manageOrg`) — mọi tài khoản; `status` thêm `LOCKED`, `DELETED` (D-30)                                                                                       |
 | PUT                   | `/admin/users/:id/role`                                  | Admin — `{role, classId?}` (D-30)                                                                                                                                   |
@@ -676,20 +670,25 @@ CREATE INDEX leave_approved_waiting ON "LeaveRequest"("plannedOutAt") WHERE "sta
 | POST                  | `/admin/users/:id/reset-password`                        | Admin — quy tắc quyền như khóa (D-30); sinh mật khẩu tạm 10 ký tự, hủy mọi phiên của người đó → `{temporaryPassword}` (`TemporaryPasswordDto`, hiện một lần — D-69) |
 | DELETE                | `/admin/users/:id`                                       | Admin — xóa mềm, giải phóng chức vụ (D-30)                                                                                                                          |
 
-Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` và khóa/xóa tài khoản `ADMIN` (`canAssignRole` ở shared); mọi Admin-level cấp/thu hồi được `GUARD` (Bảo vệ — D-39), đổi sang `GUARD` xử lý như đổi khỏi `STUDENT`/`TEACHER` (xóa lớp, Cờ đỏ, giải phóng GVCN/Tổ trưởng/thành viên Tổ); không ai đổi vai trò/khóa/xóa chính mình (`400 cannot_modify_self`); không bao giờ còn 0 `ADMIN` (`409 last_admin`, kể cả hai Admin cùng hạ nhau); khóa/xóa hủy mọi phiên; xóa giải phóng chức vụ (GVCN, Tổ trưởng, thành viên Tổ, Lớp trưởng) giống tự xóa tài khoản.
+Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` và khóa/xóa tài khoản `ADMIN` (`canAssignRole` ở shared); mọi Admin-level cấp/thu hồi được `GUARD` (Bảo vệ — D-39), đổi sang `GUARD` xử lý như đổi khỏi `STUDENT`/`TEACHER` (xóa lớp, Cờ đỏ, giải phóng GVCN); không ai đổi vai trò/khóa/xóa chính mình (`400 cannot_modify_self`); không bao giờ còn 0 `ADMIN` (`409 last_admin`, kể cả hai Admin cùng hạ nhau); khóa/xóa hủy mọi phiên; xóa giải phóng chức vụ (GVCN, Lớp trưởng) giống tự xóa tài khoản.
 
-**Chấm điểm (Module B)**
+**Nội dung chấm & Chấm điểm (Module B, D-92..D-98)**
 
-| Method | Path                                                                     | Quyền                                                                                                                                                                                                                                                  |
-| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| GET    | `/scoring/targets?tab=&q=`                                               | `score` → `[{id, name, className, todayCount}]` (DORM bỏ phòng `scoringEnabled=false`)                                                                                                                                                                 |
-| POST   | `/scoring/ai-analyze`                                                    | `score` + `autoScore` bật — `{tab, targetId, images: base64[1..4]}` → `{items:[{criterionId,name,maxScore,score,note}]}`                                                                                                                               |
-| POST   | `/scoring/batches`                                                       | `score` — xem §5.2; `201` (mới) / `200` (gửi lại cùng `batchId` của chính mình, trả kết quả cũ) / `409 batch_conflict` (`batchId` của người khác)                                                                                                      |
-| GET    | `/scoring/history?weekStart=&tab=ALL\|DORM\|AREA\|CLASS&page=&pageSize=` | `score` — dòng trong tuần (mọi người chấm), cờ `mine`, `canEdit`; `pageSize` mặc định 50, tối đa 100 → `{items,total}`                                                                                                                                 |
-| GET    | `/evaluations/:id`                                                       | `score` — chi tiết + Signed URL ảnh (HS/GVCN xem dòng của lớp qua `/results/:id`)                                                                                                                                                                      |
-| PATCH  | `/evaluations/:id`                                                       | người chấm của dòng **trong 24 giờ kể từ `createdAt`**, hoặc Admin (mọi lúc) — `{score?, note?, image?: base64}`; quá hạn ⇒ `403 edit_window_expired` (D-34); dòng có đề nghị đã được chấp nhận ⇒ người chấm `403 appeal_locked`, Admin vẫn sửa (D-52) |
-| DELETE | `/evaluations/:id`                                                       | Admin (`manageOrg`) — xóa mọi dòng điểm (D-33)                                                                                                                                                                                                         |
-| POST   | `/scoring/undo`                                                          | người chấm — `{evaluationIds}`                                                                                                                                                                                                                         |
+| Method                | Path                                                                  | Quyền                                                                                                                                                                                                                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET                   | `/scoring/categories`                                                 | `score` ∨ `viewDisciplineSummary` ∨ `manageCriteria` — nội dung chưa xóa (tab chấm, bộ lọc)                                                                                                                                                                                                                                 |
+| GET/POST/PATCH/DELETE | `/scoring/categories/list` (+`/export`) · `/scoring/categories[/:id]` | `manageCriteria` — xóa: chưa có phiếu ⇒ xóa thật, có ⇒ `deletedAt`; đổi `targetKind` khi đã có phiếu ⇒ `409 category_in_use`                                                                                                                                                                                                |
+| GET                   | `/scoring/categories/:id/criteria`                                    | như trên — `CriterionDto[]` kèm `levels` (phiếu chấm và nút **Xem tiêu chí**)                                                                                                                                                                                                                                               |
+| GET/POST/PATCH/DELETE | `/scoring/targets/list` (+`/export`) · `/scoring/targets[/:id]`       | `manageCriteria` — đối tượng của nội dung CUSTOM (CLASS ⇒ `400 category_is_class`)                                                                                                                                                                                                                                          |
+| GET/POST/PATCH/DELETE | `/criteria/list` (+`/export`, 1 dòng/mức) · `/criteria[/:id]`         | `manageCriteria` — `levels` gửi kèm thay toàn bộ mức                                                                                                                                                                                                                                                                        |
+| GET                   | `/scoring/targets?categoryId=&q=`                                     | `score` → `[{id, name, className, todayCount}]` (CLASS: lớp; CUSTOM: bỏ đối tượng `scoringEnabled=false`)                                                                                                                                                                                                                   |
+| POST                  | `/scoring/batches`                                                    | `score` — xem §5.2; `201` (mới) / `200` (gửi lại cùng `batchId` của chính mình, trả kết quả cũ) / `409 batch_conflict` (`batchId` của người khác)                                                                                                                                                                           |
+| GET                   | `/scoring/history?weekStart=&categoryId=&page=&pageSize=`             | `score` — dòng trong tuần (mọi người chấm), cờ `mine`, `canEdit`; `pageSize` mặc định 50, tối đa 100 → `{items,total}`                                                                                                                                                                                                      |
+| GET                   | `/evaluations/:id`                                                    | `score` — chi tiết + Signed URL ảnh (HS/GVCN xem dòng của lớp qua `/results/:id`)                                                                                                                                                                                                                                           |
+| PATCH                 | `/evaluations/:id`                                                    | người chấm của dòng **trong 24 giờ kể từ `createdAt`**, hoặc Admin (mọi lúc) — `{levels?: {levelId, quantity}[], extra?, note?, image?: base64}`, điểm tính lại từ bản chụp `details`; quá hạn ⇒ `403 edit_window_expired` (D-34); dòng có đề nghị đã được chấp nhận ⇒ người chấm `403 appeal_locked`, Admin vẫn sửa (D-52) |
+| DELETE                | `/evaluations/:id`                                                    | Admin (`manageOrg`) — xóa mọi dòng điểm (D-33)                                                                                                                                                                                                                                                                              |
+| POST                  | `/scoring/undo`                                                       | người chấm — `{evaluationIds}`                                                                                                                                                                                                                                                                                              |
+| GET                   | `/reports/weekly?weekStart=` (+`/export`)                             | `viewDisciplineSummary` — `WeeklyRankingDto`: xếp hạng theo **tổng điểm trừ** (thấp ⇒ hạng cao), mỗi nội dung một cột, nhóm THCS / THPT / Khác (D-96)                                                                                                                                                                       |
 
 **Kết quả & Đề nghị xem lại (Module C)**
 
@@ -725,7 +724,7 @@ Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` 
 | POST              | `/leave-requests`                                                                                                                   | `requestLeave` (cho mình) / `requestLeaveForClassmates` (bạn cùng lớp) / `approveLeave` (HS trong phạm vi) — `{studentId?, reason, plannedOutAt, plannedReturnAt}` → 201; người tạo có quyền duyệt HS đó ⇒ đơn `APPROVED` ngay (D-37)                                                                                                                                                                                                                                                                                            |
 | POST              | `/leave-requests/:id/approve` · `/reject`                                                                                           | `approveLeave` (GVCN lớp của đơn / Admin) — approve `{note?}`; reject `{note}` bắt buộc; chỉ đơn `PENDING` (`409 leave_not_pending`); approve khi đã qua giờ về dự kiến ⇒ `409 leave_expired`                                                                                                                                                                                                                                                                                                                                    |
 | POST              | `/leave-requests/:id/cancel`                                                                                                        | người tạo hoặc HS của đơn khi `PENDING`; GVCN lớp đó / Admin khi `PENDING` hoặc `APPROVED` chưa ra (D-38)                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| GET               | `/leave-requests/gate?q=`                                                                                                           | `confirmGate` (GVCN: chỉ lớp CN) → `{outside: [...] (Quá giờ chưa về trước), today: [...] (đã duyệt, chưa ra, còn hạn, giờ đi dự kiến trước khi hết hôm nay VN — Q2, D-65)}`; Bảo vệ không nhận `reason` (D-43)                                                                                                                                                                                                                                                                                                                  |
+| GET               | `/leave-requests/gate?q=`                                                                                                           | `confirmGate` (GVCN: chỉ lớp CN) → `{outside: [...] (Quá giờ chưa về trước), today: [...] (đã duyệt, chưa ra, còn hạn, giờ đi dự kiến trước khi hết hôm nay VN, D-65)}`; Bảo vệ không nhận `reason` (D-43)                                                                                                                                                                                                                                                                                                                       |
 | POST              | `/leave-requests/:id/out`                                                                                                           | `confirmGate` — ghi `outAt = now`, người bấm; `409 leave_not_approved` / `leave_not_started` / `leave_expired` / `student_already_out`                                                                                                                                                                                                                                                                                                                                                                                           |
 | POST              | `/leave-requests/:id/return`                                                                                                        | `confirmGate` — `{at?}` (chỉ GVCN/Admin được nhập giờ về thật trong `[outAt, now]`; Bảo vệ gửi `at` ⇒ `403 forbidden`; ngoài khoảng ⇒ `400 invalid_return_time`); `409 not_out` / `already_returned`                                                                                                                                                                                                                                                                                                                             |
 | POST              | `/leave-requests/:id/undo`                                                                                                          | chính người đã bấm, trong 5 phút — `{step: 'out'\|'return'}`; hoàn tác "Đã ra" của bản ghi Không có đơn ⇒ xóa bản ghi; quá hạn ⇒ `403 undo_window_expired`                                                                                                                                                                                                                                                                                                                                                                       |
@@ -753,36 +752,30 @@ Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` 
   - Đổi mật khẩu ở Tài khoản (`POST /account/password`): cần mật khẩu hiện tại (sai ⇒ `invalid_password`), mật khẩu mới khác mật khẩu cũ; hủy các phiên khác, giữ phiên đang dùng.
   - Quản lý bấm `Đặt lại mật khẩu` ở Quản lý › Tài khoản: sinh **mật khẩu tạm 10 ký tự** (bảng chữ không gây nhầm `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789`), hiện **một lần**, hủy mọi phiên của người đó; dành cho HS không vào được email. Quy tắc quyền như khóa tài khoản (D-30: không tự đặt cho mình `cannot_modify_self`, không với tài khoản đã xóa `target_deleted`).
 
-### 5.2 Chấm điểm — `POST /scoring/batches`
+### 5.2 Chấm điểm — phiếu trừ điểm `POST /scoring/batches` (D-92..D-95)
 
 ```ts
-{ batchId: uuid,                // client sinh, gửi lại khi retry → trả kết quả cũ, không tạo trùng
-  tab: 'DORM'|'AREA'|'CLASS', targetId: uuid,
-  mode: 'AI'|'MANUAL'|'SKIP'|'REMINDER',
-  images?: string[],             // base64 JPEG; AI: 1..4, MANUAL: đúng 1, REMINDER: 0..1, SKIP: không có
-  items?: { criterionId: uuid, score: number, note?: string }[],  // AI: đủ mọi tiêu chí của tab; MANUAL: đúng 1
-  note?: string }                // REMINDER
+// discriminatedUnion theo mode
+SCORE:    { batchId, categoryId, targetId, mode: 'SCORE', images: string[0..3],
+            items: { criterionId, levels: { levelId, quantity: int 0..1 }[],  // D-116: mỗi mức chọn tối đa 1 lần
+                     extra?: { points: 0.25..10 bước 0,25, reason: 1..200 } | null }[] }   // đủ mọi tiêu chí chưa xóa của nội dung, mỗi tiêu chí đúng 1 lần
+SKIP:     { batchId, categoryId, targetId, mode: 'SKIP' }
+REMINDER: { batchId, categoryId, targetId, mode: 'REMINDER', images: string[0..1], note: 1..500 }
 ```
 
-- Server **luôn** đọc tiêu chí từ DB theo `tab`; tên & `maxScore` chụp từ DB, không từ client.
-- `score` phải là bội số 0.5 trong `[0, maxScore]` (`isValidScore`), sai → 400.
-- `SKIP`: tạo 1 dòng/tiêu chí của tab với `score = maxScore`, `note = 'Không vi phạm'`, không ảnh.
-- `REMINDER`: 1 dòng `criterionName='Nhắc nhở'`, `maxScore=0`, `score=0`, tối đa 1 ảnh, **bắt buộc `note`** (1..500 ký tự sau `trim`, D-32); **không** tính vào báo cáo.
-- Ảnh chỉ nhận JPEG (kiểm magic bytes `FF D8 FF`, sai ⇒ `400 invalid_image`). Lỗi nghiệp vụ: `no_criteria` (tab chưa có tiêu chí), `criteria_mismatch` (AI thiếu/thừa tiêu chí so với DB), `invalid_criterion` (id không thuộc tab), `invalid_score` (sai `isValidScore`).
-- `AI`/`MANUAL`: mỗi item 1 dòng, tất cả dòng dùng chung `photoKeys` của batch.
-- Phòng `scoringEnabled=false` → 400 `scoring_disabled`.
-- Thứ tự: validate → lưu ảnh vào kho file → transaction tạo `ScoringBatch` + `Evaluation[]`. **Nếu transaction lỗi → xóa các file vừa lưu** (best-effort, log nếu xóa lỗi).
-- Giới hạn ảnh: mỗi chuỗi base64 `< 8_000_000` ký tự, tổng `< 12_000_000` ký tự; body limit route = 13 MB.
+- `batchId` do client sinh; gửi lại khi retry ⇒ trả kết quả cũ, không tạo trùng. `targetId` của nội dung CLASS là `classId`.
+- Server **luôn** đọc nội dung/tiêu chí/mức từ DB; tên, `maxScore`, mức trừ (`details`) chụp từ DB, **không** nhận điểm từ client. `levelId` không thuộc tiêu chí, thiếu/lặp tiêu chí, số lượng âm/thập phân ⇒ `400 validation_failed`, không ghi gì.
+- Điểm tiêu chí = `max(0, maxScore − Σ(points × quantity) − extra)`; `deduction` (phần thực trừ) = `min(maxScore, Σ…)` (hàm thuần `criterionScore` ở `packages/shared/src/deduction.ts`). Mỗi phiếu tạo 1 `Evaluation` cho mỗi tiêu chí, lưu `details` (`EvaluationDetails`) để sửa/đề nghị xem lại không phụ thuộc cấu hình về sau.
+- Ảnh: tổng trừ của phiếu > 0 ⇒ bắt buộc 1..3 ảnh; = 0 ⇒ 0..3 ảnh. JPEG (magic bytes `FF D8 FF`, sai ⇒ `400 invalid_image`).
+- `SKIP`: 1 dòng/tiêu chí với `score = maxScore`, `deduction = 0`, `note = 'Không vi phạm'`, không ảnh. `REMINDER`: 1 dòng `criterionName='Nhắc nhở'`, `maxScore=0`, tối đa 1 ảnh, **bắt buộc `note`**; **không** tính vào xếp hạng (D-32). Đối tượng `scoringEnabled=false` ⇒ `400 scoring_disabled`; nội dung chưa có tiêu chí ⇒ `400 no_criteria`.
+- Thứ tự: validate → lưu ảnh vào kho file → transaction tạo `ScoringBatch` + `Evaluation[]`. Transaction lỗi ⇒ xóa các file vừa lưu (best-effort). Giới hạn ảnh: mỗi chuỗi base64 `< 8_000_000` ký tự, tổng `< 12_000_000`; body limit route = 13 MB.
+- Sửa cấu hình (đổi điểm trừ, xóa mức/tiêu chí) sau khi đã chấm **không** đổi phiếu cũ; xóa nội dung/đối tượng đã có phiếu ⇒ xóa mềm (lịch sử và xếp hạng cũ vẫn hiện tên).
 
-### 5.3 AI chấm tự động — `POST /scoring/ai-analyze`
+### 5.3 Xếp hạng tuần theo điểm trừ (D-96, thay "AI chấm tự động")
 
-- Rate limit **20 lượt / 10 phút / người** (đếm `AiUsage kind=SCORING`), timeout **90 giây** (`AbortSignal.timeout(90_000)`, `maxRetries: 0`).
-- Gọi qua `AiClient.scoreImages(input: { tabLabel, targetName, criteria: {id,name,maxScore}[], imagesBase64: string[] }): Promise<RawAiItem[]>`; adapter theo `AI_PROVIDER` (D-17): `gemini` (trước 15/12/2026) | `claude` | `fake` (dev/test). `GeminiAiClient` dùng `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`) với ảnh `inlineData` + `responseJsonSchema`; `ClaudeAiClient` dùng `ANTHROPIC_MODEL` (mặc định `claude-sonnet-5-5`) với ảnh dạng `image` block base64 + `output_config.format`. Cả hai dùng chung prompt tiếng Việt và JSON Schema:
-  `{ items: [{ criterion_id: enum<id tiêu chí>, violated: boolean, score: number, note: string }] }` (mọi object `additionalProperties:false`).
-- Chuẩn hóa bằng `normalizeAiItems(criteria, aiItems)` (shared): với **mỗi** tiêu chí DB — thiếu trong kết quả hoặc `violated !== true` ⇒ `score = maxScore`, `note = 'Không vi phạm'` nếu trống; ngược lại `score = clamp(roundHalf(score), 0, maxScore)`; bỏ item có id lạ; cắt note 200 ký tự.
-- **Mọi lần gọi AI đều tính lượt, kể cả lần lỗi**; quá giới hạn ⇒ `429 rate_limited` kèm `details.retryAt`. Người dùng tắt `autoScore` ⇒ `403 auto_score_disabled`.
-- Endpoint **không** lưu gì (ngoài `AiUsage`); người chấm sửa rồi gọi `/scoring/batches` mode `AI`.
-- Client nén ảnh trước khi gửi: cạnh dài ≤ 1568 px, JPEG chất lượng 0.8 (`browser-image-compression`).
+- AI chấm tự động **đã bỏ** (D-93): xóa `/scoring/ai-analyze`, `AiClient`, `AiUsage`, `User.autoScore`, biến `AI_PROVIDER`/khóa nhà cung cấp AI.
+- `GET /reports/weekly` trả `WeeklyRankingDto`: với mỗi lớp chưa xóa, **tổng `deduction`** theo từng nội dung (CLASS: `Evaluation.classId`; CUSTOM: lớp hiện tại của `ScoringTarget`) và `total`; tổng thấp ⇒ hạng cao, cùng tổng ⇒ cùng hạng (1,1,3). Nhóm theo `schoolLevelOf(tên lớp)`: số đầu 6–9 ⇒ THCS, 10–12 ⇒ THPT, còn lại ⇒ Khác (nhóm rỗng bị bỏ). Lớp không có phiếu vẫn có dòng (0 trừ). Xuất Excel có cột từng nội dung.
+- Ví dụ: 10A1 trừ 2,0 hạng 1, 10A2 trừ 4,0 hạng 2 (nhóm THPT); 6A ở nhóm THCS.
 
 ### 5.4 Lịch sử, sửa, hoàn tác
 
@@ -816,7 +809,7 @@ Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` 
 - Xếp hạng giảm dần theo tổng; bằng điểm → cùng hạng (1,1,3), thứ tự hiển thị theo tên lớp. Xếp theo **tổng điểm**, không quy đổi (D-59). Lớp chưa có điểm trong tuần vẫn hiện với 0 điểm, đứng cuối (D-60). `GET /reports/weekly` trả thêm `openAppeals` (số đề nghị `OPEN` trên dòng của tuần, trừ lớp đã xóa).
 - Excel: sheet `Tổng hợp` (Hạng, Lớp, GVCN, Lớp học, Khu vực, Kí túc, Tổng) và `Chi tiết` (Thời gian, Loại, Đối tượng, Lớp, Tiêu chí, Điểm, Tối đa, Ghi chú, Người chấm, Nhắc nhở (Có/Không), Đã sửa qua xem lại (Có/Không)). Tên file `bao-cao-thi-dua-<yyyy-mm-dd>.xlsx`. Dòng 1 tiêu đề `Báo cáo thi đua tuần DD/MM/YYYY – DD/MM/YYYY`, dòng 2 tiêu đề cột, dữ liệu từ dòng 3, cố định 2 dòng đầu; `Chi tiết` có bộ lọc. Dòng Nhắc nhở: `Điểm`, `Tối đa` để trống, `Nhắc nhở` = `Có`. `Chi tiết` gồm mọi dòng của tuần (cả Nhắc nhở) trừ dòng thuộc lớp đã xóa; phòng/khu vực chưa gán lớp có cột `Lớp` trống; sắp theo tên lớp (trống cuối) rồi thời gian tăng dần. Tên file theo thứ Hai của tuần.
 - **Tài khoản đã xóa (D-72):** thêm bước `deletedAccounts` vào `retentionSteps`: xóa hẳn `User` có `deletedAt < deletedAccountPurgeCutoff(now)` (00:00 VN cùng ngày lịch lùi 12 tháng, `account.ts`), kéo theo đề nghị xem lại, đơn ra ngoài, phiên… của chính người đó; dòng điểm người đó đã chấm **giữ** (tên người chấm là bản chụp). **Không** xóa HS đang ở ngoài. Trước mốc này Admin vẫn khôi phục được (D-05).
-- **Lưu giữ (D-58):** job hằng ngày 00:30 VN (`croner`, `protect`) chạy danh sách bước `retentionSteps` theo thứ tự, **mỗi bước độc lập** (lỗi ⇒ log, bước sau vẫn chạy), với `cutoff = retentionCutoff(now)` (= 00:00 VN Thứ 2 của tuần sớm nhất chọn được, nên không bao giờ xóa tuần còn xem được): (1) `evaluations` — xóa `Evaluation` có `createdAt < cutoff` (kéo theo Appeal), rồi xóa ảnh chấm điểm & bằng chứng không còn tham chiếu; (2) `scoringBatches` — batch `createdAt < cutoff` không còn dòng nào; (3) `photoFolders` — `deletePrefix` các thư mục `evaluations/YYYY/MM`, `appeals/YYYY/MM` của 24 tháng lùi từ tháng thứ 2 trước tháng của mốc (lưới an toàn cho ảnh mồ côi); (4) `sessions` — `expiresAt ≤ now`; (5) `emailOtps` — `expiresAt < now − 1 ngày`; (6) `aiUsages` — `createdAt < now − 1 ngày`. Bước `leaveRequests` nằm ở cuối `retentionSteps`: xóa `LeaveRequest` có `createdAt < leaveRetentionCutoff(now)` (12 tháng — D-44), trừ lượt đang ở ngoài (D-44); và bước `announcements` ngay sau đó: xóa `Announcement` có `createdAt < announcementRetentionCutoff(now)` (3 tháng, kể cả bài ghim; lượt đọc xóa theo — Q5, D-68). Chạy tay: `pnpm --filter @sotd/api jobs:retention`.
+- **Lưu giữ (D-58):** job hằng ngày 00:30 VN (`croner`, `protect`) chạy danh sách bước `retentionSteps` theo thứ tự, **mỗi bước độc lập** (lỗi ⇒ log, bước sau vẫn chạy), với `cutoff = retentionCutoff(now)` (= 00:00 VN Thứ 2 của tuần sớm nhất chọn được, nên không bao giờ xóa tuần còn xem được): (1) `evaluations` — xóa `Evaluation` có `createdAt < cutoff` (kéo theo Appeal), rồi xóa ảnh chấm điểm & bằng chứng không còn tham chiếu; (2) `scoringBatches` — batch `createdAt < cutoff` không còn dòng nào; (3) `photoFolders` — `deletePrefix` các thư mục `evaluations/YYYY/MM`, `appeals/YYYY/MM` của 24 tháng lùi từ tháng thứ 2 trước tháng của mốc (lưới an toàn cho ảnh mồ côi); (4) `sessions` — `expiresAt ≤ now`; (5) `emailOtps` — `expiresAt < now − 1 ngày`; (6) `aiUsages` — `createdAt < now − 1 ngày`. Thêm bước `leaveRequests` vào cuối `retentionSteps`: xóa `LeaveRequest` có `createdAt < leaveRetentionCutoff(now)` (12 tháng — D-44), trừ lượt đang ở ngoài (D-44); và bước `announcements` ngay sau đó: xóa `Announcement` có `createdAt < announcementRetentionCutoff(now)` (3 tháng, kể cả bài ghim; lượt đọc xóa theo, D-68). Chạy tay: `pnpm --filter @sotd/api jobs:retention`.
 
 ### 5.7 Danh sách & Nhập Excel (theo từng màn — D-90)
 
@@ -828,12 +821,9 @@ Quy tắc quản lý tài khoản (D-30): chỉ `ADMIN` cấp/thu hồi `ADMIN` 
   - sau khi commit: gửi email cho mọi HS của lớp có `deletedAt = null` (kể cả `PENDING`/`REJECTED`/`UNVERIFIED`; HS đã tự xóa tài khoản thì không gửi), tiêu đề `Lớp <tên> đã bị xóa khỏi Sổ Thi Đua`, nội dung: tài khoản tạm thời không đăng nhập được; muốn sử dụng lại, liên hệ quản trị để mở lại lớp.
 - **Chặn đăng nhập:** HS có `classId` trỏ tới lớp đã xóa ⇒ `POST /auth/login` và mọi request có phiên trả `403 class_deleted` ("Lớp <tên> đã bị xóa. Vui lòng liên hệ quản trị để mở lại lớp."). GVCN của lớp đã xóa mất quyền GVCN với lớp đó.
 - **Mở lại lớp:** `POST /classes/:id/restore` ⇒ `deletedAt = null`; HS đăng nhập lại bình thường, điểm cũ (nếu chưa bị job lưu giữ dọn) hiện lại; gửi email `Lớp <tên> đã được mở lại`. Tên trùng với lớp đang hoạt động ⇒ `409 class_name_taken`.
-- **Tổ (D-14):** Tổ trưởng thêm GV vào Tổ mình bằng cách chọn từ danh sách GV active; chỉ chọn được GV "Chưa có tổ" (GV đang ở Tổ khác hiện mờ kèm tên Tổ — chỉ Admin chuyển được). Tổ trưởng bỏ được thành viên trừ chính mình. GV đã duyệt mà chưa thuộc Tổ nào hiển thị **"Chưa có tổ"** ở danh sách GV, màn Duyệt, trang Tài khoản và mục Tổ của Quản lý (nhóm riêng "Chưa có tổ").
 - Xóa Tiêu chí: xóa hẳn; dòng điểm cũ giữ nguyên nhờ bản chụp `criterionName/maxScore`.
-- File mẫu Excel 4 sheet: `Lop` (Tên lớp, Email GVCN) · `Phong` (Tên phòng, Loại: Kí túc/Chức năng, Lớp, Chấm: Có/Không) · `KhuVuc` (Tên khu vực, Lớp) · `To` (Tên tổ, Email giáo viên, Tổ trưởng: x). Upsert theo tên (không phân biệt hoa thường). Preview trả `{create, update, warnings, moves, errors}` (`ImportPreviewDto`; `errors`/`warnings` dạng `{sheet,row,message}`, `moves` dạng `{row,teacher,from,to}`); commit chạy trong 1 transaction, chỉ khi `errors` rỗng, còn bất kỳ lỗi nào ⇒ từ chối và không ghi gì.
+- File mẫu Excel 3 sheet: `Lop` (Tên lớp, Email GVCN) · `Phong` (Tên phòng, Loại: Kí túc/Chức năng, Lớp, Chấm: Có/Không) · `KhuVuc` (Tên khu vực, Lớp); nay đối tượng chấm nhập theo từng Nội dung chấm (D-92). Hồ sơ học sinh nhập theo lớp, khớp email (D-106). Upsert theo tên (không phân biệt hoa thường). Preview trả `{create, update, warnings, errors}` (`ImportPreviewDto`; `errors`/`warnings` dạng `{sheet,row,message}`); commit chạy trong 1 transaction, chỉ khi `errors` rỗng, còn bất kỳ lỗi nào ⇒ từ chối và không ghi gì.
   - `Email GVCN` trống cho lớp đã có ⇒ preview **cảnh báo** từng dòng và giữ GVCN hiện tại; web bắt tick xác nhận mới bật nút Nhập, commit cần `acknowledgeWarnings=true` (nếu không ⇒ `409 warnings_unacknowledged`).
-  - Sheet `To` được chuyển GV giữa các Tổ; preview liệt kê `A: Tổ X → Tổ Y` (`moves`).
-  - Hơn một dấu `x` trong một Tổ ⇒ lỗi ở từng dòng `x` của Tổ đó.
 
 ### 5.8 Học vụ
 
@@ -872,8 +862,8 @@ Phạm vi (D-35): **Lịch** (chỉ xem), **Ra ngoài**, **Thông báo**. Tài l
     - **Đã về:** lượt đã ra, chưa về (`409 not_out` / `already_returned`). Ghi `returnedAt = now` (GVCN/Admin được gửi `at` trong `[outAt, now]` khi Bảo vệ quên bấm), `returnConfirmedAt = now`, `returnConfirmedById/Name`.
     - **Hoàn tác (bấm nhầm):** chỉ chính người bấm, trong **5 phút** (`GATE_UNDO_MS`) kể từ lúc bấm: hoàn tác "Đã về" ⇒ xóa các trường về; hoàn tác "Đã ra" (khi chưa về) ⇒ xóa các trường ra, đơn trở lại "Đã duyệt — chưa ra"; với bản ghi Không có đơn ⇒ xóa hẳn bản ghi. Quá hạn ⇒ `403 undo_window_expired`.
   - **Ra ngoài không có đơn (D-41):** `POST /leave-requests/ad-hoc {studentId, reason, plannedReturnAt}` — người có `confirmGate` (GVCN chỉ HS lớp CN). Tạo bản ghi `isAdHoc=true`, `status=APPROVED`, không có người duyệt, `plannedOutAt = outAt = now`, `outConfirmedBy*` = người bấm; `plannedReturnAt` bắt buộc (UI mặc định now + 1 giờ; phải > now và ≤ now + 7 ngày). Báo GVCN lớp đó (lớp chưa có GVCN ⇒ mọi Admin-level). GVCN/Admin bấm **"Đã biết"** (`acknowledge`) để ghi `acknowledgedById/At`.
-  - **Quá giờ chưa về (D-42):** job `leave-overdue` (croner **5 phút/lần**) tìm lượt `outAt != null`, `returnedAt = null`, `plannedReturnAt + 30 phút < now` (`LEAVE_OVERDUE_GRACE_MS = 1_800_000`), `overdueNotifiedAt = null` ⇒ Web Push tới GVCN của `classId` + mọi Admin-level đang active, rồi đặt `overdueNotifiedAt = now` (mỗi lượt chỉ báo 1 lần; hoàn tác "Đã về" không báo lại).
-  - **Ai xem được gì (D-43):** HS — đơn có `studentId = me`; Lớp trưởng — thêm đơn có `createdById = me`; GVCN — đơn có `classId` thuộc lớp CN; Admin — tất cả; Bảo vệ — chỉ màn cổng (`/leave-requests/gate`): đơn `APPROVED` chưa ra, còn hạn, có `plannedOutAt` trước khi hết ngày VN hôm nay (kể cả đơn nhiều ngày bắt đầu từ hôm trước — Q2, D-65) + mọi lượt đang ở ngoài; Bảo vệ thấy họ tên, lớp, giờ đi/về dự kiến, người duyệt, nhãn Không có đơn, **không** thấy `reason`/`decisionNote` (trừ bản ghi Không có đơn do chính mình tạo). GV thường / Tổ trưởng không chủ nhiệm ⇒ `403`.
+  - **Quá giờ chưa về (D-42):** job `leave-overdue` (croner **5 phút/lần**) tìm lượt `outAt != null`, `returnedAt = null`, `plannedReturnAt + 30 phút < now` (`LEAVE_OVERDUE_GRACE_MS = 1_800_000`), `overdueNotifiedAt = null` ⇒ Web Push tới GVCN của `classId` + mọi Admin-level đang active, rồi đặt `overdueNotifiedAt = now` (mỗi lượt chỉ báo 1 lần; hoàn tác "Đã về" không báo lại). Trước khi có Web Push trạng thái chỉ hiện trên màn hình.
+  - **Ai xem được gì (D-43):** HS — đơn có `studentId = me`; Lớp trưởng — thêm đơn có `createdById = me`; GVCN — đơn có `classId` thuộc lớp CN; Admin — tất cả; Bảo vệ — chỉ màn cổng (`/leave-requests/gate`): đơn `APPROVED` chưa ra, còn hạn, có `plannedOutAt` trước khi hết ngày VN hôm nay (kể cả đơn nhiều ngày bắt đầu từ hôm trước, D-65) + mọi lượt đang ở ngoài; Bảo vệ thấy họ tên, lớp, giờ đi/về dự kiến, người duyệt, nhãn Không có đơn, **không** thấy `reason`/`decisionNote` (trừ bản ghi Không có đơn do chính mình tạo). GV thường không chủ nhiệm ⇒ `403`.
   - **Liên quan khác:** HS bị xóa mềm/đổi lớp — đơn cũ giữ `classId` cũ (lịch sử); lớp trưởng mất chức ⇒ mất `requestLeaveForClassmates` nhưng đơn đã tạo vẫn còn. Không gửi email cho Ra ngoài (chỉ Web Push + màn hình). Lưu giữ 12 tháng (D-44, §5.6). Hủy ngoài các trường hợp D-38 ⇒ `409 leave_not_cancellable`; hoàn tác khi chưa có gì hoàn tác ⇒ `409 nothing_to_undo`, hoàn tác "Đã ra" khi đã về ⇒ `409 already_returned`. HS đổi lớp/bị khóa/xóa/lớp bị xóa: đơn giữ `classId` cũ — GVCN lớp cũ vẫn xử lý và thấy ở cổng; lượt đang ở ngoài luôn hiện ở cổng và bấm Đã về được. Người nhận thông báo: `leave_decided` tới HS + người tạo trừ người thao tác; GVCN/Admin hủy ⇒ `REVOKED`; HS/người tạo tự hủy ⇒ không báo; đơn tự duyệt ⇒ HS nhận `APPROVED`; Lớp trưởng tạo ⇒ chỉ GVCN (không có GVCN ⇒ Admin) nhận. Bảo vệ không nhận thông báo Ra ngoài.
 
 - **Thông báo:** phạm vi cả trường (`classId=null`) hoặc 1 lớp. Chỉ Admin đăng cả trường; mọi GV đăng cho một lớp bất kỳ (D-64). HS thấy cả trường + lớp mình; nhân sự thấy tất cả (D-15). Bảo vệ không dùng Thông báo (D-39). Sắp xếp: ghim trước, rồi `createdAt` giảm dần. Mở tab ⇒ `POST /announcements/read-all`. Mọi thông báo mới đều đẩy Web Push (D-67) tới: cả trường ⇒ mọi user `ACTIVE`, chưa xóa/khóa, không phải Bảo vệ; 1 lớp ⇒ HS `ACTIVE` của lớp + GVCN lớp; luôn trừ tác giả. Sửa thông báo không đẩy lại, giữ trạng thái đã đọc. Tự xóa sau 3 tháng kể từ `createdAt`, kể cả bài ghim (D-68).
@@ -892,17 +882,9 @@ Phạm vi (D-35): **Lịch** (chỉ xem), **Ra ngoài**, **Thông báo**. Tài l
   - **Ra ngoài** (D-37..D-42): **đơn ra ngoài mới** chờ duyệt (tới GVCN lớp đó; lớp chưa có GVCN ⇒ mọi Admin-level); **đơn đã duyệt / bị từ chối / bị thu hồi** (tới HS + người tạo, trừ người thao tác; Lớp trưởng tạo ⇒ chỉ GVCN nhận đơn mới; đơn tự duyệt ⇒ HS nhận `APPROVED`; GVCN/Admin hủy ⇒ `REVOKED`); **quá giờ chưa về** (tới GVCN lớp đó + mọi Admin-level, 1 lần/lượt); **ra ngoài không có đơn** (tới GVCN lớp đó; lớp chưa có GVCN ⇒ mọi Admin-level).
   - Đã bỏ (D-35, D-36): việc mới được giao; yêu cầu điểm danh mới / đã xử lý.
 
-### 5.11 An toàn khi dùng AI với học sinh (D-24)
+### 5.11 Quyền riêng tư với học sinh (D-24, cập nhật D-93)
 
-Theo hướng dẫn của Anthropic cho tổ chức có người dùng chưa đủ 18 tuổi. **AI chỉ còn dùng để chấm điểm** (§5.3) — Đề AI đã bỏ (D-35):
-
-- **Nhà cung cấp:** trang `/quyen-rieng-tu` nêu đúng nhà cung cấp AI đang bật (`AI_PROVIDER`) — Google Gemini hoặc Anthropic Claude (`AI_PROVIDER_LABEL`; `fake` ⇒ `Chưa bật`). Lấy từ `GET /public/app-info` (`AppInfoDto`); mục **Liên hệ** hiện `PRIVACY_CONTACT` do quản trị đặt (D-74), chưa đặt ⇒ `Liên hệ quản trị viên nhà trường`.
-- **Công khai AI:** kết quả chấm AI hiện nhãn "Gợi ý của AI — kiểm tra trước khi lưu".
-- **Tuân thủ & minh bạch:** trang công khai `/quyen-rieng-tu` (không cần đăng nhập) nêu dữ liệu nào gửi tới AI (**chỉ ảnh chấm điểm** và danh sách tiêu chí), mục đích, thời gian lưu (điểm: D-08; dữ liệu Ra ngoài: 12 tháng — D-44, không gửi tới AI; Thông báo: 3 tháng — D-68; tài khoản đã xóa: 12 tháng — D-72), và việc tuân thủ quy định bảo vệ dữ liệu cá nhân của Việt Nam; link ở form đăng ký và trang Tài khoản.
-- **Chỉ người được duyệt:** chấm AI yêu cầu tài khoản `ACTIVE` (đã OTP + được duyệt) có quyền `score`.
-- **Kiểm soát nội dung:** AI chỉ trả JSON theo schema; prompt hệ thống có đoạn an toàn cho trẻ em; điểm AI luôn qua người chấm xác nhận trước khi lưu.
-- **Giám sát:** `AiUsage` (`kind=SCORING`) lưu lượt gọi; rate limit §5.3.
-- Đã bỏ cùng Đề AI: nhãn "Đề do AI tạo", nút "Báo câu hỏi sai/không phù hợp", `QuizReport`, `/admin/ai-reports`, trang "Dùng AI an toàn" trong tab Đề AI.
+Hệ thống **không còn gửi dữ liệu tới AI** (D-93). Trang công khai `/quyen-rieng-tu` (không cần đăng nhập) nêu dữ liệu thu thập, mục đích, thời gian lưu (điểm: D-08; dữ liệu Ra ngoài: 12 tháng — D-44; Thông báo: 3 tháng — D-68; tài khoản đã xóa: 12 tháng — D-72) và việc tuân thủ quy định bảo vệ dữ liệu cá nhân của Việt Nam; link ở form đăng ký, trang Tài khoản và chân menu tài khoản (**Quyền riêng tư**). Mục **Liên hệ** hiện `PRIVACY_CONTACT` (D-74), chưa đặt ⇒ `Liên hệ quản trị viên nhà trường`. Ảnh chấm điểm chỉ lưu trong kho file của trường, đọc qua Signed URL.
 
 ### 5.10 Email gửi đi
 
@@ -920,12 +902,12 @@ Theo hướng dẫn của Anthropic cho tổ chức có người dùng chưa đ�
 | `canResubmit(s: {rejectCount:number; lastRejectedAt: Date\|null}, now: Date): {allowed: boolean; retryAt?: Date}`                                                                                                                                    | `account.ts`               | §2.2                                                                                                                                                                                                              |
 | `deletedAccountPurgeCutoff(now): Date`, `DELETED_ACCOUNT_RETENTION_MONTHS = 12`                                                                                                                                                                      | `account.ts`               | 00:00 VN cùng ngày lịch lùi 12 tháng (29/2 ⇒ ngày cuối tháng) — mốc xóa hẳn tài khoản đã xóa (D-72)                                                                                                               |
 | `forgotPasswordSchema`, `resetPasswordSchema`, `changePasswordSchema`, `registerSchema` (có `acceptPrivacy`), `RegisterRequest`                                                                                                                      | `schemas/auth.ts`          | §5.1 (D-69, D-73)                                                                                                                                                                                                 |
-| `AI_PROVIDERS`, `AI_PROVIDER_LABEL`, `AppInfoDto`, `PRIVACY_PATH`                                                                                                                                                                                    | `privacy.ts`               | trang Quyền riêng tư (§5.11)                                                                                                                                                                                      |
+| `AppInfoDto`, `PRIVACY_PATH`                                                                                                                                                                                                                         | `privacy.ts`               | trang Quyền riêng tư (§5.11)                                                                                                                                                                                      |
 | `computeCapabilities(i): Capabilities`                                                                                                                                                                                                               | `permissions.ts`           | §2.3                                                                                                                                                                                                              |
-| `roundHalf(n: number): number`                                                                                                                                                                                                                       | `scoring.ts`               | `Math.round(n*2)/2`                                                                                                                                                                                               |
-| `isValidScore(score: number, max: number): boolean`                                                                                                                                                                                                  | `scoring.ts`               | hữu hạn, `0 ≤ s ≤ max`, `s*2` nguyên                                                                                                                                                                              |
-| `isValidMaxScore(max: number): boolean`                                                                                                                                                                                                              | `scoring.ts`               | `0 < max ≤ 100`, `max*2` nguyên                                                                                                                                                                                   |
-| `normalizeAiItems(criteria, items): NormalizedItem[]`                                                                                                                                                                                                | `scoring.ts`               | §5.3                                                                                                                                                                                                              |
+| `criterionScore(maxScore, details)`, `rawDeduction(details)`                                                                                                                                                                                         | `deduction.ts`             | `score = max(0, max − Σ points×quantity − extra)`; `deduction = min(max, trừ thô)` (§5.2)                                                                                                                         |
+| `isValidLevelPoints`, `isQuarter`, `schoolLevelOf(tên lớp)`                                                                                                                                                                                          | `deduction.ts`             | điểm trừ mức > 0, ≤ 100, bội số 0,25; khối THCS/THPT/OTHER (D-96)                                                                                                                                                 |
+| `isValidScore(score: number, max: number): boolean`                                                                                                                                                                                                  | `scoring.ts`               | hữu hạn, `0 ≤ s ≤ max`, bội số 0,25 (điểm mới khi xem lại)                                                                                                                                                        |
+| `isValidMaxScore(max: number): boolean`                                                                                                                                                                                                              | `deduction.ts`             | `0 < max ≤ 100`, `max*4` nguyên                                                                                                                                                                                   |
 | `vnDayKey(d: Date): string`                                                                                                                                                                                                                          | `time.ts`                  | `YYYY-MM-DD` theo VN                                                                                                                                                                                              |
 | `weekStartOf(dayKey: string): string`                                                                                                                                                                                                                | `time.ts`                  | Thứ 2 của tuần chứa ngày                                                                                                                                                                                          |
 | `weekRangeUtc(weekStart: string): {from: Date; to: Date}`                                                                                                                                                                                            | `time.ts`                  | `[T2 00:00 VN, T2 sau 00:00 VN)`                                                                                                                                                                                  |
@@ -965,28 +947,27 @@ Theo hướng dẫn của Anthropic cho tổ chức có người dùng chưa đ�
 - **Mọi chức năng có trên cả 3 thiết bị** (kể cả chấm điểm trên Desktop: `Upload` chọn file thay camera; mobile có `capture="environment"`).
 - Theme: `ConfigProvider` locale `vi_VN`, `dayjs` locale `vi`, màu chủ đạo đỏ cờ (`colorPrimary: '#c8102e'`).
 
-| Màn                                            | Thành phần antd chính                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Đăng nhập / Đăng ký / Xác nhận email           | `Form`, `Input.Password`, `Radio.Group` (vai trò), `Select` (lớp, chỉ khi HS), `Checkbox` "Tôi đã đọc và đồng ý với Chính sách quyền riêng tư" (bắt buộc, link `/quyen-rieng-tu` — D-73), `Input.OTP` (6 ô), nút "Gửi lại mã (60s)"; Đăng nhập có link `Quên mật khẩu?`                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Quên mật khẩu (`/quen-mat-khau`)               | 2 bước: nhập email → `Input.OTP` + mật khẩu mới; xong ⇒ về Đăng nhập (D-69)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Chờ duyệt                                      | `Result`/`Card`, `Tag` trạng thái, `Collapse` sửa họ tên, `Button` Gửi duyệt lại (đếm ngược khi khóa), bật thông báo thiết bị (`PushToggle` — D-54, ẩn khi tài khoản đã xóa), Đăng xuất                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Chấm điểm                                      | `Segmented` 3 tab, `Input.Search`, `List` đối tượng + `Badge` số lượt hôm nay/"chưa"; `Drawer` chấm: `Upload` 1–4 ảnh (xem lớn `Image.PreviewGroup`, xóa), `Checkbox` Nhắc nhở, nút Phân tích/Lưu nhắc nhở/Bỏ qua chấm (`Popconfirm`)/Lưu, bảng sửa điểm `InputNumber step=0.5` + ghi chú; `UndoBar` (`message`/`notification` 10 giây có nút Hoàn tác); Lịch sử: `DatePicker picker="week"` + `Tabs` 4 tab                                                                                                                                                                                                                                                                                      |
-| Kết quả                                        | HS/Cờ đỏ/Lớp trưởng: lớp mình; GVCN: lớp CN (`Select` lớp khi chủ nhiệm nhiều lớp). `WeekPicker` + `Tabs` 4 tab; `ResponsiveList` dòng điểm (`Tag` Nhắc nhở, Đã sửa qua xem lại, trạng thái đề nghị; cột Người chấm chỉ khi người xem là GV — D-53); `Drawer` chi tiết: ảnh, đề nghị của dòng (người gửi "GVCN"/"Lớp trưởng" — kèm tên với GV, lý do, ảnh bằng chứng, kết quả, người xử lý với GV), nút **Rút đề nghị** (người gửi / GVCN). **Lớp trưởng, GVCN:** form gửi đề nghị (lý do + 1 ảnh) hoặc `Alert` lý do không gửi được ("Dòng này đã có đề nghị, do … gửi lúc HH:mm", hết tuần chấm, Nhắc nhở, điểm tối đa, đã được xem lại). HS thường, Cờ đỏ: không có nút gửi                   |
-| Xem lại                                        | GV phụ trách nề nếp, `ADMIN`: `Tabs` Đang mở (`Badge`) / Đã xử lý; `Tag` đỏ `Quá hạn` (cũ nhất trên cùng); cột lớp, người gửi (tên + GVCN/Lớp trưởng); chi tiết: ảnh gốc + bằng chứng, `InputNumber` điểm mới, ghi chú, Chấp nhận/Từ chối. Hiệu trưởng/Phó HT: cùng màn, chỉ xem (`Alert`, không có nút)                                                                                                                                                                                                                                                                                                                                                                                         |
-| Quản lý                                        | `Tabs`: Duyệt · Tiêu chí (`Segmented` 3 tab + CRUD) · Tổ (bảng + nút **Nhập Excel** từng màn: tải mẫu → `Upload` → xem trước → Nhập — D-90; Phòng và Khu vực nay ở Quản lý nề nếp › `/ne-nep/phong-khu-vuc`, D-89) · Cờ đỏ (`Select showSearch` HS + `Switch`) · Nề nếp (`Select showSearch` GV + `Switch` "Phụ trách nề nếp"; `Alert` cảnh báo khi chưa có GV phụ trách nề nếp — D-49) · Tài khoản (đổi vai trò có thêm **Bảo vệ**, bộ lọc vai trò có Bảo vệ — D-39; nút **Đặt lại mật khẩu** hiện mật khẩu tạm một lần — D-69)                                                                                                                                                                 |
-| Lớp                                            | CRUD, `Select` GVCN, cột sĩ số, `Modal.confirm` cảnh báo với số liệu impact; bộ lọc "Lớp đã xóa" + nút Mở lại lớp                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Tổ của tôi (Tổ trưởng)                         | Danh sách thành viên (`Tag` Tổ trưởng), `Select showSearch` thêm GV (GV ở Tổ khác bị `disabled` kèm tên Tổ), nút bỏ khỏi Tổ (`Popconfirm`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Báo cáo                                        | `Select` tuần (tuần trước + các tuần giao tháng; mở sẵn tuần trước), bảng xếp hạng, nút Xuất Excel                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Học vụ                                         | `Tabs` theo quyền — Lịch · Ra ngoài · Thông báo (mobile: `Segmented`). **Lịch:** `Select` lớp (HS cố định lớp mình), lưới 6×(5+4) ô "Môn — GV" (mobile: chọn Thứ rồi danh sách tiết); Admin bấm `Sửa lịch` (màn ≥ md) ⇒ lưới kiểu bảng tính: chọn ô, gõ/sửa, Delete xóa, Ctrl+V dán vùng ô từ Excel/Google Sheets, ô lỗi viền đỏ, `Lưu`/`Hủy`; GV/HS chỉ xem. **Thông báo:** `Badge` chưa đọc, ghim, ưu tiên màu; GV/Admin có nút Tạo (phạm vi: 1 lớp; "Cả trường" chỉ Admin)                                                                                                                                                                                                                    |
-| Ra ngoài — HS / Cờ đỏ                          | `List` "Đơn của tôi" (`Tag` trạng thái theo `LEAVE_STATE_LABEL`; Quá giờ chưa về đỏ, đứng đầu; "Về muộn X phút" cam); nút **Xin ra ngoài** → `Drawer` (mobile toàn màn): Lý do (`Input.TextArea` ≤ 500), Giờ đi + Giờ về dự kiến (`DatePicker showTime`, bước 5 phút, kiểm `validateLeaveTimes` ngay trên form); nút Hủy (`Popconfirm`) khi Chờ duyệt                                                                                                                                                                                                                                                                                                                                            |
-| Ra ngoài — Lớp trưởng                          | Như HS; form có `Select` "Cho" (mặc định "Bản thân", danh sách bạn cùng lớp từ `/leave-requests/students`); `Segmented` "Đơn của tôi / Đơn tôi tạo"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Ra ngoài — GVCN / Admin                        | `Segmented`: **Chờ duyệt** (`Badge` số) · **Đang ở ngoài** (Quá giờ chưa về đỏ trên cùng, "Quá giờ X phút") · **Cổng** (giống màn Bảo vệ, chỉ lớp CN với GVCN) · **Lịch sử** (lọc ngày, trạng thái, `Select` lớp với Admin). Mỗi dòng: HS, lớp, lý do, giờ đi/về dự kiến & thật, người tạo/duyệt/bấm cổng; nút Duyệt / Từ chối (`Modal` ghi chú bắt buộc) / Thu hồi / Đã về (có thể chọn giờ thật) / **Đã biết** (bản ghi `Tag` "Không có đơn"); nút **Tạo đơn cho HS** (`Select showSearch` HS)                                                                                                                                                                                                 |
-| Ra ngoài — Bảo vệ (màn cổng, **mobile-first**) | Một màn duy nhất, dùng một tay: ô tìm kiếm lớn (tên HS / lớp) cố định trên cùng; nhóm **Quá giờ chưa về** (thẻ viền đỏ) → **Đang ở ngoài** (nút lớn **Đã về**) → **Được phép ra hôm nay** (nút lớn **Đã ra**; đơn chưa tới giờ hiện mờ kèm giờ được ra); mỗi thẻ: họ tên (chữ lớn), lớp, giờ đi/về dự kiến, người duyệt, `Tag` "Không có đơn"; nút nổi **Ra ngoài không có đơn** → `Drawer` toàn màn: tìm HS, lý do, giờ về dự kiến (mặc định +1 giờ). Nút cao ≥ 48 px, chữ ≥ 16 px; sau mỗi lần bấm hiện `UndoBar` 10 giây (API cho hoàn tác trong 5 phút); tự làm mới 30 giây/lần và khi quay lại tab (TanStack Query `refetchInterval` + `refetchOnWindowFocus`). Không hiện lý do đơn (D-43) |
-| Tài khoản                                      | Menu icon người ở góc phải thanh trên (D-91): Xem thông tin cá nhân, Thay đổi thông tin cá nhân (họ tên, thông báo đẩy, Chấm tự động), **Đổi mật khẩu**, Xóa tài khoản (`Modal` nhập mật khẩu), Đăng xuất; chân menu link **Quyền riêng tư & AI**. Không còn Đổi lớp (D-88)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Màn                                            | Thành phần antd chính                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đăng nhập / Đăng ký / Xác nhận email           | `Form`, `Input.Password`, `Radio.Group` (vai trò), `Select` (lớp, chỉ khi HS), `Checkbox` "Tôi đã đọc và đồng ý với Chính sách quyền riêng tư" (bắt buộc, link `/quyen-rieng-tu` — D-73), `Input.OTP` (6 ô), nút "Gửi lại mã (60s)"; Đăng nhập có link `Quên mật khẩu?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Quên mật khẩu (`/quen-mat-khau`)               | 2 bước: nhập email → `Input.OTP` + mật khẩu mới; xong ⇒ về Đăng nhập (D-69)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Chờ duyệt                                      | `Result`/`Card`, `Tag` trạng thái, `Collapse` sửa họ tên, `Button` Gửi duyệt lại (đếm ngược khi khóa), bật thông báo thiết bị (`PushToggle` — D-54, ẩn khi tài khoản đã xóa), Đăng xuất                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Chấm điểm                                      | `Segmented` theo **Nội dung chấm** (`?tab=<categoryId>`), `Input.Search`, `List` đối tượng + `Tag` số lượt hôm nay/"chưa"; `Drawer` **phiếu trừ điểm**: nút **Xem tiêu chí** (`CriteriaSheet`: bảng TT/Tiêu chí/Điểm tối đa/Nội dung vi phạm/Mức trừ, in được), mỗi tiêu chí một khối "đã trừ X / max" với từng mức có `InputNumber` −/+ (0..99) và dòng **Phát sinh** (0,25..10 + lý do), chân drawer **Tổng trừ**, `PhotoPicker` 1..3 ảnh (bắt buộc khi có trừ), nút **Lưu phiếu** / **Không vi phạm – Lưu**, **Nhắc nhở**, Bỏ qua chấm (`Popconfirm`); `UndoBar` (10 giây, Hoàn tác); Lịch sử: `DatePicker picker="week"` + lọc Nội dung. Số điểm/xếp hạng dùng `AnimatedNumber`/`StaggerRows` (GSAP tải chậm, tôn trọng `prefers-reduced-motion`, D-98) |
+| Kết quả                                        | HS/Cờ đỏ/Lớp trưởng: lớp mình; GVCN: lớp CN (`Select` lớp khi chủ nhiệm nhiều lớp). `WeekPicker` + `Tabs` 4 tab; `ResponsiveList` dòng điểm (`Tag` Nhắc nhở, Đã sửa qua xem lại, trạng thái đề nghị; cột Người chấm chỉ khi người xem là GV — D-53); `Drawer` chi tiết: ảnh, đề nghị của dòng (người gửi "GVCN"/"Lớp trưởng" — kèm tên với GV, lý do, ảnh bằng chứng, kết quả, người xử lý với GV), nút **Rút đề nghị** (người gửi / GVCN). **Lớp trưởng, GVCN:** form gửi đề nghị (lý do + 1 ảnh) hoặc `Alert` lý do không gửi được ("Dòng này đã có đề nghị, do … gửi lúc HH:mm", hết tuần chấm, Nhắc nhở, điểm tối đa, đã được xem lại). HS thường, Cờ đỏ: không có nút gửi                                                                              |
+| Xem lại                                        | GV phụ trách nề nếp, `ADMIN`: `Tabs` Đang mở (`Badge`) / Đã xử lý; `Tag` đỏ `Quá hạn` (cũ nhất trên cùng); cột lớp, người gửi (tên + GVCN/Lớp trưởng); chi tiết: ảnh gốc + bằng chứng, `InputNumber` điểm mới, ghi chú, Chấp nhận/Từ chối. Hiệu trưởng/Phó HT: cùng màn, chỉ xem (`Alert`, không có nút)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Quản lý tài khoản                              | `Tabs`: Duyệt tài khoản · Danh sách tài khoản (D-99). Nút **Nhập Excel** từng màn: tải mẫu → `Upload` → xem trước → Nhập — D-90. Nhóm Quản lý nề nếp: Cờ đỏ (`Select showSearch` HS + `Switch`) · GV nề nếp (`Select showSearch` GV + `Switch` "Phụ trách nề nếp"; `Alert` cảnh báo khi chưa có GV phụ trách nề nếp — D-49) · Danh sách tài khoản (đổi vai trò có thêm **Bảo vệ**, bộ lọc vai trò có Bảo vệ — D-39; nút **Đặt lại mật khẩu** hiện mật khẩu tạm một lần — D-69)                                                                                                                                                                                                                                                                              |
+| Lớp                                            | CRUD, `Select` GVCN, cột sĩ số, `Modal.confirm` cảnh báo với số liệu impact; bộ lọc "Lớp đã xóa" + nút Mở lại lớp                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Báo cáo                                        | `Select` tuần (tuần trước + các tuần giao tháng; mở sẵn tuần trước), bảng xếp hạng, nút Xuất Excel                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Học vụ                                         | `Tabs` theo quyền — Lịch · Ra ngoài · Thông báo (mobile: `Segmented`). **Lịch:** `Select` lớp (HS cố định lớp mình), lưới 6×(5+4) ô "Môn — GV" (mobile: chọn Thứ rồi danh sách tiết); Admin bấm `Sửa lịch` (màn ≥ md) ⇒ lưới kiểu bảng tính: chọn ô, gõ/sửa, Delete xóa, Ctrl+V dán vùng ô từ Excel/Google Sheets, ô lỗi viền đỏ, `Lưu`/`Hủy`; GV/HS chỉ xem. **Thông báo:** `Badge` chưa đọc, ghim, ưu tiên màu; GV/Admin có nút Tạo (phạm vi: 1 lớp; "Cả trường" chỉ Admin)                                                                                                                                                                                                                                                                               |
+| Ra ngoài — HS / Cờ đỏ                          | `List` "Đơn của tôi" (`Tag` trạng thái theo `LEAVE_STATE_LABEL`; Quá giờ chưa về đỏ, đứng đầu; "Về muộn X phút" cam); nút **Xin ra ngoài** → `Drawer` (mobile toàn màn): Lý do (`Input.TextArea` ≤ 500), Giờ đi + Giờ về dự kiến (`DatePicker showTime`, bước 5 phút, kiểm `validateLeaveTimes` ngay trên form); nút Hủy (`Popconfirm`) khi Chờ duyệt                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Ra ngoài — Lớp trưởng                          | Như HS; form có `Select` "Cho" (mặc định "Bản thân", danh sách bạn cùng lớp từ `/leave-requests/students`); `Segmented` "Đơn của tôi / Đơn tôi tạo"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Ra ngoài — GVCN / Admin                        | `Segmented`: **Chờ duyệt** (`Badge` số) · **Đang ở ngoài** (Quá giờ chưa về đỏ trên cùng, "Quá giờ X phút") · **Cổng** (giống màn Bảo vệ, chỉ lớp CN với GVCN) · **Lịch sử** (lọc ngày, trạng thái, `Select` lớp với Admin). Mỗi dòng: HS, lớp, lý do, giờ đi/về dự kiến & thật, người tạo/duyệt/bấm cổng; nút Duyệt / Từ chối (`Modal` ghi chú bắt buộc) / Thu hồi / Đã về (có thể chọn giờ thật) / **Đã biết** (bản ghi `Tag` "Không có đơn"); nút **Tạo đơn cho HS** (`Select showSearch` HS)                                                                                                                                                                                                                                                            |
+| Ra ngoài — Bảo vệ (màn cổng, **mobile-first**) | Một màn duy nhất, dùng một tay: ô tìm kiếm lớn (tên HS / lớp) cố định trên cùng; nhóm **Quá giờ chưa về** (thẻ viền đỏ) → **Đang ở ngoài** (nút lớn **Đã về**) → **Được phép ra hôm nay** (nút lớn **Đã ra**; đơn chưa tới giờ hiện mờ kèm giờ được ra); mỗi thẻ: họ tên (chữ lớn), lớp, giờ đi/về dự kiến, người duyệt, `Tag` "Không có đơn"; nút nổi **Ra ngoài không có đơn** → `Drawer` toàn màn: tìm HS, lý do, giờ về dự kiến (mặc định +1 giờ). Nút cao ≥ 48 px, chữ ≥ 16 px; sau mỗi lần bấm hiện `UndoBar` 10 giây (API cho hoàn tác trong 5 phút); tự làm mới 30 giây/lần và khi quay lại tab (TanStack Query `refetchInterval` + `refetchOnWindowFocus`). Không hiện lý do đơn (D-43)                                                            |
+| Tài khoản                                      | Menu icon người ở góc phải thanh trên (D-91): Xem thông tin cá nhân, Thay đổi thông tin cá nhân (họ tên, thông báo đẩy), **Đổi mật khẩu**, Xóa tài khoản (`Modal` nhập mật khẩu), Đăng xuất; chân menu link **Quyền riêng tư**. Không còn Đổi lớp (D-88)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 **Khuôn màn danh sách (D-84, D-85, D-87):** mọi màn danh sách dùng `SearchPanel` (`Điều kiện tìm kiếm`, nút **Nhập lại** / **Tìm kiếm**, bộ lọc chỉ áp dụng khi bấm; thu gọn mặc định trên điện thoại) + `ResultPanel` (`Kết quả tìm kiếm`, nút **Thêm mới** / **Xuất Excel**) + `DataTable` (cột STT, cột Thao tác bằng biểu tượng có `aria-label`, phân trang `Tổng số dòng N`, 10/15/20/50 dòng, mặc định 15, ô nhảy trang) + `FormModal` cho Thêm/Sửa. Màn rộng ≥ 992 px: thân bảng `.ant-table-body` cuộn riêng, tiêu đề dính; 768–991 px: bảng cuộn ngang, cột STT/Thao tác ghim; < 768 px: **thẻ** (`Card`) + cùng phân trang. Bộ lọc nằm trên URL (`useTableState`).
 
-**Endpoint mới:** các endpoint danh sách nhận `page`, `pageSize` và bộ lọc, trả `{ items, total }`; mỗi màn có `GET …/export` (đúng bộ lọc đang áp dụng, tối đa 10.000 dòng, `export_too_large` nếu quá): `/admin/users/export`, `/approvals/users/export`, `/approvals/class-changes/export`, `/classes/list/export`, `/criteria/list/export`, `/departments/list/export`, `/departments/mine/members/export`, `/rooms/list/export`, `/areas/list/export`, `/admin/students/red-flags/export`, `/admin/discipline-teachers/list/export`, `/announcements/export`, `/discipline/scores/export` (Tổng kết → Chi tiết điểm), `/reports/weekly/export` (Xếp hạng tuần), cùng các export của Xem lại, Lịch sử chấm và Ra ngoài.
+**Endpoint mới:** các endpoint danh sách nhận `page`, `pageSize` và bộ lọc, trả `{ items, total }`; mỗi màn có `GET …/export` (đúng bộ lọc đang áp dụng, tối đa 10.000 dòng, `export_too_large` nếu quá): `/admin/users/export`, `/approvals/users/export`, `/classes/list/export`, `/scoring-categories/export` (xem route thực tế), `/admin/students/red-flags/export`, `/admin/discipline-teachers/list/export`, `/announcements/export`, `/discipline/scores/export` (Tổng kết → Chi tiết điểm), `/reports/weekly/export` (Xếp hạng tuần), cùng các export của Xem lại, Lịch sử chấm và Ra ngoài.
 
 mọi danh sách/trang tải dữ liệu có đủ 3 trạng thái — đang tải (`Skeleton`), rỗng (câu riêng theo ngữ cảnh), lỗi (`Không tải được dữ liệu` + nút `Thử lại`); mất mạng ⇒ thanh vàng `Mất kết nối mạng — các thao tác chưa được lưu. Hãy thử lại khi có mạng.` và không xếp hàng gửi sau (D-71); mất phiên ở bất kỳ request nào ⇒ về Đăng nhập kèm thông điệp; link `Bỏ qua, tới nội dung chính` đầu trang.
 
@@ -994,17 +975,17 @@ mọi danh sách/trang tải dữ liệu có đủ 3 trạng thái — đang t�
 
 ## 8. Bảo mật & vận hành
 
-- Không bao giờ trả `passwordHash`, `codeHash`, `tokenHash`; email người khác chỉ Admin/Tổ trưởng (Tổ mình) thấy.
+- Không bao giờ trả `passwordHash`, `codeHash`, `tokenHash`; email người khác chỉ Admin thấy.
 - Dữ liệu Ra ngoài là dữ liệu cá nhân của HS chưa đủ 18 tuổi: chỉ trả theo phạm vi §5.8; Bảo vệ nhận dữ liệu tối thiểu (không lý do, không email — D-43); lưu 12 tháng (D-44).
 - `@fastify/helmet` — phản hồi API: CSP `default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` (CSP cho trang web đặt ở reverse proxy). `TRUST_PROXY` (mặc định `false`; triển khai đặt `true`) quyết định `request.ip` dùng cho rate limit (§5.1). Mọi route ghi dữ liệu thiếu `X-App` ⇒ `403 csrf_header_missing`. CORS tắt (web và API cùng origin qua reverse proxy; dev dùng Vite proxy).
 - Upload: kiểm tra MIME bằng magic bytes cho ảnh (JPEG/PNG/WebP); tên file slug hóa.
 - Log: pino (mặc định Fastify), không log body chứa ảnh/mật khẩu/OTP.
-- Biến môi trường (`apps/api/.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST`, `APP_ORIGIN`, `SESSION_COOKIE_SECURE`, `OTP_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `STORAGE_DIR` (dev mặc định `./.data/files`), `FILE_URL_SECRET` (≥ 32 ký tự), `AI_PROVIDER` (`gemini` \| `claude` \| `fake`, mặc định `fake`), `GEMINI_API_KEY` + `GEMINI_MODEL` (khi `gemini`), `ANTHROPIC_API_KEY` + `ANTHROPIC_MODEL` (khi `claude`), `ANTHROPIC_MODEL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `SEED_PRINCIPAL_EMAIL`, `SEED_PRINCIPAL_PASSWORD`, `SEED_PRINCIPAL_NAME`, `SEED_DEMO_CLASSES`.
-- **Ràng buộc khi `NODE_ENV=production`:** `SESSION_COOKIE_SECURE=true`; có `SMTP_HOST`; `OTP_SECRET` và `FILE_URL_SECRET` ≥ 32 ký tự và không chứa `dev`/`test`/`change-me`; **không** có `MAIL_OUTBOX_DIR`; `db:seed-demo` từ chối chạy (D-75); cảnh báo khi khởi động nếu `AI_PROVIDER` là `gemini` hoặc `fake`.
+- Biến môi trường (`apps/api/.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST`, `APP_ORIGIN`, `SESSION_COOKIE_SECURE`, `OTP_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `STORAGE_DIR` (dev mặc định `./.data/files`), `FILE_URL_SECRET` (≥ 32 ký tự), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `SEED_PRINCIPAL_EMAIL`, `SEED_PRINCIPAL_PASSWORD`, `SEED_PRINCIPAL_NAME`, `SEED_DEMO_CLASSES`.
+- **Ràng buộc khi `NODE_ENV=production`:** `SESSION_COOKIE_SECURE=true`; có `SMTP_HOST`; `OTP_SECRET` và `FILE_URL_SECRET` ≥ 32 ký tự và không chứa `dev`/`test`/`change-me`; **không** có `MAIL_OUTBOX_DIR`; `db:seed-demo` từ chối chạy (D-75).
 - Biến mới: `TRUST_PROXY`, `MAIL_OUTBOX_DIR` (chỉ e2e — ghi thư ra file để đọc mã OTP; bị từ chối ở production), `PRIVACY_CONTACT` (D-74), `SEED_DEMO_PASSWORD`, `E2E_DATABASE_URL` / `E2E_API_PORT` / `E2E_WEB_PORT` (e2e).
-- **Tối thiểu hóa dữ liệu (HS chưa đủ 18 tuổi):** email người khác chỉ Admin/Tổ trưởng (Tổ mình) thấy; HS không thấy email người khác; Bảo vệ không nhận lý do/ghi chú duyệt/email.
+- **Tối thiểu hóa dữ liệu (HS chưa đủ 18 tuổi):** email người khác chỉ Admin thấy; HS không thấy email người khác; Bảo vệ không nhận lý do/ghi chú duyệt/email. **Hồ sơ học sinh** (CCCD, SĐT, ngày sinh, dân tộc) chỉ GVCN lớp đó, Admin-level và chính học sinh xem được (D-106).
 - Job nền (`croner`) chạy trong tiến trình API — chỉ chạy **một** tiến trình API (nếu sau này chạy nhiều bản sao thì phải tách job ra).
-- Triển khai: Docker Compose production (postgres, api, web = nginx phục vụ static + proxy `/api`), kho file là volume gắn vào container `api` (thư mục trên máy chủ), Caddy cho TLS; sao lưu `pg_dump` + thư mục kho file hằng ngày.
+- Triển khai (D-112..D-115): Docker Compose production (`docker-compose.prod.yml`: `postgres` 17, `api` Node, `web` = Caddy phục vụ static + reverse proxy `/api` + HTTPS Let's Encrypt tự gia hạn), kho file là volume gắn vào container `api`; sao lưu hằng đêm `pg_dump` + thư mục kho file (`deploy/backup.sh`, giữ 14 bản), cập nhật bằng `deploy/deploy.ps1` (xem `docs/DEPLOY.md`).
 
 ## 9. Chiến lược kiểm thử
 

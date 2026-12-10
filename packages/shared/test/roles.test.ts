@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Role, isAdminRole, isGuardRole, ROLE_LABEL } from '../src'
+import { Role, isAdminRole, isGuardRole, isTeacherRole, ROLE_LABEL } from '../src'
 
 describe('isAdminRole', () => {
   it('chỉ Quản trị viên, Hiệu trưởng và Phó hiệu trưởng là quản lý', () => {
@@ -17,6 +17,7 @@ describe('ROLE_LABEL', () => {
     expect(ROLE_LABEL).toEqual({
       STUDENT: 'Học sinh',
       TEACHER: 'Giáo viên',
+      HOMEROOM_TEACHER: 'Giáo viên chủ nhiệm',
       VICE_PRINCIPAL: 'Phó hiệu trưởng',
       PRINCIPAL: 'Hiệu trưởng',
       ADMIN: 'Quản trị viên',
@@ -29,5 +30,14 @@ describe('isGuardRole', () => {
   it('chỉ GUARD', () => {
     expect(isGuardRole('GUARD')).toBe(true)
     expect(isGuardRole('TEACHER')).toBe(false)
+  })
+})
+
+describe('isTeacherRole', () => {
+  it('Giáo viên và GVCN đều là giáo viên', () => {
+    expect(isTeacherRole('TEACHER')).toBe(true)
+    expect(isTeacherRole('HOMEROOM_TEACHER')).toBe(true)
+    expect(isTeacherRole('STUDENT')).toBe(false)
+    expect(isTeacherRole('ADMIN')).toBe(false)
   })
 })

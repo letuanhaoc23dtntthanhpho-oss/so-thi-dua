@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { RegisterInput } from '@sotd/shared'
 import { prismaOf } from './app'
-import { DEFAULT_PASSWORD } from './factories'
+import { DEFAULT_PASSWORD, sampleProfile } from './factories'
 
 const H = { 'x-app': 'sotd' }
 
@@ -37,6 +37,7 @@ export async function registerAndLogin(
       email: `r-${randomUUID()}@test.vn`,
       password: DEFAULT_PASSWORD,
       acceptPrivacy: true,
+      ...(role === 'STUDENT' ? { profile: sampleProfile() } : {}),
       ...input
     }
   })

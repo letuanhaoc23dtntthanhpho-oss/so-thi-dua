@@ -17,7 +17,6 @@ export function makeMe(overrides: DeepPartial<MeResponse> = {}): MeResponse {
     isDisciplineTeacher: false,
     classId: 'c1',
     className: '10A1',
-    autoScore: true,
     rejectCount: 0,
     lastRejectedAt: null,
     emailVerifiedAt: '2026-12-09T01:00:00Z',
@@ -26,7 +25,6 @@ export function makeMe(overrides: DeepPartial<MeResponse> = {}): MeResponse {
   }
   const homeroomClasses =
     (overrides.homeroomClasses as MeResponse['homeroomClasses'] | undefined) ?? []
-  const department = (overrides.department as MeResponse['department'] | undefined) ?? null
   return {
     user,
     capabilities: {
@@ -35,12 +33,10 @@ export function makeMe(overrides: DeepPartial<MeResponse> = {}): MeResponse {
         isRedFlag: user.isRedFlag,
         isDisciplineTeacher: user.isDisciplineTeacher,
         homeroomClassIds: homeroomClasses.map((c) => c.id),
-        leadDepartmentId: null,
         monitorClassId: null
       }),
       ...overrides.capabilities
     },
-    homeroomClasses,
-    department
+    homeroomClasses
   }
 }

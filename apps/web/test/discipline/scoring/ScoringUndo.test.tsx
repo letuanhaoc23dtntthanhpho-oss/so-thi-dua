@@ -31,6 +31,18 @@ it('UndoBar sau khi lưu; Hoàn tác gửi evaluationIds và báo kết quả', 
   setViewport(1440)
   let body: unknown
   server.use(
+    http.get('*/api/v1/scoring/categories', () =>
+      HttpResponse.json([
+        {
+          id: 'c1',
+          name: 'Nội vụ',
+          targetKind: 'CUSTOM',
+          sortOrder: 0,
+          targetCount: 0,
+          criterionCount: 0
+        }
+      ])
+    ),
     http.get('*/api/v1/scoring/targets', () => HttpResponse.json([])),
     http.post('*/api/v1/scoring/undo', async ({ request }) => {
       body = await request.json()

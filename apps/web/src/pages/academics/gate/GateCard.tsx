@@ -1,4 +1,4 @@
-import { Button, Card, Space, Typography } from 'antd'
+﻿import { Button, Card, ConfigProvider, Space, Typography, theme } from 'antd'
 import { LEAVE_EARLY_EXIT_MS, type LeaveDto } from '@sotd/shared'
 import { formatVnShort, formatVnTime } from '../../../lib/format'
 import { LeaveStateTag } from '../leave/LeaveStateTag'
@@ -11,6 +11,7 @@ export interface GateCardProps {
 }
 
 export function GateCard({ leave, action, busy, onAction }: GateCardProps) {
+  const { token } = theme.useToken()
   const notYet = action === 'out' && !leave.canConfirmOut
   const opensAt = formatVnTime(
     new Date(new Date(leave.plannedOutAt).getTime() - LEAVE_EARLY_EXIT_MS).toISOString()
@@ -42,17 +43,21 @@ export function GateCard({ leave, action, busy, onAction }: GateCardProps) {
         <div>
           <LeaveStateTag leave={leave} />
         </div>
-        <Button
-          block
-          size="large"
-          type="primary"
-          loading={busy}
-          disabled={notYet}
-          onClick={onAction}
-          style={{ minHeight: 48, fontSize: 16 }}
+        <ConfigProvider
+          theme={action === 'return' ? { token: { colorPrimary: token.colorSuccess } } : undefined}
         >
-          {action === 'return' ? 'Đã về' : notYet ? `Được ra từ ${opensAt}` : 'Đã ra'}
-        </Button>
+          <Button
+            block
+            size="large"
+            type="primary"
+            loading={busy}
+            disabled={notYet}
+            onClick={onAction}
+            style={{ minHeight: 48, fontSize: 16 }}
+          >
+            {action === 'return' ? 'Đã về' : notYet ? `Được ra từ ${opensAt}` : 'Đã ra'}
+          </Button>
+        </ConfigProvider>
       </Space>
     </Card>
   )

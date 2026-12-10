@@ -1,9 +1,11 @@
-import type {
-  DisciplineTeacherDto,
-  DisciplineTeacherRowDto,
-  DisciplineTeacherSearchQuery,
-  DisciplineTeacherTableQuery,
-  Paged
+import {
+  TEACHER_ROLES,
+  isTeacherRole,
+  type DisciplineTeacherDto,
+  type DisciplineTeacherRowDto,
+  type DisciplineTeacherSearchQuery,
+  type DisciplineTeacherTableQuery,
+  type Paged
 } from '@sotd/shared'
 import type { PrismaClient } from '../../lib/prisma'
 import { HttpError } from '../../lib/http-error'
@@ -18,14 +20,13 @@ export type DisciplineTeacherService = {
   ): Promise<DisciplineTeacherRowDto[]>
 }
 
-function tableWhere(q: { q?: string; departmentId?: string }) {
+function tableWhere(q: { q?: string }) {
   const term = q.q?.trim()
   return {
-    role: 'TEACHER' as const,
+    role: { in: [...TEACHER_ROLES] },
     status: 'ACTIVE' as const,
     deletedAt: null,
     isDisciplineTeacher: true,
-    ...(q.departmentId ? { departmentId: q.departmentId } : {}),
     ...(term
       ? {
           OR: [
@@ -42,8 +43,7 @@ const ORDER = [{ fullName: 'asc' }, { id: 'asc' }] as const
 const toRow = (u: Row): DisciplineTeacherRowDto => ({
   id: u.id,
   fullName: u.fullName,
-  email: u.email,
-  departmentName: u.department?.name ?? null
+  email: u.email
 })
 
 const select = {
@@ -53,8 +53,7 @@ const select = {
   deletedAt: true,
   fullName: true,
   email: true,
-  isDisciplineTeacher: true,
-  department: { select: { id: true, name: true } }
+  isDisciplineTeacher: true
 } as const
 
 type Row = {
@@ -62,14 +61,12 @@ type Row = {
   fullName: string
   email: string
   isDisciplineTeacher: boolean
-  department: { id: string; name: string } | null
 }
 
 const toDto = (u: Row): DisciplineTeacherDto => ({
   id: u.id,
   fullName: u.fullName,
   email: u.email,
-  department: u.department,
   isDisciplineTeacher: u.isDisciplineTeacher
 })
 
@@ -85,7 +82,7 @@ export function createDisciplineTeacherService(deps: {
       const term = q.q?.trim()
       const rows = await prisma.user.findMany({
         where: {
-          role: 'TEACHER',
+          role: { in: [...TEACHER_ROLES] },
           status: 'ACTIVE',
           deletedAt: null,
           ...(q.flagged === 'true' ? { isDisciplineTeacher: true } : {}),
@@ -123,11 +120,11 @@ export function createDisciplineTeacherService(deps: {
     async setFlag(id, value) {
       const user = await prisma.user.findUnique({ where: { id }, select })
       if (!user) throw new HttpError(404, 'not_found', 'Không tìm thấy tài khoản')
-      if (user.role !== 'TEACHER' || user.status !== 'ACTIVE' || user.deletedAt !== null) {
+      if (!isTeacherRole(user.role) || user.status !== 'ACTIVE' || user.deletedAt !== null) {
         throw new HttpError(400, 'not_active_teacher', NOT_ACTIVE_TEACHER)
       }
       const res = await prisma.user.updateMany({
-        where: { id, role: 'TEACHER', status: 'ACTIVE', deletedAt: null },
+        where: { id, role: { in: [...TEACHER_ROLES] }, status: 'ACTIVE', deletedAt: null },
         data: { isDisciplineTeacher: value }
       })
       if (res.count === 0) throw new HttpError(400, 'not_active_teacher', NOT_ACTIVE_TEACHER)

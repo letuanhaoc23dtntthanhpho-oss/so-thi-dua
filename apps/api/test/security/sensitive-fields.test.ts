@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { createTestApp } from '../helpers/app'
 import { resetDb } from '../helpers/db'
+import { sampleProfile } from '../helpers/factories'
 import { ACCESS } from './access-table'
 import {
   ACTOR_KEYS,
@@ -107,13 +108,12 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
           ) {
             problems.push(`${tag}: giá trị giống hash tại ${h.path}`)
           }
-          // Email người khác: chỉ Quản lý, Tổ trưởng, GVCN (duyệt tài khoản lớp mình) và GV nề nếp (tìm HS để đặt Cờ đỏ, D-81) được thấy.
+          // Email người khác: chỉ Quản lý, GVCN (duyệt tài khoản lớp mình) và GV nề nếp (tìm HS để đặt Cờ đỏ, D-81) được thấy.
           const mayViewEmails =
             k === 'discipline' ||
             k === 'admin' ||
             k === 'principal' ||
             k === 'vice' ||
-            k === 'deptLeader' ||
             k === 'homeroom'
           if (
             h.key === 'email' &&
@@ -143,6 +143,10 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
             if (text.includes(s)) problems.push(`${tag}: Bảo vệ thấy nội dung riêng tư "${s}"`)
           }
         }
+        // Hồ sơ HS (CCCD, SĐT phụ huynh) không xuất hiện ở bất kỳ GET nào khác ngoài route hồ sơ riêng.
+        for (const s of [SENTINELS.nationalId, SENTINELS.parentPhone]) {
+          if (text.includes(s)) problems.push(`${tag}: lộ hồ sơ học sinh "${s}"`)
+        }
         if (isStudent) {
           for (const s of [SENTINELS.scorerName, SENTINELS.resolverName]) {
             if (text.includes(s)) problems.push(`${tag}: HS thấy tên "${s}"`)
@@ -153,8 +157,7 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
           k !== 'principal' &&
           k !== 'vice' &&
           k !== 'homeroom' &&
-          k !== 'discipline' &&
-          k !== 'deptLeader'
+          k !== 'discipline'
         ) {
           if (text.includes(SENTINELS.otherEmail)) problems.push(`${tag}: lộ email người khác`)
         }
@@ -196,7 +199,8 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
       classId: fx.ids.classA,
       email,
       password: 'matkhau123',
-      acceptPrivacy: true
+      acceptPrivacy: true,
+      profile: sampleProfile()
     })
     expect(reg.statusCode).toBe(201)
     const code = mailer.lastCodeFor(email)

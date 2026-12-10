@@ -79,11 +79,3 @@ export function useSetDisciplineTeacher() {
     onSuccess: () => qc.invalidateQueries({ queryKey: DISCIPLINE_TEACHERS_KEY })
   })
 }
-
-export function useDepartmentOptions(enabled: boolean) {
-  return useQuery({
-    queryKey: ['staff', 'department-options'],
-    queryFn: () => apiFetch<{ id: string; name: string }[]>('/departments'),
-    enabled
-  })
-}

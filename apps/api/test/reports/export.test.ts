@@ -1,16 +1,10 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import ExcelJS from 'exceljs'
 import { createTestApp, type TestClock } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import {
-  createAppeal,
-  createArea,
-  createClass,
-  createEvaluation,
-  createRoom
-} from '../helpers/factories'
+import { seedRanking } from '../helpers/ranking-scenario'
 import type { PrismaClient } from '../../src/lib/prisma'
 
 let app: FastifyInstance
@@ -28,50 +22,9 @@ beforeEach(async () => {
   clock.set('2026-12-09T02:00:00Z')
 })
 
-const T = new Date('2026-12-08T01:00:00Z')
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-async function setup() {
-  const ad = await createActor(app, prisma, { role: 'ADMIN' })
-  const co = await createActor(app, prisma, { isRedFlag: true })
-  const nenep = await createActor(app, prisma, { role: 'TEACHER', isDisciplineTeacher: true })
-  const gv = await createActor(app, prisma, { role: 'TEACHER' })
-  const hoa = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Cô Hoa' })
-  const a1 = await createClass(prisma, '10A1', { homeroomTeacherId: hoa.user.id })
-  const c6 = await createClass(prisma, '6A')
-  const a2 = await createClass(prisma, '10A2')
-  await createClass(prisma, '11A')
-  const x9 = await createClass(prisma, '9X', { deletedAt: new Date('2026-12-01T00:00:00Z') })
-  const p101 = await createRoom(prisma, { name: 'P101', classId: a1.id })
-  const p102 = await createRoom(prisma, { name: 'P102', classId: a1.id })
-  const p201 = await createRoom(prisma, { name: 'P201', classId: a2.id })
-  const p900 = await createRoom(prisma, { name: 'P900', classId: x9.id })
-  const p000 = await createRoom(prisma, { name: 'P000' })
-  const kv1 = await createArea(prisma, { name: 'KV1', classId: c6.id })
-  const mk = (x: Parameters<typeof createEvaluation>[1]) =>
-    createEvaluation(prisma, { createdAt: T, ...x })
-  await mk({ tab: 'CLASS', classId: a1.id, score: 3 })
-  const e101 = await mk({ tab: 'DORM', roomId: p101.id, score: 2 })
-  await prisma.evaluation.update({ where: { id: e101.id }, data: { score: 4 } })
-  await createAppeal(prisma, {
-    evaluationId: e101.id,
-    status: 'ACCEPTED',
-    originalScore: 2,
-    newScore: 4,
-    resolvedAt: new Date('2026-12-08T05:00:00Z')
-  })
-  const e201 = await mk({ tab: 'DORM', roomId: p201.id, score: 2 })
-  await createAppeal(prisma, { evaluationId: e201.id, status: 'OPEN' })
-  await mk({ tab: 'DORM', roomId: p900.id, score: 5 })
-  await mk({ tab: 'DORM', roomId: p102.id, score: 5, createdAt: new Date('2026-12-06T17:00:00Z') })
-  await mk({ tab: 'CLASS', classId: c6.id, score: 5 })
-  await mk({ tab: 'CLASS', classId: c6.id, score: 2.5 })
-  await mk({ tab: 'AREA', areaId: kv1.id, score: 4.5 })
-  await mk({ tab: 'DORM', roomId: p201.id, score: 3, source: 'REMINDER' })
-  await mk({ tab: 'DORM', roomId: p000.id, score: 5 })
-  await mk({ tab: 'DORM', roomId: p101.id, score: 5, createdAt: new Date('2026-12-06T16:59:59Z') })
-  return { ad, co, nenep, gv }
-}
+const setup = () => seedRanking(app, prisma)
 
 async function load(payload: Buffer) {
   const wb = new ExcelJS.Workbook()
@@ -96,14 +49,14 @@ describe('GET /reports/weekly/export', () => {
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Tổng hợp', 'Chi tiết'])
 
     const sum = wb.getWorksheet('Tổng hợp')!
-    expect(col(sum, 'B', 3, 6)).toEqual(['6A', '10A1', '10A2', '11A'])
-    expect(col(sum, 'A', 3, 6)).toEqual([1, 1, 3, 4])
-    expect(sum.getCell('C4').value).toBe('Cô Hoa')
+    expect(col(sum, 'C', 3, 8)).toEqual(['6A', '11A', '10A1', '12A', '10A2', 'CLB Toán'])
+    expect(col(sum, 'B', 3, 8)).toEqual([1, 1, 2, 2, 4, 1])
+    expect(col(sum, 'F', 3, 8)).toEqual([0.5, 0, 3, 3, 4, 0])
 
     const d = wb.getWorksheet('Chi tiết')!
-    // 9 rows in week 12-07 excluding the deleted-class row P900
+    // 7 dòng tuần 12-07, không tính P900 (lớp đã xóa)
     const dataRows = d.rowCount - 2
-    expect(dataRows).toBe(9)
+    expect(dataRows).toBe(7)
     const rows: { n: number; target: unknown; cls: unknown }[] = []
     for (let n = 3; n < 3 + dataRows; n++) {
       rows.push({ n, target: d.getCell(`C${n}`).value, cls: d.getCell(`D${n}`).value })
@@ -117,8 +70,8 @@ describe('GET /reports/weekly/export', () => {
     expect(Math.max(...idx('10A1'))).toBeLessThan(Math.min(...idx('10A2')))
     expect(Math.max(...idx('10A2'))).toBeLessThan(p000.n)
     const p101 = rows.find((r) => r.target === 'P101')!
-    expect(d.getCell(`K${p101.n}`).value).toBe('Có')
-    const rem = rows.filter((r) => d.getCell(`J${r.n}`).value === 'Có')
+    expect(d.getCell(`L${p101.n}`).value).toBe('Có')
+    const rem = rows.filter((r) => d.getCell(`K${r.n}`).value === 'Có')
     expect(rem).toHaveLength(1)
     expect(d.getCell(`F${rem[0]!.n}`).value == null).toBe(true)
   })

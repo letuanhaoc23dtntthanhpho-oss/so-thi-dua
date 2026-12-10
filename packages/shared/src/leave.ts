@@ -1,7 +1,7 @@
 // Quy tắc Ra ngoài (D-35..D-46). Thuần, không I/O.
 import { vnMonthsBackCutoff } from './time'
 
-// Cùng giá trị với enum `LeaveStatus` ; khai báo cục bộ để module này không phụ thuộc Prisma.
+// Cùng giá trị với enum `LeaveStatus`; khai báo cục bộ để không phụ thuộc thứ tự import.
 type LeaveStatusValue = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
 
 export const LEAVE_MAX_DURATION_MS = 604_800_000

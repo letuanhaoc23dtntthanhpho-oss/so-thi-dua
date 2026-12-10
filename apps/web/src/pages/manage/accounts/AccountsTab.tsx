@@ -77,9 +77,9 @@ export function AccountsTab() {
     { title: 'Email', dataIndex: 'email', key: 'email' },
     { title: 'Vai trò', key: 'role', render: (_v, u) => ROLE_LABEL[u.role] },
     {
-      title: 'Lớp / Tổ',
+      title: 'Lớp',
       key: 'place',
-      render: (_v, u) => u.className ?? u.department?.name ?? '—'
+      render: (_v, u) => u.className ?? '—'
     },
     {
       title: 'Trạng thái',
@@ -141,8 +141,7 @@ export function AccountsTab() {
       label: 'Xóa',
       icon: <DeleteOutlined />,
       danger: true,
-      confirm:
-        'Xóa tài khoản này? Các chức vụ (GVCN, Tổ trưởng, thành viên Tổ, Lớp trưởng) sẽ bị gỡ.',
+      confirm: 'Xóa tài khoản này? Các chức vụ (GVCN, Lớp trưởng) sẽ bị gỡ.',
       hidden: live,
       disabled: adminOnly,
       onClick: (u) => run(del.mutateAsync(u.id))

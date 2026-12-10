@@ -10,10 +10,19 @@ export function isGuardRole(role: Role): boolean {
   return role === Role.GUARD
 }
 
+/** Mọi vai trò giáo viên (dùng cho truy vấn `role: { in: TEACHER_ROLES }`). */
+export const TEACHER_ROLES = [Role.TEACHER, Role.HOMEROOM_TEACHER] as const
+
+/** Là giáo viên (Giáo viên hoặc Giáo viên chủ nhiệm). */
+export function isTeacherRole(role: Role): boolean {
+  return role === Role.TEACHER || role === Role.HOMEROOM_TEACHER
+}
+
 /** Nhãn tiếng Việt hiển thị cho từng vai trò. */
 export const ROLE_LABEL: Record<Role, string> = {
   [Role.STUDENT]: 'Học sinh',
   [Role.TEACHER]: 'Giáo viên',
+  [Role.HOMEROOM_TEACHER]: 'Giáo viên chủ nhiệm',
   [Role.VICE_PRINCIPAL]: 'Phó hiệu trưởng',
   [Role.PRINCIPAL]: 'Hiệu trưởng',
   [Role.ADMIN]: 'Quản trị viên',

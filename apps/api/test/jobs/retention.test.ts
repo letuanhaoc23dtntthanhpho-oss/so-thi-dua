@@ -94,7 +94,6 @@ describe('runRetention', () => {
     const batch = await createBatch(prisma, { createdAt: new Date('2026-11-01T00:00:00Z') })
     const cls = await createClass(prisma)
     const template = await createEvaluation(prisma, {
-      tab: 'CLASS',
       classId: cls.id,
       batchId: batch.id,
       createdAt: new Date('2026-11-10T00:00:00Z')
@@ -103,11 +102,15 @@ describe('runRetention', () => {
     await prisma.evaluation.createMany({
       data: Array.from({ length: 1200 }, () => ({
         batchId: batch.id,
-        tab: template.tab,
+        categoryId: template.categoryId,
+        categoryName: template.categoryName,
+        targetName: template.targetName,
         source: template.source,
         criterionName: 'Vệ sinh',
         maxScore: 5,
         score: 5,
+        deduction: 0,
+        details: { levels: [], extra: null },
         classId: cls.id,
         scorerName: 'x',
         createdAt: new Date('2026-11-10T00:00:00Z')
@@ -142,7 +145,7 @@ describe('runRetention', () => {
     expect(storage.keys()).toEqual(['evaluations/2026/10/c.jpg'])
   })
 
-  it('phiên, OTP, AiUsage đúng ranh giới; chạy lại ⇒ 0', async () => {
+  it('phiên, OTP đúng ranh giới; chạy lại ⇒ 0', async () => {
     const u = await createUser(prisma)
     const mkSession = (n: string, expiresAt: Date) =>
       prisma.authSession.create({ data: { userId: u.id, tokenHash: n, expiresAt } })
@@ -152,18 +155,12 @@ describe('runRetention', () => {
       prisma.emailOtp.create({ data: { userId: u.id, codeHash: 'h', expiresAt } })
     await mkOtp(new Date(NOW.getTime() - DAY - 1))
     await mkOtp(new Date(NOW.getTime() - DAY))
-    const mkAi = (createdAt: Date) =>
-      prisma.aiUsage.create({ data: { userId: u.id, kind: 'SCORING', createdAt } })
-    await mkAi(new Date(NOW.getTime() - DAY - 1))
-    await mkAi(new Date(NOW.getTime() - DAY))
 
     const r = await runRetention(deps)
     expect(r.results.sessions).toBe(1)
     expect(r.results.emailOtps).toBe(1)
-    expect(r.results.aiUsages).toBe(1)
     expect(await prisma.authSession.count()).toBe(1)
     expect(await prisma.emailOtp.count()).toBe(1)
-    expect(await prisma.aiUsage.count()).toBe(1)
 
     const again = await runRetention(deps)
     expect(Object.values(again.results).every((v) => v === 0)).toBe(true)
@@ -198,7 +195,6 @@ describe('runRetention', () => {
       'photoFolders',
       'sessions',
       'emailOtps',
-      'aiUsages',
       'leaveRequests',
       'announcements',
       'deletedAccounts'

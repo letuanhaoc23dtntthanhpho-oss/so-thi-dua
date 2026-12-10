@@ -7,8 +7,8 @@ import {
   createClass,
   createEvaluation,
   createPushSubscription,
-  createRoom,
-  createUser
+  createUser,
+  makeTarget
 } from '../helpers/factories'
 
 const prisma = createPrisma(loadEnv().DATABASE_URL)
@@ -22,9 +22,9 @@ afterAll(async () => {
 
 async function setup() {
   const a = await createClass(prisma, 'A')
-  const room = await createRoom(prisma, { classId: a.id })
-  const e = await createEvaluation(prisma, { tab: 'DORM', roomId: room.id, score: 3 })
-  return { a, room, e }
+  const t = await makeTarget(prisma, { classId: a.id })
+  const e = await createEvaluation(prisma, { targetId: t.id, score: 3 })
+  return { a, e }
 }
 
 const resolved = { resolvedAt: new Date(), resolutionNote: 'Không đổi' }

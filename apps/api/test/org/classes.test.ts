@@ -5,11 +5,10 @@ import { createTestApp } from '../helpers/app'
 import { loginAs } from '../helpers/auth'
 import { resetDb } from '../helpers/db'
 import {
-  createArea,
   createClass,
   createBatch,
   createEvaluation,
-  createRoom,
+  makeTarget,
   createUser
 } from '../helpers/factories'
 import { FakeMailer } from '../helpers/fakes'
@@ -32,7 +31,7 @@ beforeEach(async () => {
 
 const admin = () => createActor(app, prisma, { role: 'PRINCIPAL' })
 const teacher = (extra: Parameters<typeof createActor>[2] = {}) =>
-  createActor(app, prisma, { role: 'TEACHER', ...extra })
+  createActor(app, prisma, { role: 'HOMEROOM_TEACHER', ...extra })
 
 describe('CRUD', () => {
   it('tạo lớp: trim, trùng tên không phân biệt hoa thường, GVCN không hợp lệ', async () => {
@@ -43,10 +42,10 @@ describe('CRUD', () => {
     const dup = await api.post('/classes', { name: '10a1' })
     expect(dup.statusCode).toBe(409)
     expect(dup.json().error.code).toBe('class_name_taken')
-    const pending = await createUser(prisma, { role: 'TEACHER', status: 'PENDING' })
+    const pending = await createUser(prisma, { role: 'HOMEROOM_TEACHER', status: 'PENDING' })
     const bad = await api.post('/classes', { name: '11A', homeroomTeacherId: pending.id })
     expect(bad.statusCode).toBe(400)
-    expect(bad.json().error.code).toBe('invalid_teacher')
+    expect(bad.json().error.code).toBe('not_homeroom_teacher')
   })
 
   it('đổi tên: trùng ⇒ 409, đổi hoa/thường của chính mình ⇒ 200', async () => {
@@ -112,7 +111,7 @@ describe('GVCN và lớp trưởng', () => {
     const student = await createUser(prisma)
     const bad = await api.put(`/classes/${c1.id}/homeroom`, { teacherId: student.id })
     expect(bad.statusCode).toBe(400)
-    expect(bad.json().error.code).toBe('invalid_teacher')
+    expect(bad.json().error.code).toBe('not_homeroom_teacher')
     const r = await api.put(`/classes/${c1.id}/homeroom`, { teacherId: null })
     expect(r.statusCode).toBe(200)
     expect(r.json().homeroomTeacher).toBeNull()
@@ -210,8 +209,8 @@ async function seedDelete() {
   })
   const s4 = await createUser(prisma, { classId: c.id, deletedAt: new Date() })
   await loginAs(app, s1.user.email, 'matkhau123') // phiên thứ hai
-  const room = await createRoom(prisma, { classId: c.id })
-  const area = await createArea(prisma, { classId: c.id })
+  const room = await makeTarget(prisma, { classId: c.id })
+  const area = await makeTarget(prisma, { classId: c.id })
   return { c, s1, s2, s3, s5, s6, s4, room, area }
 }
 
@@ -243,8 +242,12 @@ describe('xóa lớp', () => {
     expect(bad.json().error.code).toBe('invalid_credentials')
 
     expect((await prisma.user.findUniqueOrThrow({ where: { id: d.s2.id } })).classId).toBe(d.c.id)
-    expect((await prisma.room.findUniqueOrThrow({ where: { id: d.room.id } })).classId).toBe(d.c.id)
-    expect((await prisma.area.findUniqueOrThrow({ where: { id: d.area.id } })).classId).toBe(d.c.id)
+    expect(
+      (await prisma.scoringTarget.findUniqueOrThrow({ where: { id: d.room.id } })).classId
+    ).toBe(d.c.id)
+    expect(
+      (await prisma.scoringTarget.findUniqueOrThrow({ where: { id: d.area.id } })).classId
+    ).toBe(d.c.id)
 
     const names = (await api.get('/classes')).json().map((c: { name: string }) => c.name)
     expect(names).not.toContain('10A1')
@@ -274,19 +277,18 @@ describe('xóa lớp', () => {
   it('delete-impact', async () => {
     const { api } = await admin()
     const d = await seedDelete()
-    const otherRoom = await createRoom(prisma)
+    const otherRoom = await makeTarget(prisma)
     const ba = await createBatch(prisma)
-    await createEvaluation(prisma, { tab: 'CLASS', classId: d.c.id, batchId: ba.id })
-    await createEvaluation(prisma, { tab: 'CLASS', classId: d.c.id, batchId: ba.id })
-    await createEvaluation(prisma, { roomId: d.room.id })
-    await createEvaluation(prisma, { tab: 'AREA', areaId: d.area.id })
-    await createEvaluation(prisma, { roomId: otherRoom.id })
+    await createEvaluation(prisma, { classId: d.c.id, batchId: ba.id })
+    await createEvaluation(prisma, { classId: d.c.id, batchId: ba.id })
+    await createEvaluation(prisma, { targetId: d.room.id })
+    await createEvaluation(prisma, { targetId: d.area.id })
+    await createEvaluation(prisma, { targetId: otherRoom.id })
     const r = await api.get(`/classes/${d.c.id}/delete-impact`)
     expect(r.json()).toEqual({
       students: 5,
       evaluations: 3,
-      rooms: 1,
-      areas: 1
+      targets: 2
     })
     const t = await teacher()
     expect((await t.api.get(`/classes/${d.c.id}/delete-impact`)).statusCode).toBe(403)

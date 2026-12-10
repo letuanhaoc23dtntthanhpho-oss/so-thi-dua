@@ -93,7 +93,7 @@ describe('Cờ đỏ /admin/students', () => {
   it('GV, GVCN, HS cờ đỏ gọi ⇒ 403', async () => {
     const st = await createUser(prisma)
     const teacher = await createActor(app, prisma, { role: 'TEACHER' })
-    const gvcn = await createActor(app, prisma, { role: 'TEACHER' })
+    const gvcn = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     await createClass(prisma, '11A', { homeroomTeacherId: gvcn.user.id })
     const flag = await createActor(app, prisma, { isRedFlag: true })
     for (const a of [teacher, gvcn, flag]) {

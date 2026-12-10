@@ -1,10 +1,13 @@
 import type { FastifyPluginAsync } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import {
-  isValidScore,
+  criterionScore,
   NO_VIOLATION_NOTE,
+  rawDeduction,
   REMINDER_NAME,
   scoringBatchSchema,
+  type EvaluationDetails,
+  type ScoreItemInput,
   type ScoringBatchInput,
   type ScoringBatchResultDto
 } from '@sotd/shared'
@@ -21,14 +24,36 @@ type Line = {
   criterionName: string
   maxScore: number
   score: number
+  deduction: number
+  details: EvaluationDetails
   note: string | null
 }
 
 const prismaCode = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined
 
+const invalid = (message: string, details?: unknown) =>
+  new HttpError(400, 'validation_failed', message, details)
+
+const EMPTY: EvaluationDetails = { levels: [], extra: null }
+
 export function createBatchService(deps: ScoringDeps) {
   const { prisma, clock, storage, logger } = deps
+
+  async function toResult(
+    actor: AuthUser,
+    batchId: string,
+    rows: Prisma.EvaluationGetPayload<{ include: typeof evaluationInclude }>[]
+  ): Promise<ScoringBatchResultDto> {
+    const now = clock.now()
+    const sorted = [...rows].sort(
+      (x, y) =>
+        (x.criterion?.sortOrder ?? -1) - (y.criterion?.sortOrder ?? -1) ||
+        x.createdAt.getTime() - y.createdAt.getTime() ||
+        (x.id < y.id ? -1 : 1)
+    )
+    return { batchId, evaluations: sorted.map((r) => toEvaluationRowDto(r, actor, now)) }
+  }
 
   async function existing(
     actor: AuthUser,
@@ -41,116 +66,80 @@ export function createBatchService(deps: ScoringDeps) {
     }
     const rows = await prisma.evaluation.findMany({
       where: { batchId },
-      include: evaluationInclude,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
+      include: evaluationInclude
     })
-    return { status: 200, body: await toResult(actor, batchId, rows, null) }
+    return { status: 200, body: await toResult(actor, batchId, rows) }
   }
 
-  async function toResult(
-    actor: AuthUser,
-    batchId: string,
-    rows: Prisma.EvaluationGetPayload<{ include: typeof evaluationInclude }>[],
-    order: string[] | null
-  ): Promise<ScoringBatchResultDto> {
-    const now = clock.now()
-    let sorted = rows
-    if (order) {
-      const rank = new Map(order.map((id, i) => [id, i]))
-      sorted = [...rows].sort(
-        (x, y) => (rank.get(x.criterionId ?? '') ?? 0) - (rank.get(y.criterionId ?? '') ?? 0)
-      )
-    } else {
-      // gửi lại: sắp theo thứ tự tiêu chí hiện tại, dòng đã mất tiêu chí xuống cuối
-      const crit = await prisma.criterion.findMany({
-        where: { id: { in: rows.map((r) => r.criterionId).filter((x): x is string => !!x) } },
-        orderBy: { createdAt: 'asc' },
-        select: { id: true }
-      })
-      const rank = new Map(crit.map((c, i) => [c.id, i]))
-      sorted = [...rows].sort(
-        (x, y) =>
-          (x.criterionId ? (rank.get(x.criterionId) ?? 1e6) : -1) -
-          (y.criterionId ? (rank.get(y.criterionId) ?? 1e6) : -1)
-      )
-    }
-    return { batchId, evaluations: sorted.map((r) => toEvaluationRowDto(r, actor, now)) }
-  }
-
-  async function buildLines(input: ScoringBatchInput): Promise<{ lines: Line[]; order: string[] }> {
+  async function buildLines(input: ScoringBatchInput): Promise<Line[]> {
     if (input.mode === 'REMINDER') {
-      return {
-        lines: [
-          {
-            criterionId: null,
-            criterionName: REMINDER_NAME,
-            maxScore: 0,
-            score: 0,
-            note: input.note || null
-          }
-        ],
-        order: []
-      }
+      return [
+        {
+          criterionId: null,
+          criterionName: REMINDER_NAME,
+          maxScore: 0,
+          score: 0,
+          deduction: 0,
+          details: EMPTY,
+          note: input.note || null
+        }
+      ]
     }
     const criteria = await prisma.criterion.findMany({
-      where: { tab: input.tab },
-      orderBy: { createdAt: 'asc' }
+      where: { categoryId: input.categoryId, deletedAt: null },
+      include: { levels: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }]
     })
-    const order = criteria.map((c) => c.id)
-    const byId = new Map(criteria.map((c) => [c.id, c]))
-
-    if (input.mode === 'SKIP') {
-      if (criteria.length === 0) {
-        throw new HttpError(400, 'no_criteria', 'Tab này chưa có tiêu chí')
+    if (criteria.length === 0) {
+      throw new HttpError(400, 'no_criteria', 'Nội dung này chưa có tiêu chí')
+    }
+    const itemsOf = new Map<string, ScoreItemInput>()
+    if (input.mode === 'SCORE') {
+      for (const it of input.items) {
+        if (itemsOf.has(it.criterionId)) throw invalid('Tiêu chí bị lặp trong phiếu')
+        itemsOf.set(it.criterionId, it)
       }
-      return {
-        lines: criteria.map((c) => ({
-          criterionId: c.id,
-          criterionName: c.name,
-          maxScore: c.maxScore.toNumber(),
-          score: c.maxScore.toNumber(),
-          note: NO_VIOLATION_NOTE
-        })),
-        order
+      if (itemsOf.size !== criteria.length || criteria.some((c) => !itemsOf.has(c.id))) {
+        throw invalid('Phiếu phải có đủ mọi tiêu chí của nội dung, mỗi tiêu chí một lần')
       }
     }
 
-    if (input.mode === 'AI') {
-      const sent = new Set(input.items.map((i) => i.criterionId))
-      if (
-        sent.size !== input.items.length ||
-        sent.size !== byId.size ||
-        [...sent].some((id) => !byId.has(id))
-      ) {
-        throw new HttpError(400, 'criteria_mismatch', 'Tiêu chí vừa thay đổi, hãy phân tích lại')
-      }
-    } else {
-      // MANUAL
-      for (const it of input.items) {
-        if (!byId.has(it.criterionId)) {
-          throw new HttpError(400, 'invalid_criterion', 'Tiêu chí không thuộc tab này')
+    return criteria.map((c): Line => {
+      const max = c.maxScore.toNumber()
+      const qty = new Map<string, number>()
+      const it = itemsOf.get(c.id)
+      if (it) {
+        const ids = new Set(c.levels.map((l) => l.id))
+        for (const l of it.levels) {
+          if (!ids.has(l.levelId))
+            throw invalid('Mức trừ không thuộc tiêu chí', { criterionId: c.id })
+          if (qty.has(l.levelId)) throw invalid('Mức trừ bị lặp', { criterionId: c.id })
+          qty.set(l.levelId, l.quantity)
         }
       }
-    }
-
-    const lines = input.items.map((it): Line => {
-      const c = byId.get(it.criterionId)!
-      const max = c.maxScore.toNumber()
-      if (!isValidScore(it.score, max)) {
-        throw new HttpError(400, 'invalid_score', `Điểm phải là bội số của 0.5, từ 0 đến ${max}`, {
-          criterionId: c.id
-        })
+      // Bản chụp gồm mọi mức của tiêu chí (số lượng 0 nếu không chọn) để sửa về sau không cần cấu hình.
+      const details: EvaluationDetails = {
+        levels: c.levels.map((l) => ({
+          levelId: l.id,
+          code: l.code,
+          description: l.description,
+          points: l.points.toNumber(),
+          unit: l.unit,
+          quantity: qty.get(l.id) ?? 0
+        })),
+        extra: it?.extra ? { points: it.extra.points, reason: it.extra.reason } : null
       }
+      const { score, deduction } = criterionScore(max, details)
       return {
         criterionId: c.id,
         criterionName: c.name,
         maxScore: max,
-        score: it.score,
-        note: it.note ? it.note : null
+        score,
+        deduction,
+        details,
+        note: input.mode === 'SKIP' ? NO_VIOLATION_NOTE : null
       }
     })
-    lines.sort((x, y) => order.indexOf(x.criterionId!) - order.indexOf(y.criterionId!))
-    return { lines, order }
   }
 
   async function save(
@@ -160,12 +149,19 @@ export function createBatchService(deps: ScoringDeps) {
     const prior = await existing(actor, input.batchId)
     if (prior) return prior
 
-    await loadTarget(prisma, input.tab, input.targetId)
-    const { lines, order } = await buildLines(input)
+    const target = await loadTarget(prisma, input.categoryId, input.targetId)
+    const lines = await buildLines(input)
 
     const images = 'images' in input && input.images ? input.images : []
+    if (input.mode === 'SCORE') {
+      const raw = lines.reduce((s, l) => s + rawDeduction(l.details), 0)
+      if (raw > 0 && images.length < 1) {
+        throw new HttpError(400, 'photos_required', 'Phiếu có điểm trừ phải kèm 1–3 ảnh')
+      }
+    }
     const now = clock.now()
     const keys = await savePhotos(storage, images, now)
+    const source = input.mode === 'SCORE' ? 'MANUAL' : input.mode
 
     try {
       const rows = await prisma.$transaction(async (tx) => {
@@ -175,18 +171,22 @@ export function createBatchService(deps: ScoringDeps) {
         await tx.evaluation.createMany({
           data: lines.map((l) => ({
             batchId: input.batchId,
-            tab: input.tab,
-            source: input.mode,
+            categoryId: target.categoryId,
+            categoryName: target.categoryName,
+            source,
             criterionId: l.criterionId,
             criterionName: l.criterionName,
             maxScore: l.maxScore,
             score: l.score,
+            deduction: l.deduction,
+            details: l.details as unknown as Prisma.InputJsonValue,
             note: l.note,
             photoKeys: keys,
             scorerId: actor.id,
             scorerName: actor.fullName,
+            targetName: target.name,
             createdAt: now,
-            ...targetColumns(input.tab, input.targetId)
+            ...targetColumns(target.kind, target.id)
           }))
         })
         return tx.evaluation.findMany({
@@ -194,7 +194,7 @@ export function createBatchService(deps: ScoringDeps) {
           include: evaluationInclude
         })
       })
-      return { status: 201, body: await toResult(actor, input.batchId, rows, order) }
+      return { status: 201, body: await toResult(actor, input.batchId, rows) }
     } catch (e) {
       await storage.deleteMany(keys).catch((err) => {
         logger.warn({ err, keys }, 'Không dọn được ảnh sau khi lưu lượt chấm lỗi')

@@ -1,6 +1,12 @@
 import { useState } from 'react'
-import { App, Drawer, Form, Input, List, Select, Spin, Tag } from 'antd'
-import { DeleteOutlined, EditOutlined, TeamOutlined, UndoOutlined } from '@ant-design/icons'
+import { App, Button, Drawer, Form, Input, List, Select, Space, Spin, Tag } from 'antd'
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  TeamOutlined,
+  UndoOutlined
+} from '@ant-design/icons'
 import { Navigate } from 'react-router'
 import { CLASS_GRADES, type ClassRowDto } from '@sotd/shared'
 import {
@@ -29,6 +35,7 @@ import {
   type RowAction
 } from '../../components/table'
 import { errorMessage } from '../../lib/errors'
+import { StudentProfileModal } from '../../components/profile/StudentProfileModal'
 
 interface ClassFilters extends FilterValues {
   q?: string
@@ -51,22 +58,59 @@ export function ClassesPage() {
   return <ClassesView isAdmin={me.capabilities.manageOrg} />
 }
 
-function StudentsDrawer({ cls, onClose }: { cls: ClassRowDto | null; onClose(): void }) {
+function StudentsDrawer({
+  cls,
+  canProfiles,
+  onClose
+}: {
+  cls: ClassRowDto | null
+  canProfiles: boolean
+  onClose(): void
+}) {
   const students = useClassStudents(cls?.id ?? '', cls !== null)
+  const [picked, setPicked] = useState<{ id: string; fullName: string } | null>(null)
   return (
     <Drawer
       open={cls !== null}
       title={cls ? `Học sinh lớp ${cls.name}` : ''}
       onClose={onClose}
       size="default"
+      extra={
+        cls && canProfiles ? (
+          <Space wrap>
+            <ImportButton
+              kind="studentProfiles"
+              title={`Nhập hồ sơ học sinh lớp ${cls.name}`}
+              query={{ classId: cls.id }}
+            />
+            <Button
+              icon={<DownloadOutlined />}
+              href={exportUrl(`/classes/${cls.id}/students/export`, {})}
+            >
+              Xuất Excel
+            </Button>
+          </Space>
+        ) : null
+      }
     >
       <Spin spinning={students.isLoading}>
         <List
           dataSource={students.data ?? []}
           locale={{ emptyText: 'Lớp chưa có học sinh' }}
-          renderItem={(s, i) => <List.Item key={s.id}>{`${i + 1}. ${s.fullName}`}</List.Item>}
+          renderItem={(s, i) => (
+            <List.Item key={s.id}>
+              {canProfiles ? (
+                <Button type="link" style={{ padding: 0 }} onClick={() => setPicked(s)}>
+                  {`${i + 1}. ${s.fullName}`}
+                </Button>
+              ) : (
+                `${i + 1}. ${s.fullName}`
+              )}
+            </List.Item>
+          )}
         />
       </Spin>
+      {picked && <StudentProfileModal student={picked} canEdit onClose={() => setPicked(null)} />}
     </Drawer>
   )
 }
@@ -102,9 +146,13 @@ function MonitorField({ cls }: { cls: ClassRowDto }) {
 
 function ClassesView({ isAdmin }: { isAdmin: boolean }) {
   const { message, modal } = App.useApp()
+  const { me } = useAuth()
+  const caps = me!.capabilities
+  const homeroomIds = me!.homeroomClasses.map((c) => c.id)
   const state = useTableState<ClassFilters>(DEFAULTS)
   const table = useClassTable(state.params)
-  const teachers = useClassTeachers(isAdmin)
+  const homeroomTeachers = useClassTeachers(isAdmin, 'homeroomOnly')
+  const eligibleTeachers = useClassTeachers(isAdmin, 'homeroomEligible')
   const create = useCreateClass()
   const rename = useRenameClass()
   const setHomeroom = useSetHomeroom()
@@ -118,7 +166,21 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
   const [studentsOf, setStudentsOf] = useState<ClassRowDto | null>(null)
 
   const fail = (e: unknown) => void message.error(errorMessage(e))
-  const teacherOptions = (teachers.data ?? []).map((t) => ({
+  const teacherOptions = (eligibleTeachers.data ?? []).map((t) => ({
+    value: t.id,
+    label: t.fullName,
+    title: t.fullName
+  }))
+  const currentHomeroom = form?.mode === 'edit' ? form.cls.homeroomTeacher : null
+  if (currentHomeroom && !teacherOptions.some((o) => o.value === currentHomeroom.id)) {
+    teacherOptions.push({
+      value: currentHomeroom.id,
+      label: currentHomeroom.fullName,
+      title: currentHomeroom.fullName
+    })
+  }
+
+  const homeroomOptions = (homeroomTeachers.data ?? []).map((t) => ({
     value: t.id,
     label: t.fullName,
     title: t.fullName
@@ -249,13 +311,14 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
           />
         </Form.Item>
         {isAdmin && (
-          <Form.Item name="homeroomTeacherId" label="GVCN">
+          <Form.Item name="homeroomTeacherId" label="Giáo viên chủ nhiệm">
             <Select
+              aria-label="Giáo viên chủ nhiệm"
               allowClear
               showSearch
               optionFilterProp="label"
               placeholder="Tất cả"
-              options={teacherOptions}
+              options={homeroomOptions}
             />
           </Form.Item>
         )}
@@ -329,7 +392,15 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
         )}
         {editing && <MonitorField cls={editing} />}
       </FormModal>
-      <StudentsDrawer cls={studentsOf} onClose={() => setStudentsOf(null)} />
+      <StudentsDrawer
+        cls={studentsOf}
+        canProfiles={
+          !!studentsOf &&
+          caps.viewStudentProfiles &&
+          (caps.isAdmin || homeroomIds.includes(studentsOf.id))
+        }
+        onClose={() => setStudentsOf(null)}
+      />
     </div>
   )
 }

@@ -8,7 +8,7 @@ import {
   createClass,
   createEvaluation,
   createPushSubscription,
-  createRoom
+  makeTarget
 } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 import type { InMemoryStorage } from '../../src/lib/storage'
@@ -43,10 +43,10 @@ async function actorWithSub(overrides: Parameters<typeof createActor>[2]) {
 }
 
 async function setup() {
-  const gv = await actorWithSub({ role: 'TEACHER', fullName: 'GV Một' })
-  const gvB = await actorWithSub({ role: 'TEACHER' })
+  const gv = await actorWithSub({ role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
+  const gvB = await actorWithSub({ role: 'HOMEROOM_TEACHER' })
   const nn2 = await actorWithSub({
-    role: 'TEACHER',
+    role: 'HOMEROOM_TEACHER',
     isDisciplineTeacher: true,
     fullName: 'Nề Nếp Hai'
   })
@@ -66,10 +66,9 @@ async function setup() {
   const ad = await actorWithSub({ role: 'ADMIN' })
   const ht = await actorWithSub({ role: 'PRINCIPAL' })
   const pht = await actorWithSub({ role: 'VICE_PRINCIPAL' })
-  const p101 = await createRoom(prisma, { classId: A.id, name: 'P101' })
+  const p101 = await makeTarget(prisma, { classId: A.id, name: 'P101' })
   const e = await createEvaluation(prisma, {
-    tab: 'DORM',
-    roomId: p101.id,
+    targetId: p101.id,
     score: 3,
     scorerId: co.user.id,
     scorerName: 'Cờ Đỏ',
@@ -84,7 +83,7 @@ async function setup() {
     evidenceKey: 'appeals/2026/12/ev.jpg',
     createdAt: new Date('2026-12-08T04:00:00Z')
   })
-  const eB = await createEvaluation(prisma, { tab: 'CLASS', classId: B.id, score: 2, createdAt: T })
+  const eB = await createEvaluation(prisma, { classId: B.id, score: 2, createdAt: T })
   const b = await createAppeal(prisma, {
     evaluationId: eB.id,
     submittedById: gvB.user.id,
@@ -132,7 +131,7 @@ describe('GET /appeals', () => {
     expect(items[0].id).toBe(s.a.id)
     expect(items[0].overdue).toBe(true)
 
-    const e2 = await createEvaluation(prisma, { tab: 'CLASS', classId: s.A.id, createdAt: T })
+    const e2 = await createEvaluation(prisma, { classId: s.A.id, createdAt: T })
     const old = await createAppeal(prisma, {
       evaluationId: e2.id,
       submittedById: s.gv.user.id,
@@ -142,7 +141,7 @@ describe('GET /appeals', () => {
       resolvedAt: new Date('2026-12-04T02:00:00Z'),
       createdAt: new Date('2026-12-04T01:00:00Z')
     })
-    const e3 = await createEvaluation(prisma, { tab: 'CLASS', classId: s.A.id, createdAt: T })
+    const e3 = await createEvaluation(prisma, { classId: s.A.id, createdAt: T })
     const recent = await createAppeal(prisma, {
       evaluationId: e3.id,
       submittedById: s.gv.user.id,
@@ -194,6 +193,8 @@ describe('POST /appeals/:id/accept', () => {
     })
     const ev = await prisma.evaluation.findUniqueOrThrow({ where: { id: s.e.id } })
     expect(ev.score.toNumber()).toBe(4.5)
+    expect(ev.deduction.toNumber()).toBe(0.5)
+    expect(ev.details).toMatchObject({ adjustment: { newScore: 4.5, appealId: s.a.id } })
     expect(push.sent.map((x) => x.endpoint).sort()).toEqual([s.lt.endpoint, s.gv.endpoint].sort())
     expect(push.sent[0]!.message).toEqual({
       title: 'Đề nghị xem lại được chấp nhận',
@@ -205,7 +206,7 @@ describe('POST /appeals/:id/accept', () => {
 
   it('thông báo theo Appeal.classId dù phòng đã gán lại', async () => {
     const s = await setup()
-    await prisma.room.update({ where: { id: s.p101.id }, data: { classId: s.B.id } })
+    await prisma.scoringTarget.update({ where: { id: s.p101.id }, data: { classId: s.B.id } })
     expect((await s.nn.api.post(`/appeals/${s.a.id}/accept`, { newScore: 4 })).statusCode).toBe(200)
     const eps = push.sent.map((x) => x.endpoint)
     expect(eps.sort()).toEqual([s.lt.endpoint, s.gv.endpoint].sort())
@@ -226,7 +227,6 @@ describe('POST /appeals/:id/accept', () => {
   it('own_appeal: GV nề nếp không tự xử lý đề nghị mình gửi', async () => {
     const s = await setup()
     const e = await createEvaluation(prisma, {
-      tab: 'CLASS',
       classId: s.C.id,
       score: 2,
       createdAt: T

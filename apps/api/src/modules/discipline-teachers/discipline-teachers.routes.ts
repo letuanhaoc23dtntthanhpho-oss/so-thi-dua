@@ -52,8 +52,7 @@ export function disciplineTeacherRoutes(deps: {
           rows: await disciplineTeachers.exportRows(request.query),
           columns: [
             { header: 'Họ tên', value: (t) => t.fullName, width: 30 },
-            { header: 'Email', value: (t) => t.email, width: 32 },
-            { header: 'Tổ', value: (t) => t.departmentName, width: 20 }
+            { header: 'Email', value: (t) => t.email, width: 32 }
           ]
         })
     )

@@ -1,10 +1,11 @@
+import { TEACHER_ROLES } from '@sotd/shared'
 import type { PrismaClient } from '../../lib/prisma'
 
 /** Mọi GV phụ trách nề nếp đang hoạt động (D-50). */
 export async function disciplineTeacherIds(prisma: PrismaClient): Promise<string[]> {
   const rows = await prisma.user.findMany({
     where: {
-      role: 'TEACHER',
+      role: { in: [...TEACHER_ROLES] },
       isDisciplineTeacher: true,
       status: 'ACTIVE',
       deletedAt: null,

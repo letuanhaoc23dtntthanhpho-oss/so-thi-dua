@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
@@ -6,7 +6,8 @@ import { APP_NAME } from '@sotd/shared'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { HealthTag } from '../components/HealthTag'
 import { useAuth } from '../auth/AuthProvider'
-import { Breadcrumbs } from './Breadcrumbs'
+import { DefaultPageHeader, PageHeaderContext } from './PageHeader'
+import { PageTransition, StaggerRows } from '../components/motion'
 const UserMenu = lazy(() => import('./UserMenu').then((m) => ({ default: m.UserMenu })))
 import {
   breadcrumbFor,
@@ -154,7 +155,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
         onClose={() => setOpen(false)}
         size="auto"
       >
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <StaggerRows deps={[open]} style={{ display: 'flex', flexDirection: 'column' }}>
           {navLeaves(rest).map((item) => (
             <Link
               key={item.key}
@@ -166,7 +167,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               <span>{item.label}</span>
             </Link>
           ))}
-        </div>
+        </StaggerRows>
       </Drawer>
       <Drawer
         placement="bottom"
@@ -175,7 +176,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
         onClose={() => setGroup(null)}
         size="auto"
       >
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <StaggerRows deps={[group?.key]} style={{ display: 'flex', flexDirection: 'column' }}>
           {group?.children.map((item) => (
             <Link
               key={item.key}
@@ -187,16 +188,51 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               {item.label}
             </Link>
           ))}
-        </div>
+        </StaggerRows>
       </Drawer>
     </>
   )
 }
+/** Đầu menu trái: logo trường (D-111); cao 64px bằng thanh trên để menu thẳng hàng với khối nội dung. */
+function SiderBrand({ collapsed }: { collapsed: boolean }) {
+  return (
+    <div
+      style={{
+        height: 64,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: collapsed ? 'center' : 'flex-start',
+        gap: 10,
+        paddingInline: collapsed ? 0 : 16,
+        borderBottom: '1px solid rgba(5,5,5,0.06)'
+      }}
+    >
+      <img
+        src="/images/logo-128.png"
+        srcSet="/images/logo-128.png 1x, /images/logo-256.png 2x"
+        width={collapsed ? 40 : 48}
+        height={collapsed ? 40 : 48}
+        alt="Logo Trường PTDT Nội trú THCS và THPT thành phố Quảng Ninh"
+        style={{ flexShrink: 0 }}
+      />
+      {!collapsed && (
+        <div style={{ fontSize: 11, lineHeight: '15px', fontWeight: 600, minWidth: 0 }}>
+          PTDT NỘI TRÚ
+          <br />
+          THCS &amp; THPT TP QUẢNG NINH
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function AppLayout() {
   const { me } = useAuth()
   const screens = Grid.useBreakpoint()
   const { pathname } = useLocation()
   const [openKeys, setOpenKeys] = useState<string[]>([])
+  const [claimed, setClaimed] = useState(0)
+  const claim = useCallback((on: boolean) => setClaimed((n) => n + (on ? 1 : -1)), [])
   const activeGroup = me
     ? navFor(me.capabilities).find(
         (e) => isNavGroup(e) && e.children.some((l) => isPathActive(pathname, l.path))
@@ -213,6 +249,8 @@ export function AppLayout() {
     .filter((l) => isPathActive(pathname, l.path))
     .map((l) => l.key)
   const crumbs = breadcrumbFor(entries, pathname)
+  const collapsed = !screens.lg
+  const headerCtx = { crumbs, claim }
 
   return (
     <Layout style={{ minHeight: '100dvh' }}>
@@ -220,11 +258,12 @@ export function AppLayout() {
       {!mobile && (
         <Layout.Sider
           theme="light"
-          collapsed={!screens.lg}
+          collapsed={collapsed}
           collapsedWidth={64}
           width={260}
           style={{ borderInlineEnd: '1px solid rgba(5,5,5,0.06)' }}
         >
+          <SiderBrand collapsed={collapsed} />
           <Menu
             mode="inline"
             selectedKeys={selected}
@@ -243,7 +282,7 @@ export function AppLayout() {
                   }
                 : { key: e.key, icon: e.icon, label: <Link to={e.path}>{e.label}</Link> }
             )}
-            style={{ borderInlineEnd: 0 }}
+            style={{ borderInlineEnd: 0, paddingTop: 16 }}
           />
         </Layout.Sider>
       )}
@@ -259,6 +298,15 @@ export function AppLayout() {
             borderBottom: '1px solid rgba(5,5,5,0.06)'
           }}
         >
+          {mobile && (
+            <img
+              src="/images/logo-128.png"
+              width={28}
+              height={28}
+              alt=""
+              style={{ flexShrink: 0 }}
+            />
+          )}
           <Typography.Title
             level={1}
             ellipsis={{ tooltip: APP_NAME }}
@@ -285,8 +333,12 @@ export function AppLayout() {
           }}
         >
           <OfflineBanner />
-          {!mobile && <Breadcrumbs crumbs={crumbs} />}
-          <Outlet />
+          <PageHeaderContext.Provider value={headerCtx}>
+            {claimed === 0 && <DefaultPageHeader />}
+            <PageTransition routeKey={pathname}>
+              <Outlet />
+            </PageTransition>
+          </PageHeaderContext.Provider>
         </Layout.Content>
       </Layout>
       {mobile && <BottomNav entries={entries} pathname={pathname} />}

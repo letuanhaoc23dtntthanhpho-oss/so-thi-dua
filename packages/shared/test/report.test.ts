@@ -1,35 +1,6 @@
 ﻿import { describe, expect, it } from 'vitest'
-import { defaultReportWeek, rankClasses } from '../src/report'
+import { buildWeeklyRanking, defaultReportWeek } from '../src/report'
 import { weeklyReportQuerySchema } from '../src/schemas/reports'
-
-const row = (classId: string, className: string, c: number, a: number, d: number) => ({
-  classId,
-  className,
-  homeroomTeacherName: null,
-  classScore: c,
-  areaScore: a,
-  dormScore: d
-})
-
-describe('rankClasses', () => {
-  it('đồng hạng 1,1,3 và sắp tên số tự nhiên', () => {
-    const r = rankClasses([
-      { ...row('a', '10A1', 3, 0, 9), homeroomTeacherName: 'Cô Hoa' },
-      row('b', '6A', 7.5, 4.5, 0),
-      row('c', '10A2', 0, 0, 2),
-      row('d', '11A', 0, 0, 0)
-    ])
-    expect(r.map((x) => x.classId)).toEqual(['b', 'a', 'c', 'd'])
-    expect(r.map((x) => x.rank)).toEqual([1, 1, 3, 4])
-    expect(r.map((x) => x.total)).toEqual([12, 12, 2, 0])
-  })
-  it('mọi lớp 0 điểm đều hạng 1; rỗng', () => {
-    expect(
-      rankClasses([row('a', '6A', 0, 0, 0), row('b', '6B', 0, 0, 0)]).map((x) => x.rank)
-    ).toEqual([1, 1])
-    expect(rankClasses([])).toEqual([])
-  })
-})
 
 describe('defaultReportWeek', () => {
   it('tuần trước', () => {
@@ -48,5 +19,35 @@ describe('weeklyReportQuerySchema', () => {
     expect(r.success).toBe(false)
     if (!r.success)
       expect(r.error.issues[0]!.message).toBe('Tuần phải bắt đầu bằng Thứ 2 (YYYY-MM-DD)')
+  })
+})
+
+describe('buildWeeklyRanking', () => {
+  it('tách nhóm theo khối, hạng thi đấu, lớp không có phiếu vẫn có dòng, bỏ nhóm rỗng', () => {
+    const r = buildWeeklyRanking({
+      weekStart: '2026-12-07',
+      categories: [
+        { id: 'k1', name: 'Nội vụ' },
+        { id: 'k2', name: 'Nền nếp' }
+      ],
+      classes: [
+        { id: 'a', name: '10A2' },
+        { id: 'b', name: '10A1' },
+        { id: 'c', name: '6A' },
+        { id: 'd', name: '11A' }
+      ],
+      deductions: new Map([
+        ['a', new Map([['k1', 4]])],
+        ['b', new Map([['k1', 2]])],
+        ['c', new Map([['k2', 0.25]])]
+      ])
+    })
+    expect(r.groups.map((g) => g.key)).toEqual(['THCS', 'THPT'])
+    expect(r.groups[1]!.rows.map((x) => [x.rank, x.className, x.total])).toEqual([
+      [1, '11A', 0],
+      [2, '10A1', 2],
+      [3, '10A2', 4]
+    ])
+    expect(r.groups[0]!.rows[0]!.deductions).toEqual({ k1: 0, k2: 0.25 })
   })
 })

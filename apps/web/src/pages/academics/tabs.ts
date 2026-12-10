@@ -1,6 +1,6 @@
 import type { Capabilities } from '@sotd/shared'
 
-export type AcademicsTabKey = 'lich' | 'ra-ngoai' | 'thong-bao'
+export type AcademicsTabKey = 'thoi-khoa-bieu' | 'ra-ngoai' | 'thong-bao'
 
 export interface AcademicsTabDef {
   key: AcademicsTabKey
@@ -14,7 +14,7 @@ export interface AcademicsTabDef {
  * điều kiện capability ở đây và gắn component ở `ACADEMICS_TAB_PANELS` (panels.tsx).
  */
 export const ACADEMICS_TABS: readonly AcademicsTabDef[] = [
-  { key: 'lich', label: 'Lịch', visible: (c) => c.viewAcademics },
+  { key: 'thoi-khoa-bieu', label: 'Thời khóa biểu', visible: (c) => c.viewAcademics },
   { key: 'ra-ngoai', label: 'Ra ngoài', visible: (c) => c.viewLeave },
   { key: 'thong-bao', label: 'Thông báo', visible: (c) => c.viewAcademics }
 ]

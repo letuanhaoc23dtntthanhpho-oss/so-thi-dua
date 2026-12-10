@@ -61,7 +61,7 @@ describe('deletedAccountsStep', () => {
       } as never
     })
     await storage.put('appeals/2025/12/ev.jpg', new Uint8Array([1]), 'image/jpeg')
-    const ev = await createEvaluation(prisma, { tab: 'CLASS', classId: A.id })
+    const ev = await createEvaluation(prisma, { classId: A.id })
     await createAppeal(prisma, {
       evaluationId: ev.id,
       submittedById: old.id,
@@ -79,7 +79,6 @@ describe('deletedAccountsStep', () => {
       outAt: new Date('2024-01-01T01:00:00Z')
     })
     const graded = await createEvaluation(prisma, {
-      tab: 'CLASS',
       classId: A.id,
       scorerId: scorer.id,
       scorerName: 'Cô Chấm'
@@ -99,18 +98,14 @@ describe('deletedAccountsStep', () => {
     expect(g.scorerName).toBe('Cô Chấm')
   })
 
-  it('FK an toàn: tài khoản còn giữ vị trí GVCN / lớp trưởng / trưởng bộ môn không làm hỏng bước', async () => {
-    const t = await createUser(prisma, { role: 'TEACHER', ...del('2024-01-01T00:00:00Z') })
+  it('FK an toàn: tài khoản còn giữ vị trí GVCN / lớp trưởng /  không làm hỏng bước', async () => {
+    const t = await createUser(prisma, { role: 'HOMEROOM_TEACHER', ...del('2024-01-01T00:00:00Z') })
     const m = await createUser(prisma, { ...del('2024-01-01T00:00:00Z') })
     const C = await createClass(prisma, '11B', { homeroomTeacherId: t.id, monitorId: m.id })
-    const dep = await prisma.department.create({ data: { name: 'Toán', leaderId: t.id } as never })
     expect(await deletedAccountsStep.run(deps(), clock.now())).toBe(2)
     const c = await prisma.class.findUniqueOrThrow({ where: { id: C.id } })
     expect(c.homeroomTeacherId).toBeNull()
     expect(c.monitorId).toBeNull()
-    expect(
-      (await prisma.department.findUniqueOrThrow({ where: { id: dep.id } })).leaderId
-    ).toBeNull()
   })
 
   it('không có ứng viên ⇒ 0', async () => {

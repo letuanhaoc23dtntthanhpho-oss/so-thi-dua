@@ -33,7 +33,7 @@ async function actorWithSub(overrides: Parameters<typeof createActor>[2]) {
 }
 
 async function setup() {
-  const gv = await actorWithSub({ role: 'TEACHER', fullName: 'GV Một' })
+  const gv = await actorWithSub({ role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
   const B = await createClass(prisma, '10A2')
   const an = await actorWithSub({ classId: A.id })

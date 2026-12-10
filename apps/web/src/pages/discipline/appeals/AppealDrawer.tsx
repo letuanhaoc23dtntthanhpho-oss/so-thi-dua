@@ -17,13 +17,13 @@ import {
 import {
   APPEAL_STATUS_LABEL,
   APPEAL_SUBMITTER_LABEL,
-  SCORING_TAB_LABEL,
   isValidScore,
   type AppealDetailDto
 } from '@sotd/shared'
 import { useAcceptAppeal, useAppeal, useRejectAppeal } from '../../../api/appeals'
 import { useAuth } from '../../../auth/AuthProvider'
 import { errorMessage } from '../../../lib/errors'
+import { formatScore } from '../content/CriteriaSheet'
 import { formatVnDateTime } from '../../../lib/format'
 
 export interface AppealDrawerProps {
@@ -92,7 +92,7 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
 
   function onAccept() {
     if (score === null || !isValidScore(score, ev.maxScore)) {
-      setScoreError(`Điểm phải là bội số của 0.5, từ 0 đến ${ev.maxScore}`)
+      setScoreError(`Điểm phải là bội số của 0,25, từ 0 đến ${formatScore(ev.maxScore)}`)
       return
     }
     setScoreError(null)
@@ -147,11 +147,19 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
           {
             key: 'tg',
             label: 'Đối tượng',
-            children: `${SCORING_TAB_LABEL[ev.tab]}: ${ev.targetName}`
+            children: `${ev.categoryName}: ${ev.targetName}`
           },
           { key: 'cr', label: 'Tiêu chí', children: ev.criterionName },
-          { key: 'sc', label: 'Điểm hiện tại', children: `${ev.score}/${ev.maxScore}` },
-          { key: 'os', label: 'Điểm lúc gửi', children: `${detail.originalScore}/${ev.maxScore}` },
+          {
+            key: 'sc',
+            label: 'Điểm hiện tại',
+            children: `${formatScore(ev.score)}/${formatScore(ev.maxScore)}`
+          },
+          {
+            key: 'os',
+            label: 'Điểm lúc gửi',
+            children: `${formatScore(detail.originalScore)}/${formatScore(ev.maxScore)}`
+          },
           { key: 'sr', label: 'Người chấm', children: ev.scorerName },
           { key: 'rs', label: 'Lý do', children: detail.reason }
         ]}
@@ -163,7 +171,13 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
           title={APPEAL_STATUS_LABEL[detail.status]}
           items={[
             ...(detail.newScore !== null
-              ? [{ key: 'ns', label: 'Điểm mới', children: `${detail.newScore}/${ev.maxScore}` }]
+              ? [
+                  {
+                    key: 'ns',
+                    label: 'Điểm mới',
+                    children: `${formatScore(detail.newScore)}/${formatScore(ev.maxScore)}`
+                  }
+                ]
               : []),
             ...(detail.resolutionNote
               ? [{ key: 'rn', label: 'Ghi chú xử lý', children: detail.resolutionNote }]
@@ -183,7 +197,7 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
             <InputNumber
               aria-label="Điểm mới"
               addonBefore="Điểm mới"
-              step={0.5}
+              step={0.25}
               min={0}
               max={ev.maxScore}
               value={score}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AuthTitle } from '../../layouts/AuthLayout'
 import { Alert, Button, Input, Space, Typography } from 'antd'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../../lib/errors'
@@ -51,9 +52,7 @@ export function VerifyEmailPage() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        Xác nhận email
-      </Typography.Title>
+      <AuthTitle>Xác nhận email</AuthTitle>
       <Typography.Paragraph style={{ margin: 0 }}>
         Chúng tôi đã gửi mã gồm 6 chữ số tới <strong>{me?.user.email}</strong>. Mã có hiệu lực 10
         phút.

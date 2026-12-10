@@ -1,5 +1,4 @@
 ﻿import { z } from 'zod'
-import { ScoringTab } from '../enums'
 import { dateRangeShape, refineDateRange, withPage } from '../table'
 
 export const SCORE_APPEAL_FILTERS = ['NONE', 'OPEN', 'ACCEPTED', 'REJECTED'] as const
@@ -7,10 +6,10 @@ export type ScoreAppealFilter = (typeof SCORE_APPEAL_FILTERS)[number]
 
 const scoresShape = {
   ...dateRangeShape,
-  tab: z.enum(Object.values(ScoringTab) as [ScoringTab, ...ScoringTab[]]).optional(),
+  categoryId: z.string().uuid().optional(),
   classId: z.string().uuid().optional(),
   criterionId: z.string().uuid().optional(),
-  /** Tên đối tượng: phòng / khu vực / lớp. */
+  /** Tên đối tượng: đối tượng / lớp. */
   q: z.string().trim().max(50).optional(),
   /** Tên người chấm (bỏ qua nếu người xem là học sinh). */
   scorer: z.string().trim().max(50).optional(),

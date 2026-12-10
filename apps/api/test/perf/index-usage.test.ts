@@ -43,8 +43,8 @@ const cases: Array<[string, string, string]> = [
   ],
   [
     'Evaluation',
-    'phòng theo thời gian',
-    `SELECT id FROM "Evaluation" WHERE "roomId" = '${ID}' AND "createdAt" >= '2026-12-08T17:00:00Z'`
+    'đối tượng theo thời gian',
+    `SELECT id FROM "Evaluation" WHERE "targetId" = '${ID}' AND "createdAt" >= '2026-12-08T17:00:00Z'`
   ],
   [
     'AuthSession',
@@ -60,11 +60,6 @@ const cases: Array<[string, string, string]> = [
     'EmailOtp',
     'OTP mới nhất theo mục đích',
     `SELECT id FROM "EmailOtp" WHERE "userId" = '${ID}' AND "purpose" = 'RESET_PASSWORD' AND "consumedAt" IS NULL ORDER BY "createdAt" DESC LIMIT 1`
-  ],
-  [
-    'AiUsage',
-    'dọn lượt dùng AI',
-    `DELETE FROM "AiUsage" WHERE "createdAt" < '2026-12-08T02:00:00Z'`
   ],
   [
     'ScoringBatch',

@@ -1,4 +1,4 @@
-import { Tabs } from 'antd'
+import { PageHeader } from '../../../layouts/PageHeader'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../../auth/AuthProvider'
 import { RankingTab } from './RankingTab'
@@ -17,21 +17,18 @@ export function SummaryPage() {
   const current = TABS.find((t) => t === tab)
   if (!current) return <Navigate to={`/ne-nep/tong-ket/xep-hang${search}`} replace />
   return (
-    <Tabs
-      activeKey={current}
-      onChange={(k) => void navigate(`/ne-nep/tong-ket/${k}`)}
-      items={[
-        {
-          key: 'xep-hang',
-          label: 'Xếp hạng tuần',
-          children: current === 'xep-hang' && <RankingTab />
-        },
-        {
-          key: 'chi-tiet',
-          label: 'Chi tiết điểm',
-          children: current === 'chi-tiet' && <ScoresTab />
-        }
-      ]}
-    />
+    <>
+      <PageHeader
+        tabs={{
+          activeKey: current,
+          onChange: (k) => void navigate(`/ne-nep/tong-ket/${k}`),
+          items: [
+            { key: 'xep-hang', label: 'Xếp hạng tuần' },
+            { key: 'chi-tiet', label: 'Chi tiết điểm' }
+          ]
+        }}
+      />
+      {current === 'xep-hang' ? <RankingTab /> : <ScoresTab />}
+    </>
   )
 }

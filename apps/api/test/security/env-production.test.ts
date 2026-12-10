@@ -68,17 +68,7 @@ describe('loadEnv ở production', () => {
 })
 
 describe('productionWarnings', () => {
-  it('cảnh báo gemini ở production', () => {
-    const w = productionWarnings({ ...loadEnv(base), AI_PROVIDER: 'gemini' })
-    expect(w).toHaveLength(1)
-    expect(w[0]).toContain('chuyển sang claude')
-  })
-  it('claude thì không cảnh báo', () => {
-    expect(productionWarnings({ ...loadEnv(base), AI_PROVIDER: 'claude' })).toEqual([])
-  })
-  it('fake ở production cảnh báo; ở development thì không', () => {
-    expect(productionWarnings({ ...loadEnv(base), AI_PROVIDER: 'fake' })).toHaveLength(1)
-    const dev = loadEnv({ ...base, NODE_ENV: 'development' })
-    expect(productionWarnings({ ...dev, AI_PROVIDER: 'fake' })).toEqual([])
+  it('hiện chưa có cảnh báo nào', () => {
+    expect(productionWarnings(loadEnv(base))).toEqual([])
   })
 })

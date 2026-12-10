@@ -28,11 +28,24 @@ export function useClassTable(params: Record<string, string>) {
   })
 }
 
-/** Danh sách GV để chọn GVCN (không lọc). */
-export function useClassTeachers(enabled = true) {
+/**
+ * Danh sách GV cho quản lý lớp:
+ * - `all`: mọi giáo viên;
+ * - `homeroomOnly`: GV đang là GVCN của lớp nào đó (ô tìm, D-100);
+ * - `homeroomEligible`: GV có vai trò Giáo viên chủ nhiệm (ô GVCN của form lớp, D-105).
+ */
+export function useClassTeachers(
+  enabled = true,
+  mode: 'all' | 'homeroomOnly' | 'homeroomEligible' = 'all'
+) {
+  const path = {
+    all: '/teachers',
+    homeroomOnly: '/teachers?homeroomOnly=true',
+    homeroomEligible: '/teachers?homeroomEligible=true'
+  }[mode]
   return useQuery({
-    queryKey: ['class-teachers'],
-    queryFn: () => apiFetch<TeacherDto[]>('/teachers'),
+    queryKey: ['class-teachers', mode],
+    queryFn: () => apiFetch<TeacherDto[]>(path),
     enabled
   })
 }

@@ -1,12 +1,9 @@
-﻿import type { ScoringBatchResultDto, ScoringTab, ScoringTargetDto } from '@sotd/shared'
+import type { ScoringBatchResultDto, ScoringTargetDto } from '@sotd/shared'
 import { ScoreDrawer } from './drawer/ScoreDrawer'
 
-/**
- * Điểm gắn ScoreDrawer vào ScoringPage. Giữ nguyên props. `target === null` ⇒ đóng. Khi lưu xong gọi `onSaved(result)`;
- * ScoringPage lo UndoBar + hoàn tác.
- */
+/** `target === null` ⇒ đóng. Khi lưu xong gọi `onSaved(result)`; ScoringPage lo UndoBar + hoàn tác. */
 export interface ScoreDrawerSlotProps {
-  tab: ScoringTab
+  categoryId: string
   target: ScoringTargetDto | null
   onClose: () => void
   onSaved: (r: ScoringBatchResultDto) => void

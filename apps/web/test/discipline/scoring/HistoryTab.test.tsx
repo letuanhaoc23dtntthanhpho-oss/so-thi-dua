@@ -19,7 +19,22 @@ const admin = makeMe({ user: { role: 'ADMIN' } })
 const row: EvaluationRowDto = {
   id: 'e1',
   batchId: 'b1',
-  tab: 'DORM',
+  categoryId: 'cat1',
+  categoryName: 'Nội vụ',
+  deduction: 1.5,
+  details: {
+    levels: [
+      {
+        levelId: 'l1',
+        code: 'V1',
+        description: 'Rác chưa đổ',
+        points: 0.5,
+        unit: 'lỗi',
+        quantity: 3
+      }
+    ],
+    extra: null
+  },
   source: 'MANUAL',
   criterionId: 'c1',
   criterionName: 'Vệ sinh',
@@ -44,6 +59,8 @@ const reminder: EvaluationRowDto = {
   criterionId: null,
   criterionName: 'Nhắc nhở',
   score: 0,
+  deduction: 0,
+  details: { levels: [], extra: null },
   mine: false,
   note: 'Chưa đổ rác'
 } as EvaluationRowDto
@@ -73,7 +90,7 @@ beforeEach(() => {
   setViewport(1440)
   server.use(
     http.get('*/api/v1/classes', () => HttpResponse.json([])),
-    http.get('*/api/v1/criteria', () => HttpResponse.json([]))
+    http.get('*/api/v1/scoring/categories', () => HttpResponse.json([]))
   )
 })
 
@@ -94,7 +111,7 @@ it('gọi API lần đầu với khoảng tuần này và hiện dòng, trạng 
   expect(calls[0]?.get('page')).toBe('1')
   expect(calls[0]?.get('pageSize')).toBe('15')
   expect(screen.getAllByText('P101').length).toBe(4)
-  expect(screen.getAllByText('3.5/5').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('3,5/5').length).toBeGreaterThan(0)
   expect(screen.getByText('Đang đề nghị')).toBeInTheDocument()
   expect(screen.getByText('Đã chỉnh theo đề nghị')).toBeInTheDocument()
   expect(screen.getAllByText('Nhắc nhở').length).toBeGreaterThan(0)
@@ -147,7 +164,7 @@ it('màn hẹp hiện dạng thẻ', async () => {
   expect((await screen.findAllByText('P101')).length).toBeGreaterThan(0)
   expect(document.querySelector('table')).toBeNull()
 })
-it('mở chi tiết, sửa điểm chỉ gửi trường đã đổi', async () => {
+it('mở chi tiết, sửa số lượng mức chỉ gửi levels + extra', async () => {
   mockHistory()
   mockDetail()
   const bodies: unknown[] = []
@@ -161,25 +178,23 @@ it('mở chi tiết, sửa điểm chỉ gửi trường đã đổi', async () 
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
   const img = await screen.findByRole('img', { name: /Ảnh 1/ })
   expect(img.getAttribute('src')).toContain('/api/v1/files/evaluations/')
-  const input = await screen.findByLabelText('Điểm')
-  await user.clear(input)
-  await user.type(input, '4')
+  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-  await waitFor(() => expect(bodies).toEqual([{ score: 4 }]))
+  await waitFor(() =>
+    expect(bodies).toEqual([{ levels: [{ levelId: 'l1', quantity: 0 }], extra: null }])
+  )
 })
 
-it('điểm lẻ bị chặn, không PATCH', async () => {
+it('phát sinh thiếu lý do bị chặn, không PATCH', async () => {
   mockHistory()
   mockDetail()
   let patched = 0
   server.use(http.patch('*/api/v1/evaluations/e1', () => (patched++, HttpResponse.json(row))))
   const { user } = renderWithProviders(<HistoryTab />, { me: teacher })
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
-  const input = await screen.findByLabelText('Điểm')
-  await user.clear(input)
-  await user.type(input, '2.3')
+  await user.type(await screen.findByLabelText('Điểm phát sinh Vệ sinh'), '1')
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-  expect(await screen.findByText('Điểm phải là bội số của 0.5, từ 0 đến 5')).toBeInTheDocument()
+  expect(await screen.findByText('Vui lòng nhập lý do phát sinh')).toBeInTheDocument()
   expect(patched).toBe(0)
 })
 
@@ -196,9 +211,7 @@ it('lỗi máy chủ hiện thông điệp', async () => {
   )
   const { user } = renderWithProviders(<HistoryTab />, { me: teacher })
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
-  const input = await screen.findByLabelText('Điểm')
-  await user.clear(input)
-  await user.type(input, '4')
+  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
   expect(await screen.findByText('Điểm không hợp lệ (máy chủ)')).toBeInTheDocument()
 })
@@ -276,6 +289,6 @@ it('Quản lý xóa dòng; GV không thấy nút Xóa', async () => {
   mockDetail()
   const second = renderWithProviders(<HistoryTab />, { me: teacher })
   await second.user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
-  await screen.findByLabelText('Điểm')
+  await screen.findByRole('button', { name: 'Lưu thay đổi' })
   expect(screen.queryByRole('button', { name: 'Xóa dòng' })).not.toBeInTheDocument()
 }, 60_000)

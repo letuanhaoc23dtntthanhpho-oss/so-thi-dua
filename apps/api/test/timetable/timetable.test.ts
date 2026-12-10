@@ -11,9 +11,15 @@ export async function setupTimetable(
   const a = await createClass(prisma, '10A1')
   const b = await createClass(prisma, '10A2')
   const gvt = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Lê Thị Thường' })
-  const gvcn = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Phạm Chủ Nhiệm' })
+  const gvcn = await createActor(app, prisma, {
+    role: 'HOMEROOM_TEACHER',
+    fullName: 'Phạm Chủ Nhiệm'
+  })
   await prisma.class.update({ where: { id: a.id }, data: { homeroomTeacherId: gvcn.user.id } })
-  const gv = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Nguyễn Văn Bình' })
+  const gv = await createActor(app, prisma, {
+    role: 'HOMEROOM_TEACHER',
+    fullName: 'Nguyễn Văn Bình'
+  })
   const ht = await createActor(app, prisma, { role: 'PRINCIPAL', fullName: 'Hiệu Trưởng' })
   const vp = await createActor(app, prisma, { role: 'VICE_PRINCIPAL', fullName: 'Phó Hiệu Trưởng' })
   const ad = await createActor(app, prisma, { role: 'ADMIN', fullName: 'Quản Trị' })

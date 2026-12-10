@@ -5,7 +5,6 @@ import { createPrisma } from './lib/prisma'
 import { createMailer } from './lib/mailer'
 import { systemClock } from './lib/clock'
 import { LocalDiskStorage } from './lib/storage'
-import { createAiClient } from './lib/ai'
 import { createPushSender } from './lib/push'
 import { createNotifier } from './modules/push/notifier'
 import { startJobs } from './jobs'
@@ -26,7 +25,6 @@ async function main() {
     mailer: createMailer(env),
     clock: systemClock,
     storage,
-    ai: createAiClient(env),
     push
   })
   for (const w of productionWarnings(env)) app.log.warn(w)

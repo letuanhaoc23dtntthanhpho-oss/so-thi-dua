@@ -5,7 +5,6 @@ import {
   TIMETABLE_DAYS,
   TIMETABLE_GRID_ROWS,
   dayOfWeekLabel,
-  vnDayKey,
   type TimetableDto,
   type TimetableSlotDto
 } from '@sotd/shared'
@@ -14,12 +13,7 @@ import { useTimetable } from '../../../api/timetable'
 import { useAuth } from '../../../auth/AuthProvider'
 import { QueryErrorResult } from '../../../components/QueryState'
 import { TimetableGridEditor } from './TimetableGridEditor'
-
-/** Thứ hôm nay theo giờ VN (2..7); Chủ nhật ⇒ Thứ 2. */
-function todayDayOfWeek(): number {
-  const d = new Date(`${vnDayKey(new Date())}T00:00:00Z`).getUTCDay()
-  return d === 0 ? 2 : d + 1
-}
+import { GridHead, RowHeads, todayDayOfWeek, useGridStyles } from './grid-style'
 
 function slotAt(slots: TimetableSlotDto[], day: number, row: number): TimetableSlotDto | undefined {
   const r = TIMETABLE_GRID_ROWS[row]
@@ -27,52 +21,39 @@ function slotAt(slots: TimetableSlotDto[], day: number, row: number): TimetableS
 }
 
 function ViewTable({ data }: { data: TimetableDto }) {
+  const styles = useGridStyles()
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%' }} aria-label="Lịch lớp">
-        <thead>
-          <tr>
-            <th style={th}>Buổi</th>
-            <th style={th}>Tiết</th>
-            {TIMETABLE_DAYS.map((d) => (
-              <th key={d} style={th}>
-                {dayOfWeekLabel(d)}
-              </th>
+    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+      <div style={styles.frame}>
+        <table style={styles.table} aria-label="Lịch lớp">
+          <GridHead styles={styles} />
+          <tbody>
+            {TIMETABLE_GRID_ROWS.map((r, i) => (
+              <tr key={`${r.session}${r.period}`}>
+                <RowHeads row={i} styles={styles} />
+                {TIMETABLE_DAYS.map((d) => {
+                  const s = slotAt(data.slots, d, i)
+                  return (
+                    <td key={d} style={styles.bodyCell(r.session, d)}>
+                      {s && (
+                        <>
+                          <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{s.subject}</div>
+                          {s.teacherName && (
+                            <div style={{ fontSize: 12, opacity: 0.85 }}>{s.teacherName}</div>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {TIMETABLE_GRID_ROWS.map((r, i) => (
-            <tr key={`${r.session}${r.period}`}>
-              <td style={td}>{DAY_SESSION_LABEL[r.session]}</td>
-              <td style={td}>{r.period}</td>
-              {TIMETABLE_DAYS.map((d) => {
-                const s = slotAt(data.slots, d, i)
-                return (
-                  <td key={d} style={td}>
-                    {s && (
-                      <>
-                        <div>{s.subject}</div>
-                        {s.teacherName && (
-                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                            {s.teacherName}
-                          </Typography.Text>
-                        )}
-                      </>
-                    )}
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </Space>
   )
 }
-
-const th = { border: '1px solid #d9d9d9', padding: 6, background: '#fafafa' } as const
-const td = { border: '1px solid #d9d9d9', padding: 6, verticalAlign: 'top' } as const
 
 function DayList({ data }: { data: TimetableDto }) {
   const [day, setDay] = useState<number>(todayDayOfWeek())
@@ -90,7 +71,16 @@ function DayList({ data }: { data: TimetableDto }) {
           const s = slotAt(data.slots, day, i)
           const text = s ? `${s.subject}${s.teacherName ? ` — ${s.teacherName}` : ''}` : 'Trống'
           return (
-            <li key={`${r.session}${r.period}`} style={{ padding: '6px 0' }}>
+            <li
+              key={`${r.session}${r.period}`}
+              style={{
+                padding: '8px 10px',
+                marginBottom: 6,
+                borderRadius: 4,
+                border: '1px solid rgba(0, 0, 0, 0.06)',
+                background: s ? '#fff' : 'transparent'
+              }}
+            >
               {`${DAY_SESSION_LABEL[r.session]} · Tiết ${r.period}: ${text}`}
             </li>
           )

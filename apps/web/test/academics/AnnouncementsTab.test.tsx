@@ -20,6 +20,7 @@ function ann(o: Partial<AnnouncementDto>): AnnouncementDto {
     authorName: 'Cô Hoa',
     read: true,
     canEdit: false,
+    attachments: [],
     createdAt: '2026-12-09T01:00:00Z',
     updatedAt: '2026-12-09T01:00:00Z',
     ...o

@@ -1,9 +1,10 @@
-﻿import { Form, Select, Typography } from 'antd'
+﻿import { Alert, App as AntdApp, Form, Select, Typography } from 'antd'
 import {
   canAssignRole,
   ROLE_LABEL,
   Role,
   type AdminUserDto,
+  type AdminUserRoleResultDto,
   type Role as RoleT
 } from '@sotd/shared'
 import { useSetUserRole } from '../../../api/admin-users'
@@ -26,6 +27,12 @@ export function RoleModal({
 }) {
   const { data: classes = [] } = useClasses()
   const setUserRole = useSetUserRole()
+  const { message } = AntdApp.useApp()
+  // Lớp đang do người này chủ nhiệm (rời hết khi đổi sang vai trò khác).
+  const ownedClasses =
+    target.role === Role.HOMEROOM_TEACHER
+      ? classes.filter((c) => c.homeroomTeacher?.id === target.id).map((c) => c.name)
+      : []
 
   const options = ALL_ROLES.filter(
     (r) => r !== target.role && canAssignRole(actorRole, target.role, r)
@@ -39,11 +46,15 @@ export function RoleModal({
       onCancel={onClose}
       onSubmit={async ({ role, classId }) => {
         if (!role) return
-        await setUserRole.mutateAsync({
+        const res = (await setUserRole.mutateAsync({
           id: target.id,
           role,
           ...(role === Role.STUDENT && classId ? { classId } : {})
-        })
+        })) as Partial<AdminUserRoleResultDto> | undefined
+        const released = res?.releasedClasses ?? []
+        if (released.length > 0) {
+          void message.info(`Đã gỡ khỏi chủ nhiệm lớp ${released.join(', ')}`)
+        }
         onClose()
       }}
     >
@@ -72,9 +83,17 @@ export function RoleModal({
                   />
                 </Form.Item>
               )}
+              {role && role !== Role.HOMEROOM_TEACHER && ownedClasses.length > 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message={`${target.fullName} đang chủ nhiệm lớp ${ownedClasses.join(', ')}. Nếu đổi vai trò, các lớp này sẽ không còn GVCN.`}
+                />
+              )}
               {role && (
                 <Typography.Text>
-                  {`Đổi vai trò của ${target.fullName} từ ${ROLE_LABEL[target.role]} sang ${ROLE_LABEL[role]}? Các chức vụ hiện có (GVCN, Tổ trưởng, Lớp trưởng) sẽ bị gỡ.`}
+                  {`Đổi vai trò của ${target.fullName} từ ${ROLE_LABEL[target.role]} sang ${ROLE_LABEL[role]}? Các chức vụ hiện có (GVCN, Lớp trưởng) sẽ bị gỡ.`}
                 </Typography.Text>
               )}
             </>

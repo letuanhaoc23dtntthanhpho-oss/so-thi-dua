@@ -1,9 +1,16 @@
-import { Alert, Button, Checkbox, Form, Input, Radio, Select, Typography } from 'antd'
+import { Alert, Button, Checkbox, Form, Input, Radio, Select } from 'antd'
+import { LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons'
+import { AuthTitle } from '../../layouts/AuthLayout'
 import { Link, useNavigate } from 'react-router'
 import { PRIVACY_PATH, registerSchema } from '@sotd/shared'
 import { usePublicClasses, useRegister } from '../../api/auth'
 import { errorMessage } from '../../lib/errors'
 import { routeForUser } from '../../auth/route-for-user'
+import {
+  StudentProfileFields,
+  parseProfileForm,
+  type ProfileFormValues
+} from '../../components/profile/StudentProfileFields'
 
 interface RegisterValues {
   fullName: string
@@ -12,6 +19,7 @@ interface RegisterValues {
   email: string
   password: string
   acceptPrivacy?: boolean
+  profile?: ProfileFormValues
 }
 
 export function RegisterPage() {
@@ -22,11 +30,20 @@ export function RegisterPage() {
   const register = useRegister()
 
   const onFinish = (v: RegisterValues) => {
-    const parsed = registerSchema.safeParse(v)
+    let profile
+    if (v.role === 'STUDENT') {
+      const p = parseProfileForm(v.profile ?? {})
+      if (!p.ok) {
+        form.setFields(p.errors.map((e) => ({ name: ['profile', e.name], errors: [e.message] })))
+        return
+      }
+      profile = p.data
+    }
+    const parsed = registerSchema.safeParse({ ...v, profile })
     if (!parsed.success) {
       form.setFields(
         parsed.error.issues.map((i) => ({
-          name: i.path[0] as keyof RegisterValues,
+          name: i.path as never,
           errors: [i.message]
         }))
       )
@@ -49,7 +66,7 @@ export function RegisterPage() {
       initialValues={{ role: 'STUDENT' }}
       onFinish={onFinish}
     >
-      <Typography.Title level={4}>Đăng ký</Typography.Title>
+      <AuthTitle>Đăng ký tài khoản</AuthTitle>
       {register.isError && (
         <Alert
           type="error"
@@ -74,7 +91,7 @@ export function RegisterPage() {
           { max: 100, message: 'Họ tên tối đa 100 ký tự' }
         ]}
       >
-        <Input autoComplete="name" />
+        <Input prefix={<UserOutlined />} autoComplete="name" />
       </Form.Item>
       {role === 'STUDENT' && (
         <Form.Item
@@ -89,6 +106,7 @@ export function RegisterPage() {
           />
         </Form.Item>
       )}
+      {role === 'STUDENT' && <StudentProfileFields prefix={['profile']} />}
       <Form.Item
         label="Email"
         name="email"
@@ -97,7 +115,7 @@ export function RegisterPage() {
           { type: 'email', message: 'Email không hợp lệ' }
         ]}
       >
-        <Input autoComplete="username" inputMode="email" />
+        <Input prefix={<MailOutlined />} autoComplete="username" inputMode="email" />
       </Form.Item>
       <Form.Item
         label="Mật khẩu"
@@ -108,7 +126,7 @@ export function RegisterPage() {
           { max: 72, message: 'Mật khẩu tối đa 72 ký tự' }
         ]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
       </Form.Item>
       <Form.Item
         name="acceptPrivacy"

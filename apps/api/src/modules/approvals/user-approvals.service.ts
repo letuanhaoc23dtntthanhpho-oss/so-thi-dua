@@ -46,8 +46,7 @@ export function createUserApprovalService(deps: {
     )
 
   const include = {
-    class: { select: { name: true } },
-    department: { select: { id: true, name: true } }
+    class: { select: { name: true } }
   } satisfies Prisma.UserInclude
   const orderBy = [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
   const toDto = (u: Prisma.UserGetPayload<{ include: typeof include }>): ApprovalUserDto => ({
@@ -58,7 +57,6 @@ export function createUserApprovalService(deps: {
     status: u.status,
     classId: u.classId,
     className: u.class?.name ?? null,
-    department: u.department ? { id: u.department.id, name: u.department.name } : null,
     rejectCount: u.rejectCount,
     lastRejectedAt: u.lastRejectedAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString()

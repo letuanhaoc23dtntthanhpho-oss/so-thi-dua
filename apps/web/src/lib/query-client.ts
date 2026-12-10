@@ -23,7 +23,7 @@ export function createQueryClient(onAuthLost: (e: ApiError) => void): QueryClien
     mutationCache: new MutationCache({ onError: handle }),
     defaultOptions: {
       queries: { retry: shouldRetry },
-      // Không xếp hàng ghi khi mất mạng — mutation chạy ngay và báo lỗi, không tạm dừng chờ có mạng.
+      // Q3: không xếp hàng ghi khi mất mạng — mutation chạy ngay và báo lỗi, không tạm dừng chờ có mạng.
       mutations: { retry: false, networkMode: 'always' }
     }
   })

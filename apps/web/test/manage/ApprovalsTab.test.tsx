@@ -20,7 +20,6 @@ const base: ApprovalUserDto = {
   status: 'PENDING',
   classId: 'c1',
   className: '10A1',
-  department: null,
   rejectCount: 0,
   lastRejectedAt: null,
   createdAt: '2026-12-09T01:00:00Z'
@@ -64,13 +63,13 @@ beforeEach(() => {
 })
 
 for (const width of [375, 1440]) {
-  it(`hiện HS, lớp và "Tổ: Chưa có tổ" cho GV (${width}px)`, async () => {
+  it(`hiện HS với lớp và GV không có lớp (${width}px)`, async () => {
     setViewport(width)
     server.use(...list([base, teacher]))
     const { container } = renderWithProviders(<ApprovalsTab />, { me: admin })
     expect(await screen.findByText('Lò Văn An')).toBeInTheDocument()
     expect(screen.getByText('10A1')).toBeInTheDocument()
-    expect(screen.getByText('Tổ: Chưa có tổ')).toBeInTheDocument()
+    expect(screen.queryByText(/^Tổ[: ]/)).toBeNull()
     expect(!!container.querySelector('.ant-table')).toBe(width >= 768)
   })
 }

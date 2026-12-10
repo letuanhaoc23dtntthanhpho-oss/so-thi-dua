@@ -23,6 +23,8 @@ import {
 import { useScoreDetail, useWithdrawAppeal } from '../../../api/discipline'
 import { useAuth } from '../../../auth/AuthProvider'
 import { errorMessage } from '../../../lib/errors'
+import { formatScore } from '../content/CriteriaSheet'
+import { DetailsView } from '../scoring/drawer/DetailsEditor'
 import { formatVnDateTime } from '../../../lib/format'
 
 export interface ResultDrawerProps {
@@ -77,7 +79,7 @@ function AppealBlock({
         <div>{`Gửi lúc ${formatVnDateTime(appeal.createdAt)}`}</div>
         <div>{`Lý do: ${appeal.reason}`}</div>
         {appeal.status === 'ACCEPTED' && appeal.newScore !== null && (
-          <div>{`Điểm mới: ${appeal.newScore}/${maxScore}`}</div>
+          <div>{`Điểm mới: ${formatScore(appeal.newScore)}/${formatScore(maxScore)}`}</div>
         )}
         {appeal.resolutionNote && <div>{`Ghi chú xử lý: ${appeal.resolutionNote}`}</div>}
         {appeal.resolvedByName && <div>{`Người xử lý: ${appeal.resolvedByName}`}</div>}
@@ -141,6 +143,7 @@ function DetailBody({ detail }: { detail: ResultDetailDto }) {
         column={1}
         size="small"
         items={[
+          { key: 'cat', label: 'Nội dung', children: detail.categoryName },
           { key: 'o', label: 'Đối tượng', children: detail.targetName },
           {
             key: 'c',
@@ -149,7 +152,14 @@ function DetailBody({ detail }: { detail: ResultDetailDto }) {
           },
           ...(reminder
             ? []
-            : [{ key: 's', label: 'Điểm', children: `${detail.score}/${detail.maxScore}` }]),
+            : [
+                {
+                  key: 's',
+                  label: 'Điểm',
+                  children: `${formatScore(detail.score)}/${formatScore(detail.maxScore)} (trừ ${formatScore(detail.deduction)})`
+                },
+                { key: 'd', label: 'Chi tiết', children: <DetailsView details={detail.details} /> }
+              ]),
           { key: 'n', label: 'Ghi chú', children: detail.note ?? '—' },
           ...(detail.scorerName !== null
             ? [{ key: 'p', label: 'Người chấm', children: detail.scorerName }]

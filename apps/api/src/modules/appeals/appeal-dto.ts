@@ -6,20 +6,13 @@ import type { AuthUser } from '../../plugins/auth'
 export const appealInclude = {
   class: { select: { name: true } },
   resolvedBy: { select: { fullName: true } },
-  evaluation: {
-    include: {
-      room: { select: { name: true } },
-      area: { select: { name: true } },
-      class: { select: { name: true } }
-    }
-  }
+  evaluation: true
 } satisfies Prisma.AppealInclude
 
 export type AppealRow = Prisma.AppealGetPayload<{ include: typeof appealInclude }>
 
 export function targetNameOf(e: AppealRow['evaluation']): string {
-  const holder = e.tab === 'DORM' ? e.room : e.tab === 'AREA' ? e.area : e.class
-  return holder?.name ?? ''
+  return e.targetName
 }
 
 export function toAppealDto(row: AppealRow, viewer: AuthUser, now: Date): AppealDto {
@@ -40,7 +33,8 @@ export function toAppealDto(row: AppealRow, viewer: AuthUser, now: Date): Appeal
     submitter: { id: row.submittedById, fullName: row.submittedByName, kind: row.submitterKind },
     evaluation: {
       id: e.id,
-      tab: e.tab,
+      categoryId: e.categoryId,
+      categoryName: e.categoryName,
       source: e.source,
       criterionName: e.criterionName,
       maxScore: e.maxScore.toNumber(),

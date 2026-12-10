@@ -1,10 +1,13 @@
-import type {
-  ClassDeleteImpactDto,
-  ClassDto,
-  ClassRowDto,
-  ClassStudentDto,
-  ClassTableQuery,
-  Paged
+import {
+  TEACHER_ROLES,
+  type ClassDeleteImpactDto,
+  type ClassDto,
+  type ClassRowDto,
+  type ClassStudentDto,
+  type ClassTableQuery,
+  type Paged,
+  type TeacherDto,
+  type TeacherSearchQuery
 } from '@sotd/shared'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { Clock } from '../../lib/clock'
@@ -32,6 +35,8 @@ export type ClassService = {
   listTable(actor: AuthUser, q: ClassTableQuery): Promise<Paged<ClassRowDto>>
   exportRows(actor: AuthUser, q: ClassFilter): Promise<ClassRowDto[]>
   list(actor: AuthUser, includeDeleted: boolean): Promise<ClassDto[]>
+  /** GV đang hoạt động; `homeroomOnly` ⇒ chỉ GV đang là GVCN của ít nhất một lớp chưa xóa (D-100). */
+  listTeachers(q: TeacherSearchQuery): Promise<TeacherDto[]>
   get(id: string): Promise<ClassDto>
   create(input: { name: string; homeroomTeacherId?: string | null }): Promise<ClassDto>
   rename(id: string, name: string): Promise<ClassDto>
@@ -98,12 +103,19 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
     if (dup) throw nameTaken()
   }
 
+  /** GVCN phải là tài khoản vai trò Giáo viên chủ nhiệm đang hoạt động (D-105). */
   const assertTeacher = async (teacherId: string): Promise<void> => {
     const t = await prisma.user.findFirst({
-      where: { id: teacherId, role: 'TEACHER', status: 'ACTIVE', deletedAt: null },
+      where: { id: teacherId, role: 'HOMEROOM_TEACHER', status: 'ACTIVE', deletedAt: null },
       select: { id: true }
     })
-    if (!t) throw new HttpError(400, 'invalid_teacher', 'Giáo viên chủ nhiệm không hợp lệ')
+    if (!t) {
+      throw new HttpError(
+        400,
+        'not_homeroom_teacher',
+        'Chỉ tài khoản có vai trò Giáo viên chủ nhiệm mới được chọn làm GVCN'
+      )
+    }
   }
 
   /** Gửi tuần tự sau commit; lỗi từng thư chỉ ghi log. */
@@ -151,6 +163,29 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
   }
 
   return {
+    async listTeachers(q) {
+      const term = q.q?.trim()
+      return prisma.user.findMany({
+        where: {
+          role: q.homeroomEligible ? 'HOMEROOM_TEACHER' : { in: [...TEACHER_ROLES] },
+          status: 'ACTIVE',
+          deletedAt: null,
+          ...(q.homeroomOnly ? { homeroomClasses: { some: { deletedAt: null } } } : {}),
+          ...(term
+            ? {
+                OR: [
+                  { fullName: { contains: term, mode: 'insensitive' as const } },
+                  { email: { contains: term, mode: 'insensitive' as const } }
+                ]
+              }
+            : {})
+        },
+        orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+        take: 200,
+        select: { id: true, fullName: true, email: true }
+      })
+    },
+
     async listTable(actor, q) {
       const rows = await filtered(actor, q)
       const { skip, take } = skipTake(q)
@@ -247,15 +282,14 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
 
     async deleteImpact(id) {
       await load(id)
-      const [students, rooms, areas, evaluations] = await Promise.all([
+      const [students, targets, evaluations] = await Promise.all([
         prisma.user.count({ where: { classId: id, deletedAt: null } }),
-        prisma.room.count({ where: { classId: id } }),
-        prisma.area.count({ where: { classId: id } }),
+        prisma.scoringTarget.count({ where: { classId: id, deletedAt: null } }),
         countScoringTurns(prisma, {
-          OR: [{ classId: id }, { room: { classId: id } }, { area: { classId: id } }]
+          OR: [{ classId: id }, { target: { classId: id } }]
         })
       ])
-      return { students, evaluations, rooms, areas }
+      return { students, evaluations, targets }
     },
 
     async softDelete(actor, id) {

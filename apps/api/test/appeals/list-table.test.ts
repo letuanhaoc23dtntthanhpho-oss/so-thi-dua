@@ -4,13 +4,7 @@ import ExcelJS from 'exceljs'
 import { createTestApp, type TestClock } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import {
-  createAppeal,
-  createArea,
-  createClass,
-  createEvaluation,
-  createRoom
-} from '../helpers/factories'
+import { createAppeal, createClass, createEvaluation, makeTarget } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 
 let app: FastifyInstance
@@ -36,19 +30,18 @@ async function seed() {
   const gv = await createActor(app, prisma, { role: 'TEACHER' })
   const A = await createClass(prisma, '10A1')
   const B = await createClass(prisma, '10B1')
-  const room = await createRoom(prisma, { classId: A.id, name: 'P101' })
-  const area = await createArea(prisma, { classId: B.id, name: 'Sân B' })
+  const room = await makeTarget(prisma, { classId: A.id, name: 'P101' })
+  const area = await makeTarget(prisma, { classId: B.id, name: 'Sân B' })
   const e1 = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     createdAt: new Date('2026-12-08T01:00:00Z')
   })
   const e2 = await createEvaluation(prisma, {
-    tab: 'AREA',
-    areaId: area.id,
+    targetId: area.id,
     createdAt: new Date('2026-12-08T01:00:00Z')
   })
   const e3 = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     createdAt: new Date('2026-12-02T01:00:00Z')
   })
   // a1 mới (OPEN, lớp A), a2 quá hạn (OPEN, lớp B), a3 đã duyệt (ACCEPTED, lớp A), a4 bị từ chối
@@ -74,7 +67,7 @@ async function seed() {
     createdAt: new Date('2026-12-03T01:00:00Z')
   })
   const e4 = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     createdAt: new Date('2026-12-02T02:00:00Z')
   })
   const a4 = await createAppeal(prisma, {
@@ -86,7 +79,7 @@ async function seed() {
     resolvedAt: new Date('2026-12-08T06:00:00Z'),
     createdAt: new Date('2026-12-03T02:00:00Z')
   })
-  return { nn, co, gv, A, B, a1, a2, a3, a4 }
+  return { room, area, nn, co, gv, A, B, a1, a2, a3, a4 }
 }
 
 describe('GET /appeals (bảng)', () => {
@@ -101,7 +94,7 @@ describe('GET /appeals (bảng)', () => {
   it('lọc overdue, mục, lớp, ngày gửi, q (người gửi hoặc đối tượng)', async () => {
     const s = await seed()
     expect(ids(await s.nn.api.get('/appeals?overdue=true'))).toEqual([s.a2.id])
-    expect(ids(await s.nn.api.get('/appeals?tab=AREA'))).toEqual([s.a2.id])
+    expect(ids(await s.nn.api.get(`/appeals?categoryId=${s.area.categoryId}`))).toEqual([s.a2.id])
     expect(ids(await s.nn.api.get(`/appeals?classId=${s.A.id}`))).toEqual([s.a1.id])
     expect(ids(await s.nn.api.get('/appeals?status=ALL&from=2026-12-09&to=2026-12-09'))).toEqual([
       s.a1.id

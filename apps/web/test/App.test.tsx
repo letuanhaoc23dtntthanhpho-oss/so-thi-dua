@@ -45,7 +45,7 @@ it('chưa đăng nhập thì chuyển sang trang đăng nhập', async () => {
     )
   )
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /thông tin đăng nhập/i })).toBeInTheDocument()
 })
 
 it('route tải theo lazy: trang tải được và có route lazy', async () => {
@@ -54,7 +54,7 @@ it('route tải theo lazy: trang tải được và có route lazy', async () =>
     routes.some((r) => 'lazy' in r || (r.children ? hasLazy(r.children) : false))
   expect(hasLazy(appRoutes)).toBe(true)
 
-  const me = makeMe({ user: { role: 'TEACHER' }, department: null })
+  const me = makeMe({ user: { role: 'TEACHER' } })
   const queryClient = new QueryClient()
   queryClient.setQueryData(ME_KEY, me)
   const router = createMemoryRouter(appRoutes, { initialEntries: ['/tai-khoan'] })
@@ -69,5 +69,7 @@ it('route tải theo lazy: trang tải được và có route lazy', async () =>
       </ConfigProvider>
     </QueryClientProvider>
   )
-  expect(await screen.findByText('Chưa có tổ', {}, { timeout: 10_000 })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('heading', { name: 'Thông tin cá nhân' }, { timeout: 10_000 })
+  ).toBeInTheDocument()
 })

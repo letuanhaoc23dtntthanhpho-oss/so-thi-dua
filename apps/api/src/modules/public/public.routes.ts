@@ -8,7 +8,6 @@ export function publicRoutes(deps: Pick<AppDeps, 'prisma' | 'env'>): FastifyPlug
     app.get('/public/app-info', async (_req, reply): Promise<AppInfoDto> => {
       void reply.header('cache-control', 'public, max-age=300')
       return {
-        aiProvider: deps.env.AI_PROVIDER,
         privacyContact: deps.env.PRIVACY_CONTACT ?? null
       }
     })

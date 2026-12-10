@@ -1,7 +1,9 @@
 import {
   canAssignRole,
   isAdminRole,
+  isTeacherRole,
   type AdminUserDto,
+  type AdminUserRoleResultDto,
   type AdminUsersExportQuery,
   type AdminUsersQuery,
   type Paged,
@@ -16,6 +18,7 @@ import { generateTemporaryPassword, hashPassword } from '../../lib/password'
 import type { PrismaClient } from '../../lib/prisma'
 import type { AuthUser } from '../../plugins/auth'
 import { softDeleteAccount } from '../account/account.service'
+import { sortByNameNumeric } from '../../lib/sort'
 import { releaseRoles } from '../account/release-roles'
 import type { SessionService } from '../auth/session.service'
 
@@ -24,8 +27,7 @@ export type AdminUserService = ReturnType<typeof createAdminUserService>
 type Action = 'role' | 'lock' | 'unlock' | 'remove' | 'restore' | 'reset_password'
 
 const userInclude = {
-  class: { select: { name: true } },
-  department: { select: { id: true, name: true } }
+  class: { select: { name: true } }
 } satisfies Prisma.UserInclude
 
 type Row = Prisma.UserGetPayload<{ include: typeof userInclude }>
@@ -39,7 +41,6 @@ function toDto(u: Row): AdminUserDto {
     status: u.status,
     classId: u.classId,
     className: u.class?.name ?? null,
-    department: u.department,
     isRedFlag: u.isRedFlag,
     lockedAt: u.lockedAt?.toISOString() ?? null,
     deletedAt: u.deletedAt?.toISOString() ?? null,
@@ -147,12 +148,13 @@ export function createAdminUserService(deps: {
       return rows.map(toDto)
     },
 
-    setRole(
+    async setRole(
       actor: AuthUser,
       id: string,
       input: { role: Role; classId?: string }
-    ): Promise<AdminUserDto> {
-      return act(actor, id, 'role', input.role, async (tx, target) => {
+    ): Promise<AdminUserRoleResultDto> {
+      let releasedClasses: string[] = []
+      const dto = await act(actor, id, 'role', input.role, async (tx, target) => {
         if (target.role === input.role) return
         let classId: string | null = null
         if (input.role === 'STUDENT') {
@@ -166,12 +168,32 @@ export function createAdminUserService(deps: {
             throw new HttpError(400, 'class_required', 'Vai trò Học sinh cần chọn một lớp hợp lệ')
           classId = cls.id
         }
-        await releaseRoles(tx, target.id)
+        // Rời vai trò GVCN ⇒ gỡ khỏi mọi lớp chủ nhiệm (cùng giao dịch), trả tên lớp để thông báo.
+        if (target.role === 'HOMEROOM_TEACHER' && input.role !== 'HOMEROOM_TEACHER') {
+          const classes = await tx.class.findMany({
+            where: { homeroomTeacherId: target.id, deletedAt: null },
+            select: { name: true }
+          })
+          releasedClasses = sortByNameNumeric(classes).map((c) => c.name)
+        }
+        if (isTeacherRole(input.role)) {
+          // Giáo viên ↔ GVCN: giữ cờ GV nề nếp, chỉ gỡ lớp chủ nhiệm khi không còn là GVCN.
+          if (input.role !== 'HOMEROOM_TEACHER') {
+            await tx.class.updateMany({
+              where: { homeroomTeacherId: target.id },
+              data: { homeroomTeacherId: null }
+            })
+          }
+          await tx.class.updateMany({ where: { monitorId: target.id }, data: { monitorId: null } })
+        } else {
+          await releaseRoles(tx, target.id)
+        }
         await tx.user.update({
           where: { id: target.id },
           data: { role: input.role, classId, isRedFlag: false }
         })
       })
+      return { ...dto, releasedClasses }
     },
 
     async lock(actor: AuthUser, id: string): Promise<AdminUserDto> {

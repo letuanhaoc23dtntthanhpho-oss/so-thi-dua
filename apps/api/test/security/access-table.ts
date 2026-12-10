@@ -14,7 +14,7 @@ export type Access = 'public' | 'signed' | 'auth' | 'verified' | 'unverified' | 
 
 const ADMINS: ActorKey[] = ['admin', 'principal', 'vice']
 const STUDENTS: ActorKey[] = ['student', 'redFlag', 'monitor']
-const TEACHERS: ActorKey[] = ['teacher', 'homeroom', 'deptLeader', 'discipline']
+const TEACHERS: ActorKey[] = ['teacher', 'homeroom', 'discipline']
 const NOT_GUARD: ActorKey[] = [...STUDENTS, ...TEACHERS, ...ADMINS]
 const EVERYONE: ActorKey[] = [...NOT_GUARD, 'guard']
 
@@ -31,12 +31,10 @@ const SUBMIT_APPEALS: ActorKey[] = ['monitor', 'homeroom']
 /** requireCap('viewDisciplineSummary'): mọi tài khoản trừ Bảo vệ (D-80); phạm vi lớp kiểm trong service. */
 const VIEW_REPORTS: ActorKey[] = NOT_GUARD
 const RESULTS: ActorKey[] = NOT_GUARD
-/** manageCriteria / managePlaces / manageRedFlags: GV nề nếp + Quản lý (D-81, D-82). */
+/** manageCriteria / manageRedFlags: GV nề nếp + Quản lý (D-81, D-82). */
 const DISCIPLINE_ADMIN: ActorKey[] = ['discipline', ...ADMINS]
 /** requireCap('confirmGate'): Bảo vệ + GVCN + Quản lý. */
 const GATE: ActorKey[] = ['guard', 'homeroom', ...ADMINS]
-/** requireCap('manageDepartment'): Tổ trưởng + Quản lý. */
-const MANAGE_DEPT: ActorKey[] = ['deptLeader', ...ADMINS]
 
 const P = '/api/v1'
 
@@ -65,7 +63,6 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/push/subscriptions`]: 'verified',
 
   // Tài khoản ACTIVE bất kỳ
-  [`PATCH ${P}/account/preferences`]: EVERYONE,
   [`POST ${P}/account/password`]: EVERYONE,
   [`DELETE ${P}/account`]: EVERYONE,
   [`GET ${P}/classes`]: EVERYONE,
@@ -78,6 +75,11 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/approvals/users/:id/approve`]: HOMEROOM_ADMIN,
   [`POST ${P}/approvals/users/:id/reject`]: HOMEROOM_ADMIN,
   [`GET ${P}/classes/:id/students`]: HOMEROOM_ADMIN,
+  // Hồ sơ học sinh (D-105): Quản lý + GVCN (đúng lớp, kiểm trong service); HS tự xem hồ sơ của mình
+  [`GET ${P}/classes/:id/students/export`]: HOMEROOM_ADMIN,
+  [`GET ${P}/students/:id/profile`]: HOMEROOM_ADMIN,
+  [`PUT ${P}/students/:id/profile`]: HOMEROOM_ADMIN,
+  [`GET ${P}/account/profile`]: STUDENTS,
   [`PUT ${P}/classes/:id/monitor`]: HOMEROOM_ADMIN,
   [`GET ${P}/classes/list`]: HOMEROOM_ADMIN,
   [`GET ${P}/classes/list/export`]: HOMEROOM_ADMIN,
@@ -108,49 +110,32 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/admin/discipline-teachers`]: ADMINS,
   [`PUT ${P}/admin/discipline-teachers/:id`]: ADMINS,
   // Nhập Excel theo màn (D-90): quyền tùy `:kind` (IMPORT_KIND_CAP) kiểm trong handler; ma trận thử với
-  // `rooms` (managePlaces). Quyền từng loại: test/import/import-kinds.test.ts.
+  // `targets` (manageCriteria). Quyền từng loại: test/import/import-kinds.test.ts.
   [`GET ${P}/import/:kind/template`]: DISCIPLINE_ADMIN,
   [`POST ${P}/import/:kind/preview`]: DISCIPLINE_ADMIN,
   [`POST ${P}/import/:kind/commit`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/rooms`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/rooms/list`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/rooms/list/export`]: DISCIPLINE_ADMIN,
-  [`POST ${P}/rooms`]: DISCIPLINE_ADMIN,
-  [`PATCH ${P}/rooms/:id`]: DISCIPLINE_ADMIN,
-  [`DELETE ${P}/rooms/:id`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/rooms/:id/delete-impact`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/areas`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/areas/list`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/areas/list/export`]: DISCIPLINE_ADMIN,
-  [`POST ${P}/areas`]: DISCIPLINE_ADMIN,
-  [`PATCH ${P}/areas/:id`]: DISCIPLINE_ADMIN,
-  [`DELETE ${P}/areas/:id`]: DISCIPLINE_ADMIN,
-  [`GET ${P}/areas/:id/delete-impact`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/scoring/categories/list`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/scoring/categories/list/export`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/scoring/categories`]: DISCIPLINE_ADMIN,
+  [`PATCH ${P}/scoring/categories/:id`]: DISCIPLINE_ADMIN,
+  [`DELETE ${P}/scoring/categories/:id`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/scoring/targets/list`]: DISCIPLINE_ADMIN,
+  [`GET ${P}/scoring/targets/list/export`]: DISCIPLINE_ADMIN,
+  [`POST ${P}/scoring/targets`]: DISCIPLINE_ADMIN,
+  [`PATCH ${P}/scoring/targets/:id`]: DISCIPLINE_ADMIN,
+  [`DELETE ${P}/scoring/targets/:id`]: DISCIPLINE_ADMIN,
   [`POST ${P}/criteria`]: DISCIPLINE_ADMIN,
   [`PATCH ${P}/criteria/:id`]: DISCIPLINE_ADMIN,
   [`DELETE ${P}/criteria/:id`]: DISCIPLINE_ADMIN,
   [`DELETE ${P}/evaluations/:id`]: ['discipline', 'admin'], // editAnyScore (D-83),
-  [`GET ${P}/departments`]: ADMINS,
-  [`GET ${P}/departments/list`]: ADMINS,
-  [`GET ${P}/departments/list/export`]: ADMINS,
-  [`GET ${P}/departments/:id`]: ADMINS,
-  [`POST ${P}/departments`]: ADMINS,
-  [`PATCH ${P}/departments/:id`]: ADMINS,
-  [`DELETE ${P}/departments/:id`]: ADMINS,
-  [`PUT ${P}/departments/:id/leader`]: ADMINS,
 
-  // Tổ (Tổ trưởng + Quản lý)
-  [`GET ${P}/departments/mine/members`]: ['deptLeader'],
-  [`GET ${P}/departments/mine/members/export`]: ['deptLeader'],
-  [`GET ${P}/departments/mine`]: ['deptLeader'], // Quản lý không thuộc Tổ nào
-  [`POST ${P}/departments/:id/members`]: MANAGE_DEPT,
-  [`DELETE ${P}/departments/:id/members/:userId`]: MANAGE_DEPT,
-  [`GET ${P}/teachers`]: MANAGE_DEPT,
+  // Danh sách GV cho ô chọn GVCN (D-100)
+  [`GET ${P}/teachers`]: ADMINS,
 
   // Chấm điểm
-  [`GET ${P}/criteria`]: NOT_GUARD,
+  [`GET ${P}/scoring/categories`]: NOT_GUARD, // score ∨ viewDisciplineSummary ∨ manageCriteria
+  [`GET ${P}/scoring/categories/:id/criteria`]: NOT_GUARD,
   [`GET ${P}/scoring/targets`]: SCORE,
-  [`POST ${P}/scoring/ai-analyze`]: SCORE,
   [`POST ${P}/scoring/batches`]: SCORE,
   [`GET ${P}/scoring/history`]: SCORE,
   [`GET ${P}/scoring/history/export`]: SCORE,
@@ -175,7 +160,7 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/reports/weekly`]: VIEW_REPORTS,
   [`GET ${P}/reports/weekly/export`]: VIEW_REPORTS,
 
-  // Học vụ (Bảo vệ không xem; chỉ Quản lý sửa Lịch — D-66)
+  // Học vụ (Bảo vệ không xem; chỉ Quản lý sửa Lịch)
   [`GET ${P}/timetable`]: NOT_GUARD,
   [`PUT ${P}/timetable/classes/:classId`]: ADMINS,
   [`GET ${P}/timetable/teachers`]: ADMINS,
@@ -183,9 +168,11 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/announcements/read-all`]: NOT_GUARD,
   [`POST ${P}/announcements/:id/read`]: NOT_GUARD,
   [`GET ${P}/announcements/export`]: [...TEACHERS, ...ADMINS], // requireCap(manageAcademics)
-  [`POST ${P}/announcements`]: ADMINS, // thông báo cả trường chỉ Quản lý (D-64); thông báo lớp: GVCN (kiểm riêng)
+  [`POST ${P}/announcements`]: ADMINS, // thông báo cả trường chỉ Quản lý (Q1, D-64); thông báo lớp: GVCN (kiểm riêng)
   [`PATCH ${P}/announcements/:id`]: ADMINS,
   [`DELETE ${P}/announcements/:id`]: ADMINS,
+  [`POST ${P}/announcements/:id/attachments`]: ADMINS,
+  [`DELETE ${P}/announcements/:id/attachments/:attId`]: ADMINS,
 
   // Ra ngoài (§5.8): GV thường không thấy
   // Phạm vi theo service: `view=mine` chỉ HS; đơn mẫu là của `student` (chủ đơn, GVCN lớp A, Quản lý).

@@ -1,12 +1,11 @@
 import { Role } from './enums'
-import { isAdminRole } from './roles'
+import { isAdminRole, isTeacherRole } from './roles'
 
 export type CapabilityInput = {
   role: Role
   isRedFlag: boolean
   isDisciplineTeacher: boolean
   homeroomClassIds: string[]
-  leadDepartmentId: string | null
   monitorClassId: string | null
 }
 
@@ -15,8 +14,6 @@ export type Capabilities = {
   viewDisciplineSummary: boolean
   editAnyScore: boolean
   manageCriteria: boolean
-  /** Phòng và Khu vực (D-89). */
-  managePlaces: boolean
   manageRedFlags: boolean
   manageDisciplineTeachers: boolean
   score: boolean
@@ -27,24 +24,24 @@ export type Capabilities = {
   manageOrg: boolean
   manageAcademics: boolean
   viewAcademics: boolean
-  manageDepartment: boolean
   viewLeave: boolean
   requestLeave: boolean
   requestLeaveForClassmates: boolean
   approveLeave: boolean
   confirmGate: boolean
+  /** Xem/sửa hồ sơ học sinh (D-105): Quản lý hoặc GVCN (API kiểm lớp cụ thể). */
+  viewStudentProfiles: boolean
 }
 
 /**
- * Ma trận quyền theo docs/THIET_KE.md §2.3. Ô có phạm vi (lớp CN, Tổ mình...) trả `true`;
+ * Ma trận quyền theo docs/THIET_KE.md §2.3. Ô có phạm vi (lớp CN...) trả `true`;
  * API tự kiểm tra phạm vi cụ thể.
  */
 export function computeCapabilities(i: CapabilityInput): Capabilities {
   const isAdmin = isAdminRole(i.role)
   const isStudent = i.role === Role.STUDENT
-  const isTeacher = i.role === Role.TEACHER
-  const isHomeroom = isTeacher && i.homeroomClassIds.length > 0
-  const isLead = isTeacher && i.leadDepartmentId !== null
+  const isTeacher = isTeacherRole(i.role)
+  const isHomeroom = i.role === Role.HOMEROOM_TEACHER && i.homeroomClassIds.length > 0
   const redFlag = isStudent && i.isRedFlag
   const discipline = isTeacher && i.isDisciplineTeacher
   const staff = isTeacher || isAdmin
@@ -55,7 +52,6 @@ export function computeCapabilities(i: CapabilityInput): Capabilities {
     viewDisciplineSummary: !isGuard,
     editAnyScore: i.role === Role.ADMIN || discipline,
     manageCriteria: isAdmin || discipline,
-    managePlaces: isAdmin || discipline,
     manageRedFlags: isAdmin || discipline,
     manageDisciplineTeachers: isAdmin,
     score: redFlag || discipline,
@@ -66,12 +62,12 @@ export function computeCapabilities(i: CapabilityInput): Capabilities {
     manageOrg: isAdmin,
     manageAcademics: staff,
     viewAcademics: !isGuard,
-    manageDepartment: isLead || isAdmin,
     viewLeave: isStudent || isHomeroom || isAdmin || isGuard,
     requestLeave: isStudent,
     requestLeaveForClassmates: isStudent && i.monitorClassId !== null,
     approveLeave: isHomeroom || isAdmin,
-    confirmGate: isGuard || isHomeroom || isAdmin
+    confirmGate: isGuard || isHomeroom || isAdmin,
+    viewStudentProfiles: isAdmin || isHomeroom
   }
 }
 
@@ -82,11 +78,11 @@ export type SummaryScope =
 export function summaryScopeOf(i: CapabilityInput & { classId: string | null }): SummaryScope {
   if (i.role === Role.GUARD) return { kind: 'NONE' }
   if (isAdminRole(i.role) || (i.role === Role.STUDENT && i.isRedFlag)) return { kind: 'ALL' }
-  if (i.role === Role.TEACHER && i.isDisciplineTeacher) return { kind: 'ALL' }
+  if (isTeacherRole(i.role) && i.isDisciplineTeacher) return { kind: 'ALL' }
   if (i.role === Role.STUDENT) {
     return { kind: 'CLASSES', classIds: i.classId ? [i.classId] : [] }
   }
-  if (i.role === Role.TEACHER && i.homeroomClassIds.length > 0) {
+  if (i.role === Role.HOMEROOM_TEACHER && i.homeroomClassIds.length > 0) {
     return { kind: 'CLASSES', classIds: i.homeroomClassIds }
   }
   return { kind: 'ALL' }

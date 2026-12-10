@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/dist
+**/coverage
+**/.data
+.env
+.env.*
+!.env.example
+docs
+e2e/test-results
+e2e/.cache
+playwright-report
+deploy
+*.log

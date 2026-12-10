@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Empty, Input, List, Skeleton, Tag } from 'antd'
-import { foldVi, type ScoringTab, type ScoringTargetDto } from '@sotd/shared'
+import { foldVi, type ScoringTargetDto } from '@sotd/shared'
 import { useScoringTargets } from '../../../api/scoring'
 import { QueryErrorResult } from '../../../components/QueryState'
 
 export interface TargetListProps {
-  tab: ScoringTab
+  categoryId: string
   onPick: (t: ScoringTargetDto) => void
 }
 
-/** Danh sách đối tượng chấm của một tab; lọc tại chỗ theo tên (không dấu). */
-export function TargetList({ tab, onPick }: TargetListProps) {
+/** Danh sách đối tượng chấm của một nội dung; lọc tại chỗ theo tên (không dấu). */
+export function TargetList({ categoryId, onPick }: TargetListProps) {
   const [q, setQ] = useState('')
-  const { data, isLoading, error, refetch } = useScoringTargets(tab)
+  const { data, isLoading, error, refetch } = useScoringTargets(categoryId)
   const rows = useMemo(() => {
     const key = foldVi(q.trim())
     return (data ?? []).filter((t) => foldVi(t.name).includes(key))
@@ -42,7 +42,7 @@ export function TargetList({ tab, onPick }: TargetListProps) {
                 description={
                   q.trim()
                     ? 'Không có đối tượng khớp tìm kiếm'
-                    : 'Chưa có đối tượng để chấm trong tab này'
+                    : 'Chưa có đối tượng để chấm trong nội dung này'
                 }
               />
             )

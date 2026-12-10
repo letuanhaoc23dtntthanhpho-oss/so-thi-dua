@@ -1,15 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './client'
-import { ME_KEY, type MeResponse } from './auth'
-
-export function useUpdatePreferences() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { autoScore: boolean }) =>
-      apiFetch<MeResponse>('/account/preferences', { method: 'PATCH', body }),
-    onSuccess: (me) => qc.setQueryData(ME_KEY, me)
-  })
-}
+import { ME_KEY } from './auth'
 
 export function useDeleteAccount() {
   const qc = useQueryClient()

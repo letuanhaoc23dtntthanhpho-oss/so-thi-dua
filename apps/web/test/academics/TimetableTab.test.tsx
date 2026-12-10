@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TimetableTab } from '../../src/pages/academics/timetable/TimetableTab'
 import { makeMe } from '../fixtures/me'
@@ -77,7 +77,10 @@ it('HS desktop: không gửi classId, chỉ xem', async () => {
   renderWithProviders(<TimetableTab />, { me: makeMe() })
   expect(await screen.findByText('Lịch lớp 10A1')).toBeInTheDocument()
   expect(await screen.findByText('Nguyễn Văn Bình')).toBeInTheDocument()
-  expect(screen.getByText('Toán')).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('table', { name: 'Lịch lớp' })).getByText('Toán')
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('Chú giải màu môn')).toBeNull()
   expect(timetableUrls[0]?.searchParams.has('classId')).toBe(false)
   expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull()
   expect(screen.queryByRole('grid', { name: 'Lưới sửa lịch' })).toBeNull()
@@ -129,4 +132,10 @@ it('Quản lý: Sửa lịch mở lưới ở desktop; điện thoại chỉ có
     await screen.findByText('Mở trên máy tính hoặc máy tính bảng để sửa lịch.')
   ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Sửa lịch' })).toBeNull()
+})
+
+it('bảng xem: ô Buổi Sáng gộp rowSpan=5', async () => {
+  renderWithProviders(<TimetableTab />, { me: makeMe() })
+  await screen.findByText('Nguyễn Văn Bình')
+  expect(screen.getByRole('cell', { name: 'Sáng' })).toHaveAttribute('rowspan', '5')
 })

@@ -50,16 +50,10 @@ export function navFor(c: Capabilities): NavEntry[] {
       show: c.viewDisciplineSummary
     },
     {
-      key: 'criteria',
-      path: '/ne-nep/tieu-chi',
-      label: 'Tiêu chí chấm điểm',
+      key: 'content',
+      path: '/ne-nep/noi-dung',
+      label: 'Nội dung chấm',
       show: c.manageCriteria
-    },
-    {
-      key: 'places',
-      path: '/ne-nep/phong-khu-vuc',
-      label: 'Phòng và khu vực',
-      show: c.managePlaces
     },
     {
       key: 'staff',
@@ -82,14 +76,14 @@ export function navFor(c: Capabilities): NavEntry[] {
     {
       key: 'manage',
       path: '/quan-ly',
-      label: 'Quản lý',
+      label: 'Quản lý tài khoản',
       icon: icon(<SettingOutlined />),
-      show: c.approveUsers || c.manageOrg || c.manageDepartment
+      show: c.approveUsers || c.manageOrg
     },
     {
       key: 'classes',
       path: '/lop',
-      label: 'Lớp',
+      label: 'Quản lý lớp học',
       icon: icon(<TeamOutlined />),
       show: c.approveUsers
     },

@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Button, Card, Empty, Grid, Pagination, Popconfirm, Spin, Table, Tooltip } from 'antd'
 import type { ColumnType } from 'antd/es/table'
 import { QueryErrorResult } from '../QueryState'
+import { useStaggerIn } from '../motion'
 import { PAGE_SIZE_OPTIONS as TABLE_PAGE_SIZE_OPTIONS } from '@sotd/shared'
 
 export type RowAction<T> = {
@@ -138,6 +139,15 @@ export function DataTable<T extends object>({
       .forEach((el) => el.setAttribute('tabindex', '0'))
   })
 
+  const rowsKey = (clientSide ? rows.slice((page - 1) * pageSize, page * pageSize) : rows)
+    .map(rowKey)
+    .join('|')
+  useStaggerIn(
+    wrapRef,
+    [rowsKey, loading],
+    '.ant-table-tbody > tr.ant-table-row, :scope > .ant-card'
+  )
+
   if (error) return <QueryErrorResult error={error} onRetry={onRetry ?? (() => undefined)} />
 
   const visibleRows = clientSide ? rows.slice((page - 1) * pageSize, page * pageSize) : rows
@@ -169,7 +179,7 @@ export function DataTable<T extends object>({
         {visibleRows.length === 0 ? (
           <Empty description={emptyText} />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {visibleRows.map((row, i) => (
               <Card
                 key={rowKey(row)}

@@ -15,8 +15,7 @@ const an = { id: 's1', fullName: 'Lò Văn An', email: 'an@x.vn', classId: 'c1',
 const lan = {
   id: 't1',
   fullName: 'Trần Thị Lan',
-  email: 'lan@x.vn',
-  departmentName: 'Toán'
+  email: 'lan@x.vn'
 }
 const rfQueries: URLSearchParams[] = []
 const dtQueries: URLSearchParams[] = []
@@ -26,7 +25,6 @@ function base(total = 1) {
   dtQueries.length = 0
   server.use(
     http.get('*/api/v1/classes', () => HttpResponse.json([{ id: 'c1', name: '10A1' }])),
-    http.get('*/api/v1/departments', () => HttpResponse.json([{ id: 'd1', name: 'Toán' }])),
     http.get('*/api/v1/admin/students/red-flags', ({ request }) => {
       rfQueries.push(new URL(request.url).searchParams)
       return HttpResponse.json({ items: [an], total })
@@ -94,7 +92,7 @@ it('Cờ đỏ: Thêm mới tìm học sinh (debounce) rồi PUT value=true', as
   await waitFor(() => expect(puts).toContainEqual(['s1', { value: false }]))
 })
 
-it('GV phụ trách nề nếp (tab): lọc theo Tổ và xuất Excel', async () => {
+it('GV phụ trách nề nếp (tab): lọc theo tên và xuất Excel', async () => {
   setViewport(1440)
   base()
   const { user } = renderWithProviders(<DisciplineTeachersTab />, {

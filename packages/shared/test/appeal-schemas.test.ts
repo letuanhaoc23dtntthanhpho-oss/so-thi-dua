@@ -52,7 +52,7 @@ describe('accept / reject', () => {
 describe('resultsQuerySchema', () => {
   it('kế thừa historyQuery', () => {
     const q = resultsQuerySchema.parse({})
-    expect(q.tab).toBe('ALL')
+    expect(q.categoryId).toBeUndefined()
     expect(q.page).toBe(1)
     expect(q.classId).toBeUndefined()
     expect(resultsQuerySchema.safeParse({ classId: 'abc' }).success).toBe(false)

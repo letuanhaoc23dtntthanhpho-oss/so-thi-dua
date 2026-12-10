@@ -15,8 +15,10 @@ it('tab không hợp lệ chuyển tới tab đầu; không có tab thì về /'
     me: makeMe({ user: { role: 'ADMIN' } }),
     route: '/quan-ly/khong-co'
   })
-  await screen.findByRole('tab', { name: 'Duyệt' })
+  await screen.findByRole('tab', { name: 'Duyệt tài khoản' })
   expect(admin.router.state.location.pathname).toBe('/quan-ly/duyet')
+  expect(screen.getByRole('tab', { name: 'Danh sách tài khoản' })).toBeInTheDocument()
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
   admin.unmount()
 
   const teacher = renderWithProviders(<ManagePage />, {

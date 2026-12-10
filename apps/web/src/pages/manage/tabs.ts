@@ -1,6 +1,6 @@
 import type { Capabilities } from '@sotd/shared'
 
-export type ManageTabKey = 'duyet' | 'danh-sach' | 'tai-khoan' | 'to-cua-toi'
+export type ManageTabKey = 'duyet' | 'tai-khoan'
 
 export interface ManageTabDef {
   key: ManageTabKey
@@ -10,18 +10,12 @@ export interface ManageTabDef {
 }
 
 /**
- * Đăng ký tab Quản lý. Thứ tự mảng = thứ tự hiển thị. Thêm tab mới: thêm một mục ở đây
- * (khóa + điều kiện capability) và gắn component ở `MANAGE_TAB_PANELS` (panels.tsx).
+ * Đăng ký tab Quản lý tài khoản (D-99): đúng hai tab. Thứ tự mảng = thứ tự hiển thị. Tab lạ trên URL ⇒ tab đầu.
+ * Thêm tab mới: thêm một mục ở đây (khóa + điều kiện capability) và gắn component ở `MANAGE_TAB_PANELS`.
  */
 export const MANAGE_TABS: readonly ManageTabDef[] = [
-  {
-    key: 'duyet',
-    label: (c) => (c.isAdmin ? 'Duyệt' : 'Chờ duyệt'),
-    visible: (c) => c.approveUsers
-  },
-  { key: 'danh-sach', label: () => 'Tổ', visible: (c) => c.manageOrg },
-  { key: 'tai-khoan', label: () => 'Tài khoản', visible: (c) => c.manageOrg },
-  { key: 'to-cua-toi', label: () => 'Tổ của tôi', visible: (c) => c.manageDepartment && !c.isAdmin }
+  { key: 'duyet', label: () => 'Duyệt tài khoản', visible: (c) => c.approveUsers },
+  { key: 'tai-khoan', label: () => 'Danh sách tài khoản', visible: (c) => c.manageOrg }
 ]
 
 export function manageTabsFor(c: Capabilities): { key: ManageTabKey; label: string }[] {

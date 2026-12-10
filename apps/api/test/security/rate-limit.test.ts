@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { loadEnv } from '../../src/config/env'
 import { REGISTER_LIMIT } from '../../src/lib/rate-limits'
 import { createTestApp } from '../helpers/app'
-import { DEFAULT_PASSWORD } from '../helpers/factories'
+import { DEFAULT_PASSWORD, sampleProfile } from '../helpers/factories'
 
 const apps: FastifyInstance[] = []
 afterAll(async () => {
@@ -22,7 +22,8 @@ function register(app: FastifyInstance, xff: string) {
       acceptPrivacy: true,
       classId: randomUUID(),
       email: `r-${randomUUID()}@test.vn`,
-      password: DEFAULT_PASSWORD
+      password: DEFAULT_PASSWORD,
+      profile: sampleProfile()
     }
   })
 }

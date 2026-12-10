@@ -6,7 +6,6 @@ const base = {
   isRedFlag: false,
   isDisciplineTeacher: false,
   homeroomClassIds: [],
-  leadDepartmentId: null,
   monitorClassId: null
 }
 type In = Parameters<typeof computeCapabilities>[0]
@@ -22,7 +21,6 @@ describe('computeCapabilities', () => {
       viewDisciplineSummary: true,
       editAnyScore: false,
       manageCriteria: false,
-      managePlaces: false,
       manageRedFlags: false,
       manageDisciplineTeachers: false,
       viewAcademics: true,
@@ -63,12 +61,11 @@ describe('computeCapabilities', () => {
       approveLeave: false,
       confirmGate: false,
       approveUsers: false,
-      manageDepartment: false,
       requestLeave: false
     })
   })
   it('GVCN duyệt HS, đổi lớp và gửi đề nghị, không chấm', () => {
-    expect(caps({ role: 'TEACHER', homeroomClassIds: ['c1'] })).toMatchObject({
+    expect(caps({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'] })).toMatchObject({
       approveUsers: true,
       submitAppeals: true,
       score: false,
@@ -84,14 +81,13 @@ describe('computeCapabilities', () => {
       handleAppeals: true,
       editAnyScore: true,
       manageCriteria: true,
-      managePlaces: true,
       manageRedFlags: true,
       manageDisciplineTeachers: false,
       viewDisciplineSummary: true,
       submitAppeals: false
     })
     expect(
-      caps({ role: 'TEACHER', isDisciplineTeacher: true, homeroomClassIds: ['c1'] })
+      caps({ role: 'HOMEROOM_TEACHER', isDisciplineTeacher: true, homeroomClassIds: ['c1'] })
     ).toMatchObject({ submitAppeals: true, viewAppeals: true, handleAppeals: true })
   })
   it('cờ nề nếp vô nghĩa với vai trò khác GV', () => {
@@ -111,18 +107,11 @@ describe('computeCapabilities', () => {
     expect(caps({ role: 'STUDENT' }).requestLeaveForClassmates).toBe(false)
   })
   it('GVCN: xem/duyệt/xác nhận cổng, không tự xin ra', () => {
-    expect(caps({ role: 'TEACHER', homeroomClassIds: ['c1'] })).toMatchObject({
+    expect(caps({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'] })).toMatchObject({
       viewLeave: true,
       approveLeave: true,
       confirmGate: true,
       requestLeave: false
-    })
-  })
-  it('Tổ trưởng không chủ nhiệm quản lý Tổ, không có quyền Ra ngoài', () => {
-    expect(caps({ role: 'TEACHER', leadDepartmentId: 'd1' })).toMatchObject({
-      manageDepartment: true,
-      manageOrg: false,
-      viewLeave: false
     })
   })
   it('quản lý (Hiệu trưởng/Hiệu phó) không chấm, không xử lý, không sửa điểm', () => {
@@ -131,7 +120,6 @@ describe('computeCapabilities', () => {
         isAdmin: true,
         manageOrg: true,
         approveUsers: true,
-        manageDepartment: true,
         viewLeave: true,
         approveLeave: true,
         confirmGate: true,
@@ -142,7 +130,6 @@ describe('computeCapabilities', () => {
         submitAppeals: false,
         editAnyScore: false,
         manageCriteria: true,
-        managePlaces: true,
         manageRedFlags: true,
         manageDisciplineTeachers: true,
         viewDisciplineSummary: true
@@ -177,7 +164,7 @@ describe('computeCapabilities', () => {
     ).toEqual(['confirmGate', 'viewLeave'])
     expect(c.viewDisciplineSummary).toBe(false)
   })
-  it('đúng 23 khóa capability', () => {
+  it('đúng 20 khóa capability', () => {
     expect(Object.keys(caps({ role: 'STUDENT' })).sort()).toEqual(
       [
         'isAdmin',
@@ -188,19 +175,18 @@ describe('computeCapabilities', () => {
         'viewDisciplineSummary',
         'editAnyScore',
         'manageCriteria',
-        'managePlaces',
         'manageRedFlags',
         'manageDisciplineTeachers',
         'approveUsers',
         'manageOrg',
         'manageAcademics',
         'viewAcademics',
-        'manageDepartment',
         'viewLeave',
         'requestLeave',
         'requestLeaveForClassmates',
         'approveLeave',
-        'confirmGate'
+        'confirmGate',
+        'viewStudentProfiles'
       ].sort()
     )
   })
@@ -214,7 +200,9 @@ describe('summaryScopeOf (D-80)', () => {
     expect(s({ role: 'ADMIN' })).toEqual({ kind: 'ALL' })
     expect(s({ role: 'PRINCIPAL' })).toEqual({ kind: 'ALL' })
     expect(s({ role: 'STUDENT', isRedFlag: true, classId: 'c1' })).toEqual({ kind: 'ALL' })
-    expect(s({ role: 'TEACHER', isDisciplineTeacher: true, homeroomClassIds: ['c1'] })).toEqual({
+    expect(
+      s({ role: 'HOMEROOM_TEACHER', isDisciplineTeacher: true, homeroomClassIds: ['c1'] })
+    ).toEqual({
       kind: 'ALL'
     })
   })
@@ -223,10 +211,23 @@ describe('summaryScopeOf (D-80)', () => {
     expect(s({ role: 'STUDENT' })).toEqual({ kind: 'CLASSES', classIds: [] })
   })
   it('GVCN: lớp chủ nhiệm; GV khác: ALL', () => {
-    expect(s({ role: 'TEACHER', homeroomClassIds: ['c1', 'c2'] })).toEqual({
+    expect(s({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1', 'c2'] })).toEqual({
       kind: 'CLASSES',
       classIds: ['c1', 'c2']
     })
     expect(s({ role: 'TEACHER' })).toEqual({ kind: 'ALL' })
+  })
+})
+
+describe('viewStudentProfiles (D-105)', () => {
+  it('Quản lý và GVCN có lớp; GV thường, HS, Bảo vệ không', () => {
+    expect(caps({ role: 'ADMIN' }).viewStudentProfiles).toBe(true)
+    expect(caps({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'] }).viewStudentProfiles).toBe(
+      true
+    )
+    expect(caps({ role: 'HOMEROOM_TEACHER' }).viewStudentProfiles).toBe(false)
+    expect(caps({ role: 'TEACHER' }).viewStudentProfiles).toBe(false)
+    expect(caps({ role: 'STUDENT' }).viewStudentProfiles).toBe(false)
+    expect(caps({ role: 'GUARD' }).viewStudentProfiles).toBe(false)
   })
 })

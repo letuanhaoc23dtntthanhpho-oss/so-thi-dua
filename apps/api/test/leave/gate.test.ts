@@ -24,8 +24,8 @@ beforeEach(async () => {
 const d = (s: string) => new Date(s)
 
 async function setup() {
-  const gv = await createActor(app, prisma, { role: 'TEACHER', fullName: 'GV Một' })
-  const gvB = await createActor(app, prisma, { role: 'TEACHER', fullName: 'GV Hai' })
+  const gv = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
+  const gvB = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER', fullName: 'GV Hai' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
   const B = await createClass(prisma, '10A2', { homeroomTeacherId: gvB.user.id })
   const C = await createClass(prisma, '10A3')

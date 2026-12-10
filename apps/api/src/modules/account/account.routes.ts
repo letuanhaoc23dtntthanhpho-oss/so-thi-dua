@@ -1,11 +1,6 @@
 ﻿import type { FastifyPluginAsync } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import {
-  changePasswordSchema,
-  deleteAccountSchema,
-  preferencesSchema,
-  updateNameSchema
-} from '@sotd/shared'
+import { changePasswordSchema, deleteAccountSchema, updateNameSchema } from '@sotd/shared'
 import { requireActive, requireAuth, SESSION_COOKIE } from '../../plugins/auth'
 import type { AuthService } from '../auth/auth.service'
 import { toMe } from '../auth/me'
@@ -26,15 +21,6 @@ export function accountRoutes(deps: {
       { schema: { body: updateNameSchema }, preHandler: [requireAuth] },
       async (request) => {
         await account.updateName(request.user!.id, request.body.fullName)
-        return me(request.user!.id)
-      }
-    )
-
-    app.patch(
-      '/account/preferences',
-      { schema: { body: preferencesSchema }, preHandler: [requireActive] },
-      async (request) => {
-        await account.setAutoScore(request.user!.id, request.body.autoScore)
         return me(request.user!.id)
       }
     )

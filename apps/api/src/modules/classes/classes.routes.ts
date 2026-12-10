@@ -8,7 +8,8 @@ import {
   classTableQuerySchema,
   classUpdateSchema,
   homeroomSchema,
-  monitorSchema
+  monitorSchema,
+  teacherSearchQuerySchema
 } from '@sotd/shared'
 import { sendXlsx } from '../../lib/table'
 import { requireActive, requireCap } from '../../plugins/auth'
@@ -28,6 +29,12 @@ export function classesRoutes(deps: { classes: ClassService; clock: Clock }): Fa
       '/classes',
       { schema: { querystring: classListQuerySchema }, preHandler: [requireActive] },
       async (request) => classes.list(request.user!, request.query.includeDeleted === 'true')
+    )
+
+    app.get(
+      '/teachers',
+      { schema: { querystring: teacherSearchQuerySchema }, preHandler: manage },
+      async (request) => classes.listTeachers(request.query)
     )
 
     app.get(

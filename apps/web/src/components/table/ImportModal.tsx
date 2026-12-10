@@ -14,7 +14,12 @@ import {
 } from 'antd'
 import { UploadOutlined } from '@ant-design/icons'
 import type { ImportKind, ImportPreviewDto, ImportRowIssue } from '@sotd/shared'
-import { importTemplateUrl, useCommitImport, usePreviewImport } from '../../api/import'
+import {
+  importTemplateUrl,
+  useCommitImport,
+  usePreviewImport,
+  type ImportQuery
+} from '../../api/import'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errors'
 
@@ -26,6 +31,8 @@ export interface ImportModalProps {
   onDone?(): void
   /** Query key bổ sung cần làm mới sau khi nhập. */
   invalidate?: readonly (readonly string[])[]
+  /** Query gửi kèm preview/commit (vd categoryId). */
+  query?: ImportQuery
 }
 
 const issueColumns = [
@@ -47,15 +54,23 @@ function IssueTable({ rows }: { rows: ImportRowIssue[] }) {
 }
 
 /** Nhập Excel theo màn: Modal từ md trở lên, Drawer toàn màn hình trên điện thoại. */
-export function ImportModal({ open, kind, title, onClose, onDone, invalidate }: ImportModalProps) {
+export function ImportModal({
+  open,
+  kind,
+  title,
+  onClose,
+  onDone,
+  invalidate,
+  query
+}: ImportModalProps) {
   const { message } = AntdApp.useApp()
   const screens = Grid.useBreakpoint()
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ImportPreviewDto | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [acknowledged, setAcknowledged] = useState(false)
-  const previewMut = usePreviewImport(kind)
-  const commitMut = useCommitImport(kind, invalidate)
+  const previewMut = usePreviewImport(kind, query)
+  const commitMut = useCommitImport(kind, invalidate, query)
 
   const reset = () => {
     setFile(null)
@@ -200,11 +215,13 @@ export function ImportModal({ open, kind, title, onClose, onDone, invalidate }: 
 export function ImportButton({
   kind,
   title,
-  invalidate
+  invalidate,
+  query
 }: {
   kind: ImportKind
   title: string
   invalidate?: ImportModalProps['invalidate']
+  query?: ImportQuery
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -217,6 +234,7 @@ export function ImportButton({
         kind={kind}
         title={title}
         invalidate={invalidate}
+        query={query}
         onClose={() => setOpen(false)}
       />
     </>

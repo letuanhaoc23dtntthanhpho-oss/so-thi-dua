@@ -15,16 +15,16 @@ export async function loadReportDetails(
     include: evaluationInclude
   })
   const mapped = rows.map((r) => {
-    const holder = r.tab === 'DORM' ? r.room : r.tab === 'AREA' ? r.area : null
-    const owner = r.tab === 'CLASS' ? r.class : (holder?.class ?? null)
+    const owner = r.classId ? r.class : (r.target?.class ?? null)
     const detail: ReportDetailRow = {
       createdAt: r.createdAt,
-      tab: r.tab,
-      targetName: (r.tab === 'CLASS' ? r.class?.name : holder?.name) ?? '',
+      categoryName: r.categoryName,
+      targetName: r.targetName,
       className: owner?.name ?? null,
       criterionName: r.criterionName,
       score: r.score.toNumber(),
       maxScore: r.maxScore.toNumber(),
+      deduction: r.deduction.toNumber(),
       note: r.note,
       scorerName: r.scorerName,
       isReminder: r.source === 'REMINDER',

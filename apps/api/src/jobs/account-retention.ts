@@ -2,7 +2,7 @@ import { deletedAccountPurgeCutoff } from '@sotd/shared'
 import type { RetentionStep } from './retention'
 
 /**
- * Xóa hẳn tài khoản đã xóa mềm quá 12 tháng (D-72). Bỏ qua người còn "đang ở ngoài".
+ * Xóa hẳn tài khoản đã xóa mềm quá 12 tháng (Q4, D-72). Bỏ qua người còn "đang ở ngoài".
  * Phiên, OTP, đơn ra ngoài, lượt đọc, push xóa theo Cascade; dòng điểm đã chấm,
  * thông báo đã đăng, vị trí GVCN/lớp trưởng/trưởng bộ môn giữ nguyên (SetNull / bản chụp tên).
  * Đề nghị xem lại do chính họ gửi bị xóa cùng ảnh bằng chứng.

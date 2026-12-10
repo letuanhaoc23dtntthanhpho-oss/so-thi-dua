@@ -79,3 +79,16 @@ describe('lưu giữ 3 tháng', () => {
     )
   })
 })
+
+describe('tệp đính kèm thông báo', () => {
+  it('đuôi hợp lệ không phân biệt hoa thường; lạ ⇒ null', async () => {
+    const { announcementFileExt, isAnnouncementPreviewable } =
+      await import('../src/schemas/announcements')
+    expect(announcementFileExt('Bao Cao.DOCX')).toBe('docx')
+    expect(announcementFileExt('a.exe')).toBeNull()
+    expect(announcementFileExt('a.zip')).toBeNull()
+    expect(announcementFileExt('noext')).toBeNull()
+    expect(isAnnouncementPreviewable('application/pdf')).toBe(true)
+    expect(isAnnouncementPreviewable('application/msword')).toBe(false)
+  })
+})

@@ -1,15 +1,8 @@
 ﻿import { useState } from 'react'
 import { Form, Input, Select, Tag } from 'antd'
 import { EditOutlined, EyeOutlined } from '@ant-design/icons'
-import {
-  EvaluationSource,
-  SCORING_TAB_LABEL,
-  ScoringTab,
-  vnDayKey,
-  weekStartOf,
-  type EvaluationHistoryRowDto
-} from '@sotd/shared'
-import { useCriteria } from '../../../../api/criteria'
+import { EvaluationSource, vnDayKey, weekStartOf, type EvaluationHistoryRowDto } from '@sotd/shared'
+import { useScoringCategories } from '../../../../api/scoring-config'
 import { useClasses } from '../../../../api/classes'
 import { useHistory } from '../../../../api/scoring'
 import {
@@ -24,25 +17,21 @@ import {
   type RowAction
 } from '../../../../components/table'
 import { formatVnDateTime } from '../../../../lib/format'
+import { formatScore } from '../../content/CriteriaSheet'
+import { CriterionFilter } from '../CriterionFilter'
 import { EvaluationDrawer } from './EvaluationDrawer'
 
 interface HistoryFilters extends FilterValues {
   from?: string
   to?: string
-  tab?: string
+  categoryId?: string
   classId?: string
   criterionId?: string
   q?: string
 }
 
-const TAB_OPTIONS = Object.values(ScoringTab).map((t) => ({
-  value: t,
-  label: SCORING_TAB_LABEL[t]
-}))
-
 const isReminder = (r: EvaluationHistoryRowDto) => r.source === EvaluationSource.REMINDER
-const classOf = (r: EvaluationHistoryRowDto) =>
-  r.className ?? (r.tab === ScoringTab.CLASS ? r.targetName : '')
+const classOf = (r: EvaluationHistoryRowDto) => r.className ?? ''
 
 function statusOf(r: EvaluationHistoryRowDto) {
   if (r.openAppeal) return <Tag color="gold">Đang đề nghị</Tag>
@@ -56,7 +45,7 @@ export function HistoryTab() {
   const defaults: HistoryFilters = {
     from: weekStartOf(today),
     to: today,
-    tab: '',
+    categoryId: '',
     classId: '',
     criterionId: '',
     q: ''
@@ -64,18 +53,12 @@ export function HistoryTab() {
   const state = useTableState<HistoryFilters>(defaults)
   const list = useHistory(state.params)
   const classes = useClasses()
-  const dorm = useCriteria(ScoringTab.DORM)
-  const area = useCriteria(ScoringTab.AREA)
-  const cls = useCriteria(ScoringTab.CLASS)
+  const categoriesQ = useScoringCategories()
   const [openId, setOpenId] = useState<string | null>(null)
-
-  const criterionOptions = [...(dorm.data ?? []), ...(area.data ?? []), ...(cls.data ?? [])].map(
-    (c) => ({ value: c.id, label: `${SCORING_TAB_LABEL[c.tab]} · ${c.name}` })
-  )
 
   const columns: DataColumn<EvaluationHistoryRowDto>[] = [
     { title: 'Thời gian', key: 'time', render: (_v, r) => formatVnDateTime(r.createdAt) },
-    { title: 'Mục', key: 'tab', render: (_v, r) => SCORING_TAB_LABEL[r.tab] },
+    { title: 'Nội dung', dataIndex: 'categoryName', key: 'category' },
     { title: 'Đối tượng', dataIndex: 'targetName', key: 'target' },
     { title: 'Lớp', key: 'class', render: (_v, r) => classOf(r) },
     {
@@ -84,9 +67,14 @@ export function HistoryTab() {
       render: (_v, r) => (isReminder(r) ? <Tag color="orange">Nhắc nhở</Tag> : r.criterionName)
     },
     {
+      title: 'Điểm trừ',
+      key: 'deduction',
+      render: (_v, r) => (isReminder(r) ? '' : formatScore(r.deduction))
+    },
+    {
       title: 'Điểm',
       key: 'score',
-      render: (_v, r) => (isReminder(r) ? '' : `${r.score}/${r.maxScore}`)
+      render: (_v, r) => (isReminder(r) ? '' : `${formatScore(r.score)}/${formatScore(r.maxScore)}`)
     },
     { title: 'Ghi chú', dataIndex: 'note', key: 'note', ellipsis: true },
     { title: 'Ảnh', dataIndex: 'photoCount', key: 'photos' },
@@ -118,8 +106,13 @@ export function HistoryTab() {
         <Form.Item name="to" label="Đến ngày">
           <DayField label="Đến ngày" />
         </Form.Item>
-        <Form.Item name="tab" label="Mục">
-          <Select allowClear placeholder="Tất cả" options={TAB_OPTIONS} />
+        <Form.Item name="categoryId" label="Nội dung chấm">
+          <Select
+            aria-label="Nội dung chấm"
+            allowClear
+            placeholder="Tất cả"
+            options={(categoriesQ.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          />
         </Form.Item>
         <Form.Item name="classId" label="Lớp">
           <Select
@@ -130,15 +123,7 @@ export function HistoryTab() {
             options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
         </Form.Item>
-        <Form.Item name="criterionId" label="Tiêu chí">
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Tất cả"
-            options={criterionOptions}
-          />
-        </Form.Item>
+        <CriterionFilter />
         <Form.Item name="q" label="Đối tượng">
           <Input maxLength={100} allowClear placeholder="Phòng, khu vực hoặc lớp" />
         </Form.Item>

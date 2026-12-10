@@ -13,7 +13,15 @@ vi.mock('../../../src/lib/image', () => ({ compressImage: vi.fn(async () => '/9j
 
 const row: ScoreRowDto = {
   id: 'e1',
-  tab: 'DORM',
+  categoryId: 'cat1',
+  categoryName: 'Nội vụ',
+  deduction: 2,
+  details: {
+    levels: [
+      { levelId: 'l1', code: 'V1', description: 'Rác', points: 1, unit: 'lỗi', quantity: 1 }
+    ],
+    extra: null
+  },
   source: 'MANUAL',
   criterionId: 'k1',
   criterionName: 'Vệ sinh',
@@ -69,7 +77,7 @@ function mockList(items: ScoreRowDto[] = [row], total = items.length) {
     http.get('*/api/v1/classes', () =>
       HttpResponse.json([{ id: 'c1', name: '10A1', deletedAt: null }])
     ),
-    http.get('*/api/v1/criteria', () => HttpResponse.json([]))
+    http.get('*/api/v1/scoring/categories', () => HttpResponse.json([]))
   )
 }
 
@@ -180,11 +188,15 @@ it('GV nề nếp: Sửa gửi PATCH', async () => {
     route: '/ne-nep/tong-ket/chi-tiet'
   })
   await user.click(await screen.findByRole('button', { name: 'Sửa' }))
-  const score = await screen.findByLabelText('Điểm')
-  await user.clear(score)
-  await user.type(score, '4')
+  await user.click(await screen.findByRole('checkbox', { name: 'Chọn V1' }))
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
-  await waitFor(() => expect(patch).toEqual({ score: 4, note: 'Hơi bẩn' }))
+  await waitFor(() =>
+    expect(patch).toEqual({
+      levels: [{ levelId: 'l1', quantity: 0 }],
+      extra: null,
+      note: 'Hơi bẩn'
+    })
+  )
 })
 
 it('GV nề nếp: Xóa hỏi xác nhận rồi DELETE', async () => {

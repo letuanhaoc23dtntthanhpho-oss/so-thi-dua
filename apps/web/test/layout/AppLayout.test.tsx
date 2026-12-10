@@ -20,7 +20,7 @@ it('mobile: tối đa 5 ô, mục thừa nằm trong Thêm', async () => {
   // Nề nếp, Quản lý, Lớp, Học vụ = 4 ô -> không cần Thêm
   expect(within(nav).queryByRole('button', { name: 'Thêm' })).not.toBeInTheDocument()
   await user.click(within(nav).getByRole('button', { name: 'Nề nếp' }))
-  expect(await screen.findByRole('link', { name: 'Tiêu chí chấm điểm' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Nội dung chấm' })).toBeInTheDocument()
 })
 
 it('mobile: thanh dưới không có Tài khoản; avatar ở góc phải thanh trên mở Drawer', async () => {

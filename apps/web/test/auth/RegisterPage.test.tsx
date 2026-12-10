@@ -40,6 +40,21 @@ async function fillForm(user: ReturnType<typeof renderWithProviders>['user']) {
   await user.type(screen.getByLabelText('Mật khẩu'), '123456')
 }
 
+async function fillProfile(user: ReturnType<typeof renderWithProviders>['user']) {
+  await user.click(screen.getByLabelText('Nam'))
+  const dob = screen.getByLabelText('Ngày sinh')
+  await user.type(dob, '05/03/2012{Enter}')
+  await user.type(screen.getByLabelText('Dân tộc'), 'Thái')
+  const opt = await waitFor(() => {
+    const el = document.querySelector('.ant-select-item-option[title="Thái"]')
+    if (!el) throw new Error('no option')
+    return el
+  })
+  await user.click(opt)
+  await user.type(screen.getByLabelText('Số CCCD / mã định danh'), '022012345678')
+  await user.type(screen.getByLabelText('SĐT phụ huynh'), '0912345678')
+}
+
 it('chưa tick đồng ý: báo lỗi và không gửi request', async () => {
   let called = false
   server.use(
@@ -64,6 +79,30 @@ it('link Chính sách quyền riêng tư trỏ tới trang công khai', () => {
   expect(link).toHaveAttribute('target', '_blank')
 })
 
+it('HS: hiện các ô hồ sơ; thiếu hồ sơ không gửi; GV không có ô hồ sơ', async () => {
+  let called = false
+  server.use(
+    http.post('*/api/v1/auth/register', () => {
+      called = true
+      return HttpResponse.json(makeMe(), { status: 201 })
+    })
+  )
+  const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  expect(await screen.findByLabelText('Số CCCD / mã định danh')).toBeInTheDocument()
+  expect(screen.getByLabelText('Ngày sinh')).toBeInTheDocument()
+  expect(screen.getByLabelText('Dân tộc')).toBeInTheDocument()
+  expect(screen.getByLabelText('SĐT phụ huynh')).toBeInTheDocument()
+  await fillForm(user)
+  await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
+  await user.type(screen.getByLabelText('Số CCCD / mã định danh'), '12345')
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  expect(await screen.findByText('Vui lòng chọn giới tính')).toBeInTheDocument()
+  expect(await screen.findByText('Số CCCD gồm đúng 12 chữ số')).toBeInTheDocument()
+  expect(called).toBe(false)
+  await user.click(screen.getByLabelText('Giáo viên'))
+  expect(screen.queryByLabelText('Số CCCD / mã định danh')).not.toBeInTheDocument()
+})
+
 it('đăng ký thành công chuyển sang /xac-nhan-email và gửi acceptPrivacy: true', async () => {
   let body: unknown
   server.use(
@@ -76,8 +115,18 @@ it('đăng ký thành công chuyển sang /xac-nhan-email và gửi acceptPrivac
   )
   const { router, user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
   await fillForm(user)
+  await fillProfile(user)
   await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
   await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/xac-nhan-email'))
-  expect(body).toMatchObject({ acceptPrivacy: true })
+  expect(body).toMatchObject({
+    acceptPrivacy: true,
+    profile: {
+      gender: 'MALE',
+      dateOfBirth: '2012-03-05',
+      ethnicity: 'Thái',
+      nationalId: '022012345678',
+      parentPhone: '0912345678'
+    }
+  })
 })

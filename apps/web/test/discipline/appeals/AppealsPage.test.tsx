@@ -33,7 +33,8 @@ const base: AppealDto = {
   submitter: { id: 'u9', fullName: 'Lò Văn An', kind: 'MONITOR' },
   evaluation: {
     id: 'e1',
-    tab: 'DORM',
+    categoryId: 'cat1',
+    categoryName: 'Nội vụ',
     source: 'MANUAL',
     criterionName: 'Vệ sinh',
     maxScore: 5,
@@ -181,16 +182,16 @@ it('chấp nhận: điểm sai bị chặn, điểm đúng gửi newScore và no
   const score = await screen.findByLabelText('Điểm mới')
   expect(Number((score as HTMLInputElement).value)).toBe(3)
   await user.clear(score)
-  await user.type(score, '4.3')
+  await user.type(score, '4.1')
   await user.click(screen.getByRole('button', { name: 'Chấp nhận' }))
-  expect(await screen.findByText('Điểm phải là bội số của 0.5, từ 0 đến 5')).toBeInTheDocument()
+  expect(await screen.findByText('Điểm phải là bội số của 0,25, từ 0 đến 5')).toBeInTheDocument()
   expect(bodies).toHaveLength(0)
   await user.clear(score)
-  await user.type(score, '4.5')
+  await user.type(score, '4.25')
   await user.type(screen.getByLabelText('Ghi chú'), 'Đã kiểm tra lại')
   await user.click(screen.getByRole('button', { name: 'Chấp nhận' }))
   expect(await screen.findByText('Đã chấp nhận đề nghị')).toBeInTheDocument()
-  expect(bodies).toEqual([{ newScore: 4.5, note: 'Đã kiểm tra lại' }])
+  expect(bodies).toEqual([{ newScore: 4.25, note: 'Đã kiểm tra lại' }])
 })
 
 it('từ chối: ghi chú bắt buộc', async () => {

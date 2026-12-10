@@ -7,26 +7,39 @@ export const importTemplateUrl = (kind: ImportKind) => `/api/v1/import/${kind}/t
 /** Query cần làm mới sau khi nhập từng loại (danh sách của màn + query phụ dùng ở select). */
 const INVALIDATE: Record<ImportKind, readonly (readonly string[])[]> = {
   classes: [['classes'], ['class-teachers'], ['public', 'classes']],
-  departments: [['departments'], ['teachers'], ['staff', 'department-options']],
-  members: [['departments'], ['teachers']],
-  rooms: [['rooms']],
-  areas: [['areas']],
-  criteria: [['criteria']],
+  targets: [['scoring-config']],
+  criteria: [['criteria'], ['scoring-config']],
   redFlags: [['staff']],
-  disciplineTeachers: [['staff']]
+  disciplineTeachers: [['staff']],
+  studentProfiles: [['student-profile'], ['classes', 'students']]
 }
 
-export const usePreviewImport = (kind: ImportKind) =>
+/** Query gửi kèm (vd `categoryId` cho `targets`/`criteria`). */
+export type ImportQuery = Record<string, string>
+const extraQs = (query: ImportQuery | undefined) => {
+  const s = new URLSearchParams(query).toString()
+  return s ? `&${s}` : ''
+}
+
+export const usePreviewImport = (kind: ImportKind, query?: ImportQuery) =>
   useMutation({
-    mutationFn: (file: File) => apiUpload<ImportPreviewDto>(`/import/${kind}/preview`, file)
+    mutationFn: (file: File) =>
+      apiUpload<ImportPreviewDto>(
+        `/import/${kind}/preview${query ? `?${new URLSearchParams(query).toString()}` : ''}`,
+        file
+      )
   })
 
-export function useCommitImport(kind: ImportKind, extra: readonly (readonly string[])[] = []) {
+export function useCommitImport(
+  kind: ImportKind,
+  extra: readonly (readonly string[])[] = [],
+  query?: ImportQuery
+) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (v: { file: File; acknowledgeWarnings: boolean }) =>
       apiUpload<ImportCommitDto>(
-        `/import/${kind}/commit?acknowledgeWarnings=${v.acknowledgeWarnings}`,
+        `/import/${kind}/commit?acknowledgeWarnings=${v.acknowledgeWarnings}${extraQs(query)}`,
         v.file
       ),
     onSuccess: async () => {

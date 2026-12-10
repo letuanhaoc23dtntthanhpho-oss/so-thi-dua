@@ -8,22 +8,19 @@ import {
   Grid,
   Image,
   Input,
-  InputNumber,
   Popconfirm,
   Space,
   Spin,
   Tag
 } from 'antd'
-import {
-  EvaluationSource,
-  isValidScore,
-  type EvaluationDetailDto,
-  type EvaluationPatchInput
-} from '@sotd/shared'
+import { EvaluationSource, type EvaluationDetailDto, type EvaluationPatchInput } from '@sotd/shared'
 import { useDeleteEvaluation, useEvaluation, usePatchEvaluation } from '../../../../api/scoring'
 import { useAuth } from '../../../../auth/AuthProvider'
 import { PhotoPicker, type PickedPhoto } from '../../../../components/PhotoPicker'
 import { errorMessage } from '../../../../lib/errors'
+import { formatScore } from '../../content/CriteriaSheet'
+import { extraError, valueFromDetails, type CriterionValue } from '../drawer/CriterionBlock'
+import { DetailsField, DetailsView, patchOf } from '../drawer/DetailsEditor'
 import { formatVnDateTime } from '../../../../lib/format'
 
 export interface EvaluationDrawerProps {
@@ -61,21 +58,20 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
   const patch = usePatchEvaluation()
   const del = useDeleteEvaluation()
   const reminder = detail.source === EvaluationSource.REMINDER
-  const [score, setScore] = useState<number | null>(detail.score)
+  const [value, setValue] = useState<CriterionValue>(() => valueFromDetails(detail.details))
   const [note, setNote] = useState(detail.note ?? '')
   const [photos, setPhotos] = useState<PickedPhoto[]>([])
-  const [scoreError, setScoreError] = useState<string | null>(null)
 
   function save() {
     const input: EvaluationPatchInput = {}
-    if (!reminder && score !== detail.score) {
-      if (score === null || !isValidScore(score, detail.maxScore)) {
-        setScoreError(`Điểm phải là bội số của 0.5, từ 0 đến ${detail.maxScore}`)
-        return
+    if (!reminder) {
+      if (extraError(value) !== null) return
+      const p = patchOf(detail, value)
+      if (JSON.stringify(valueFromDetails(detail.details)) !== JSON.stringify(value)) {
+        input.levels = p.levels
+        input.extra = p.extra
       }
-      input.score = score
     }
-    setScoreError(null)
     if (note.trim() !== (detail.note ?? '')) input.note = note.trim()
     if (photos[0]) input.image = photos[0].base64
     if (Object.keys(input).length === 0) {
@@ -141,28 +137,21 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
           },
           ...(reminder
             ? []
-            : [{ key: 's', label: 'Điểm', children: `${detail.score}/${detail.maxScore}` }]),
+            : [
+                {
+                  key: 's',
+                  label: 'Điểm',
+                  children: `${formatScore(detail.score)}/${formatScore(detail.maxScore)} (trừ ${formatScore(detail.deduction)})`
+                },
+                { key: 'd', label: 'Chi tiết', children: <DetailsView details={detail.details} /> }
+              ]),
           { key: 'n', label: 'Ghi chú', children: detail.note ?? '—' },
           { key: 'p', label: 'Người chấm', children: detail.scorerName }
         ]}
       />
       {detail.canEdit ? (
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          {!reminder && (
-            <div>
-              <InputNumber
-                aria-label="Điểm"
-                addonBefore="Điểm"
-                step={0.5}
-                min={0}
-                max={detail.maxScore}
-                value={score}
-                onChange={(v) => setScore(v)}
-                status={scoreError ? 'error' : undefined}
-              />
-              {scoreError && <div style={{ color: '#cf1322', marginTop: 4 }}>{scoreError}</div>}
-            </div>
-          )}
+          {!reminder && <DetailsField row={detail} value={value} onChange={setValue} />}
           <Input.TextArea
             aria-label="Ghi chú"
             placeholder="Ghi chú"

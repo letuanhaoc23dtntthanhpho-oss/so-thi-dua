@@ -22,7 +22,6 @@ export interface MeResponse {
     isDisciplineTeacher: boolean
     classId: string | null
     className: string | null
-    autoScore: boolean
     rejectCount: number
     lastRejectedAt: string | null
     emailVerifiedAt: string | null
@@ -30,7 +29,6 @@ export interface MeResponse {
   }
   capabilities: Capabilities
   homeroomClasses: { id: string; name: string }[]
-  department: { id: string; name: string } | null
 }
 
 export interface PublicClass {

@@ -6,11 +6,11 @@ import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 import {
   createAppeal,
-  createArea,
   createClass,
   createCriterion,
   createEvaluation,
-  createRoom
+  makeCategory,
+  makeTarget
 } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 
@@ -35,33 +35,35 @@ async function seed() {
   const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
   const other = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
   const cls = await createClass(prisma, '10A1')
-  const room = await createRoom(prisma, { classId: cls.id, name: 'P101' })
-  const area = await createArea(prisma, { name: 'Sân A' })
-  const crit = await createCriterion(prisma, { name: 'Giờ ngủ' })
+  const catRoom = await makeCategory(prisma, { name: 'Nội vụ' })
+  const catArea = await makeCategory(prisma, { name: 'Khu vực' })
+  const catClass = await makeCategory(prisma, { name: 'Nền nếp', targetKind: 'CLASS' })
+  const room = await makeTarget(prisma, { categoryId: catRoom.id, classId: cls.id, name: 'P101' })
+  const area = await makeTarget(prisma, { categoryId: catArea.id, name: 'Sân A' })
+  const crit = await createCriterion(prisma, { categoryId: catRoom.id, name: 'Giờ ngủ' })
   const mine1 = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     scorerId: me.user.id,
     criterionId: crit.id,
     createdAt: new Date('2026-12-08T01:00:00Z')
   })
   const mine2 = await createEvaluation(prisma, {
-    tab: 'AREA',
-    areaId: area.id,
+    targetId: area.id,
     scorerId: me.user.id,
     createdAt: new Date('2026-12-08T02:00:00Z')
   })
   const mine3 = await createEvaluation(prisma, {
-    tab: 'CLASS',
+    categoryId: catClass.id,
     classId: cls.id,
     scorerId: me.user.id,
     createdAt: new Date('2026-12-09T01:00:00Z')
   })
   const theirs = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     scorerId: other.user.id,
     createdAt: new Date('2026-12-08T03:00:00Z')
   })
-  return { me, other, cls, room, area, crit, mine1, mine2, mine3, theirs }
+  return { me, other, cls, room, area, catRoom, catArea, crit, mine1, mine2, mine3, theirs }
 }
 
 describe('GET /scoring/history (bảng)', () => {
@@ -87,9 +89,11 @@ describe('GET /scoring/history (bảng)', () => {
     expect(ids(one)).toEqual([s.mine3.id])
   })
 
-  it('lọc mục, lớp, tiêu chí, đối tượng', async () => {
+  it('lọc nội dung, lớp, tiêu chí, đối tượng', async () => {
     const s = await seed()
-    expect(ids(await s.me.api.get('/scoring/history?tab=AREA'))).toEqual([s.mine2.id])
+    expect(ids(await s.me.api.get(`/scoring/history?categoryId=${s.catArea.id}`))).toEqual([
+      s.mine2.id
+    ])
     expect(ids(await s.me.api.get(`/scoring/history?classId=${s.cls.id}`))).toEqual([
       s.mine3.id,
       s.mine1.id
@@ -130,7 +134,7 @@ describe('GET /scoring/history (bảng)', () => {
 describe('GET /scoring/history/export', () => {
   it('xlsx đúng số dòng theo bộ lọc, chỉ lượt của mình', async () => {
     const s = await seed()
-    const res = await s.me.api.get('/scoring/history/export?tab=DORM')
+    const res = await s.me.api.get(`/scoring/history/export?categoryId=${s.catRoom.id}`)
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-disposition']).toMatch(
       /^attachment; filename="lich-su-cham_\d{8}_\d{4}\.xlsx"$/

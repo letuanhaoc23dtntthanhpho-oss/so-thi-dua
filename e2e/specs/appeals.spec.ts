@@ -18,8 +18,8 @@ test('GVCN gửi đề nghị từ Tổng kết, GV nề nếp chấp nhận, đ
   // GVCN (hoặc Lớp trưởng) gửi từ Tổng kết → Chi tiết điểm.
   const gvcn = await pageAs(lane.gvcn)
   await gvcn.goto('/ne-nep/tong-ket/chi-tiet')
-  const evalRow = new RegExp('Vệ sinh lớp')
-  await expect(rowOrCard(gvcn, evalRow)).toContainText('3/5')
+  const evalRow = new RegExp('Thực hiện 15 phút đầu giờ')
+  await expect(rowOrCard(gvcn, evalRow)).toContainText('8/10')
   await rowOrCard(gvcn, evalRow).getByRole('button', { name: 'Đề nghị xem lại' }).click()
 
   const modal = gvcn.getByRole('dialog')
@@ -36,14 +36,14 @@ test('GVCN gửi đề nghị từ Tổng kết, GV nề nếp chấp nhận, đ
   await target.getByRole('button', { name: 'Duyệt' }).click()
   const drawer = teacher.getByRole('dialog')
   await expect(drawer.getByText(REASON)).toBeVisible()
-  await drawer.getByLabel('Điểm mới').fill('4.5')
+  await drawer.getByLabel('Điểm mới').fill('9.5')
   await drawer.getByRole('button', { name: 'Chấp nhận' }).click()
   await expect(teacher.getByRole('dialog')).toHaveCount(0)
   await expect(rowOrCard(teacher, mine).filter({ hasText: REASON })).toHaveCount(0)
 
   await gvcn.reload()
   const after = rowOrCard(gvcn, evalRow)
-  await expect(after).toContainText('4.5/5')
+  await expect(after).toContainText('9,5/10')
   await expect(after).toContainText('Đã sửa qua xem lại')
   await expect(after).toContainText('Đã chấp nhận')
 })

@@ -1,6 +1,7 @@
 // Quy tắc đề nghị xem lại (D-47, D-51, D-55, D-56). Thuần, không I/O.
 import type { AppealStatus, EvaluationSource, Role } from './enums'
 import { AppealSubmitterKind } from './enums'
+import { isTeacherRole } from './roles'
 import { vnDayKey, weekRangeUtc, weekStartOf } from './time'
 
 export const APPEAL_OVERDUE_MS = 172_800_000
@@ -23,7 +24,7 @@ export function appealSubmitterKind(
   ownerClassId: string | null
 ): AppealSubmitterKind | null {
   if (ownerClassId === null) return null
-  if (actor.role === 'TEACHER' && actor.homeroomClassIds.includes(ownerClassId)) {
+  if (isTeacherRole(actor.role) && actor.homeroomClassIds.includes(ownerClassId)) {
     return AppealSubmitterKind.HOMEROOM
   }
   if (actor.role === 'STUDENT' && actor.monitorClassId === ownerClassId) {

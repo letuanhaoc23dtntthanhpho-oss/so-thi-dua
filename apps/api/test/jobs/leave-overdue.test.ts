@@ -40,7 +40,7 @@ async function withSub(o: Parameters<typeof createUser>[1]) {
 }
 
 async function setup(opts: { homeroom?: boolean } = {}) {
-  const gv = await withSub({ role: 'TEACHER' })
+  const gv = await withSub({ role: 'HOMEROOM_TEACHER' })
   const ad = await withSub({ role: 'ADMIN' })
   const vp = await withSub({ role: 'VICE_PRINCIPAL' })
   const bv = await withSub({ role: 'GUARD' })

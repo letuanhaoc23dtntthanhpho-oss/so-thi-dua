@@ -9,7 +9,12 @@ import { HttpError } from '../../lib/http-error'
 import type { PrismaClient } from '../../lib/prisma'
 import type { AuthUser } from '../../plugins/auth'
 
-export const TIMETABLE_TEACHER_ROLES = ['TEACHER', 'PRINCIPAL', 'VICE_PRINCIPAL'] as const
+export const TIMETABLE_TEACHER_ROLES = [
+  'TEACHER',
+  'HOMEROOM_TEACHER',
+  'PRINCIPAL',
+  'VICE_PRINCIPAL'
+] as const
 
 type Db = PrismaClient | Prisma.TransactionClient
 

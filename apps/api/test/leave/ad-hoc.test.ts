@@ -32,8 +32,8 @@ async function who(o: Parameters<typeof createActor>[2]) {
 }
 
 async function setup() {
-  const gv = await who({ role: 'TEACHER', fullName: 'GV Một' })
-  const gvB = await who({ role: 'TEACHER', fullName: 'GV Hai' })
+  const gv = await who({ role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
+  const gvB = await who({ role: 'HOMEROOM_TEACHER', fullName: 'GV Hai' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
   const B = await createClass(prisma, '10A2', { homeroomTeacherId: gvB.user.id })
   const C = await createClass(prisma, '10A3')

@@ -50,7 +50,6 @@ export function approvalsRoutes(deps: {
             { header: 'Email', value: (u) => u.email, width: 32 },
             { header: 'Vai trò', value: (u) => ROLE_LABEL[u.role], width: 18 },
             { header: 'Lớp', value: (u) => u.className ?? '', width: 12 },
-            { header: 'Tổ', value: (u) => u.department?.name ?? '', width: 18 },
             {
               header: 'Ngày đăng ký',
               value: (u) => vnDateTimeText(new Date(u.createdAt)),

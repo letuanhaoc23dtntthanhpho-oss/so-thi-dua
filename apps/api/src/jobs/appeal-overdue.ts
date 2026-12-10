@@ -20,11 +20,10 @@ export async function runAppealOverdueJob(deps: AppealOverdueDeps): Promise<numb
       class: { select: { name: true } },
       evaluation: {
         select: {
-          tab: true,
+          targetName: true,
           criterionName: true,
           class: { select: { name: true } },
-          room: { select: { name: true } },
-          area: { select: { name: true } }
+          target: { select: { name: true } }
         }
       }
     },
@@ -42,13 +41,12 @@ export async function runAppealOverdueJob(deps: AppealOverdueDeps): Promise<numb
     if (count !== 1) continue
     marked++
     const ev = a.evaluation
-    const holder = ev.tab === 'DORM' ? ev.room : ev.tab === 'AREA' ? ev.area : ev.class
     await notifier.notify(recipients, {
       type: 'appeal_overdue',
       appealId: a.id,
       className: a.class?.name ?? null,
       criterionName: ev.criterionName,
-      targetName: holder?.name ?? ''
+      targetName: ev.targetName
     })
   }
   return marked

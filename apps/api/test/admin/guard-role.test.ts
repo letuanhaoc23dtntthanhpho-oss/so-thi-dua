@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createActor } from '../helpers/http'
 import { createTestApp } from '../helpers/app'
-import { createClass, createDepartment } from '../helpers/factories'
+import { createClass } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 
 describe('vai trò Bảo vệ (GUARD)', () => {
@@ -19,12 +19,10 @@ describe('vai trò Bảo vệ (GUARD)', () => {
   })
 
   describe('đổi vai trò sang GUARD', () => {
-    it('GVCN + Tổ trưởng + thành viên Tổ: nhả hết chức vụ', async () => {
+    it('GVCN: nhả chức vụ', async () => {
       const vp = await createActor(app, prisma, { role: 'VICE_PRINCIPAL' })
       const cls = await createClass(prisma, '10A1')
-      const gv = await createActor(app, prisma, { role: 'TEACHER' })
-      const dep = await createDepartment(prisma, 'Tổ Toán', { leaderId: gv.user.id })
-      await prisma.user.update({ where: { id: gv.user.id }, data: { departmentId: dep.id } })
+      const gv = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
       await prisma.class.update({ where: { id: cls.id }, data: { homeroomTeacherId: gv.user.id } })
 
       const res = await vp.api.put(`/admin/users/${gv.user.id}/role`, { role: 'GUARD' })
@@ -32,12 +30,6 @@ describe('vai trò Bảo vệ (GUARD)', () => {
       expect(res.json().role).toBe('GUARD')
       expect(
         (await prisma.class.findUniqueOrThrow({ where: { id: cls.id } })).homeroomTeacherId
-      ).toBeNull()
-      expect(
-        (await prisma.department.findUniqueOrThrow({ where: { id: dep.id } })).leaderId
-      ).toBeNull()
-      expect(
-        (await prisma.user.findUniqueOrThrow({ where: { id: gv.user.id } })).departmentId
       ).toBeNull()
     })
 
@@ -59,7 +51,10 @@ describe('vai trò Bảo vệ (GUARD)', () => {
 
     it('GV phụ trách nề nếp ⇒ bỏ cờ; GUARD đổi lại TEACHER được', async () => {
       const vp = await createActor(app, prisma, { role: 'VICE_PRINCIPAL' })
-      const gv = await createActor(app, prisma, { role: 'TEACHER', isDisciplineTeacher: true })
+      const gv = await createActor(app, prisma, {
+        role: 'HOMEROOM_TEACHER',
+        isDisciplineTeacher: true
+      })
       const res = await vp.api.put(`/admin/users/${gv.user.id}/role`, { role: 'GUARD' })
       expect(res.statusCode).toBe(200)
       expect(
@@ -71,7 +66,7 @@ describe('vai trò Bảo vệ (GUARD)', () => {
 
     it('quyền: GV thường 403, tự đổi mình 400', async () => {
       const vp = await createActor(app, prisma, { role: 'VICE_PRINCIPAL' })
-      const gv = await createActor(app, prisma, { role: 'TEACHER' })
+      const gv = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
       const other = await createActor(app, prisma, { role: 'TEACHER' })
       const r1 = await gv.api.put(`/admin/users/${other.user.id}/role`, { role: 'GUARD' })
       expect(r1.statusCode).toBe(403)
@@ -96,10 +91,10 @@ describe('vai trò Bảo vệ (GUARD)', () => {
         manageAcademics: false,
         approveLeave: false
       })
-      const t = await bv.api.get('/scoring/targets?tab=DORM')
+      const t = await bv.api.get('/scoring/targets?categoryId=00000000-0000-4000-8000-0000000000aa')
       expect(t.statusCode).toBe(403)
       expect(t.json().error.code).toBe('forbidden')
-      expect((await bv.api.get('/criteria')).statusCode).toBe(403)
+      expect((await bv.api.get('/scoring/categories')).statusCode).toBe(403)
       const teachers = await admin.api.get('/teachers')
       expect(teachers.statusCode).toBe(200)
       expect(JSON.stringify(teachers.json())).not.toContain(bv.user.id)
@@ -107,11 +102,7 @@ describe('vai trò Bảo vệ (GUARD)', () => {
   })
 
   describe('enum DB', () => {
-    it('AiUsageKind chỉ còn SCORING, Role có GUARD', async () => {
-      const kinds = await prisma.$queryRaw<
-        { v: string }[]
-      >`SELECT unnest(enum_range(NULL::"AiUsageKind"))::text AS v`
-      expect(kinds).toEqual([{ v: 'SCORING' }])
+    it('Role có GUARD', async () => {
       const roles = await prisma.$queryRaw<
         { v: string }[]
       >`SELECT unnest(enum_range(NULL::"Role"))::text AS v`

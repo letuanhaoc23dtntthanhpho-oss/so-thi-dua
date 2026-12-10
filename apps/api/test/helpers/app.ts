@@ -4,7 +4,6 @@ import { createPrisma } from '../../src/lib/prisma'
 import { buildApp, type AppDeps } from '../../src/app'
 import { fixedClock } from '../../src/lib/clock'
 import { InMemoryStorage } from '../../src/lib/storage'
-import { FakeAiClient } from '../../src/lib/ai'
 import { FakePush } from '../../src/lib/push'
 import { FakeMailer } from './fakes'
 
@@ -24,7 +23,6 @@ export async function createTestApp(
     mailer?: FakeMailer
     clock?: TestClock
     storage?: InMemoryStorage
-    ai?: FakeAiClient
     push?: FakePush
     routes?: FastifyPluginAsync
   }
@@ -34,7 +32,6 @@ export async function createTestApp(
   mailer: FakeMailer
   clock: TestClock
   storage: InMemoryStorage
-  ai: FakeAiClient
   push: FakePush
 }> {
   const env = overrides?.env ?? loadEnv()
@@ -44,11 +41,9 @@ export async function createTestApp(
 
   const storage = overrides?.storage ?? new InMemoryStorage({ secret: env.FILE_URL_SECRET, clock })
 
-  const ai = overrides?.ai ?? new FakeAiClient()
-
   const push = overrides?.push ?? new FakePush()
 
-  const app = await buildApp({ env, prisma, mailer, clock, storage, ai, push })
+  const app = await buildApp({ env, prisma, mailer, clock, storage, push })
 
   if (overrides?.routes) {
     await app.register(overrides.routes, { prefix: '/api/v1/_t' })
@@ -57,5 +52,5 @@ export async function createTestApp(
   await app.ready()
   prismaByApp.set(app, prisma)
 
-  return { app, prisma, mailer, clock, storage, ai, push }
+  return { app, prisma, mailer, clock, storage, push }
 }

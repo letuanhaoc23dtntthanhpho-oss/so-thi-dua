@@ -1,4 +1,5 @@
-﻿import { Badge, Grid, Segmented, Tabs } from 'antd'
+﻿import { Badge, Grid, Segmented } from 'antd'
+import { PageHeader } from '../../layouts/PageHeader'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAnnouncements } from '../../api/announcements'
 import { useAuth } from '../../auth/AuthProvider'
@@ -27,6 +28,7 @@ export function AcademicsPage() {
   }))
   const first = tabs[0]
   if (!first) return <Navigate to="/" replace />
+  if (tab === 'lich') return <Navigate to="/hoc-vu/thoi-khoa-bieu" replace />
   const current = tabs.find((t) => t.key === tab)
   if (!current) return <Navigate to={`/hoc-vu/${first.key}`} replace />
   const Panel = ACADEMICS_TAB_PANELS[current.key]
@@ -35,10 +37,12 @@ export function AcademicsPage() {
     <>
       {tabs.length > 1 &&
         (screens.md ? (
-          <Tabs
-            activeKey={current.key}
-            onChange={go}
-            items={tabs.map((t) => ({ key: t.key, label: t.label }))}
+          <PageHeader
+            tabs={{
+              activeKey: current.key,
+              onChange: go,
+              items: tabs.map((t) => ({ key: t.key, label: t.label }))
+            }}
           />
         ) : (
           <Segmented

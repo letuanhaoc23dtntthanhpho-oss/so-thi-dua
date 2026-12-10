@@ -4,7 +4,8 @@ import * as shared from '../src'
 describe('enums', () => {
   it('giá trị enum sau khi dọn', () => {
     expect(Object.values(shared.DaySession)).toEqual(['MORNING', 'AFTERNOON'])
-    expect(Object.values(shared.AiUsageKind)).toEqual(['SCORING'])
+    expect(Object.values(shared.TargetKind)).toEqual(['CLASS', 'CUSTOM'])
+    expect(Object.values(shared.EvaluationSource)).toEqual(['MANUAL', 'SKIP', 'REMINDER'])
     expect(Object.values(shared.LeaveStatus)).toEqual([
       'PENDING',
       'APPROVED',
@@ -18,6 +19,9 @@ describe('enums', () => {
     'DocumentType',
     'TaskStatus',
     'QuizStatus',
-    'AttendanceRequestKind'
+    'AttendanceRequestKind',
+    'ScoringTab',
+    'RoomKind',
+    'AiUsageKind'
   ])('%s đã bỏ', (name) => expect(name in shared).toBe(false))
 })

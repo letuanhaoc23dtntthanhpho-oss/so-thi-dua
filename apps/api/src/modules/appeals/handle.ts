@@ -6,7 +6,6 @@ import {
   APPEAL_OVERDUE_MS,
   APPEAL_STATUS_LABEL,
   APPEAL_SUBMITTER_LABEL,
-  SCORING_TAB_LABEL,
   appealExportQuerySchema,
   appealListQuerySchema,
   vnDateTimeText,
@@ -27,6 +26,7 @@ import type { Prisma } from '../../generated/prisma/client.js'
 import { HttpError } from '../../lib/http-error'
 import { assertExportSize, sendXlsx, skipTake } from '../../lib/table'
 import { requireCap, type AuthUser } from '../../plugins/auth'
+import { detailsOf } from '../scoring/evaluation-dto'
 import { appealInclude, targetNameOf, toAppealDto, type AppealRow } from './appeal-dto'
 import type { AppealDeps } from './deps'
 import { appealSubmitterSideIds } from './recipients'
@@ -53,7 +53,7 @@ export function createAppealHandleService(deps: AppealDeps) {
       })
     }
     if (q.classId) and.push({ classId: q.classId })
-    if (q.tab) and.push({ evaluation: { tab: q.tab } })
+    if (q.categoryId) and.push({ evaluation: { categoryId: q.categoryId } })
     if (q.from || q.to) {
       and.push({
         createdAt: {
@@ -65,12 +65,7 @@ export function createAppealHandleService(deps: AppealDeps) {
     if (q.q) {
       const contains = { contains: q.q, mode: 'insensitive' as const }
       and.push({
-        OR: [
-          { submittedByName: contains },
-          { evaluation: { room: { name: contains } } },
-          { evaluation: { area: { name: contains } } },
-          { evaluation: { class: { name: contains } } }
-        ]
+        OR: [{ submittedByName: contains }, { evaluation: { targetName: contains } }]
       })
     }
     return and.length ? { AND: and } : {}
@@ -131,7 +126,7 @@ export function createAppealHandleService(deps: AppealDeps) {
       throw new HttpError(
         400,
         'invalid_score',
-        `Điểm phải là bội số của 0.5, từ 0 đến ${e.maxScore.toNumber()}`
+        `Điểm phải là bội số của 0,25, từ 0 đến ${e.maxScore.toNumber()}`
       )
     }
     const now = clock.now()
@@ -155,7 +150,17 @@ export function createAppealHandleService(deps: AppealDeps) {
       })
       if (count === 0) throw new HttpError(409, 'already_resolved', 'Đề nghị đã được xử lý')
       if (mode.accepted) {
-        await tx.evaluation.update({ where: { id: e.id }, data: { score: mode.newScore } })
+        await tx.evaluation.update({
+          where: { id: e.id },
+          data: {
+            score: mode.newScore,
+            deduction: e.maxScore.toNumber() - mode.newScore,
+            details: {
+              ...detailsOf(e),
+              adjustment: { newScore: mode.newScore, appealId: id }
+            } as unknown as Prisma.InputJsonValue
+          }
+        })
       }
     })
     const recipients = (await appealSubmitterSideIds(prisma, row)).filter((u) => u !== actor.id)
@@ -216,7 +221,7 @@ export function appealHandleRoutes(deps: AppealDeps): FastifyPluginAsync {
             },
             { header: 'Quá hạn', value: (a) => (a.overdue ? 'Có' : ''), width: 10 },
             { header: 'Lớp', value: (a) => a.className, width: 12 },
-            { header: 'Mục', value: (a) => SCORING_TAB_LABEL[a.evaluation.tab], width: 12 },
+            { header: 'Mục', value: (a) => a.evaluation.categoryName, width: 12 },
             { header: 'Đối tượng', value: (a) => a.evaluation.targetName, width: 20 },
             { header: 'Tiêu chí', value: (a) => a.evaluation.criterionName, width: 28 },
             {

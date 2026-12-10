@@ -1,4 +1,4 @@
-import { Tabs } from 'antd'
+import { PageHeader } from '../../../layouts/PageHeader'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../../auth/AuthProvider'
 import { DisciplineTeachersTab } from './DisciplineTeachersTab'
@@ -21,10 +21,15 @@ export function StaffPage() {
   const current = tabs.find((t) => t.key === tab)
   if (!current) return <Navigate to="/ne-nep/nhan-su/co-do" replace />
   return (
-    <Tabs
-      activeKey={current.key}
-      onChange={(k) => void navigate(`/ne-nep/nhan-su/${k}`)}
-      items={tabs.map((t) => ({ ...t, children: t.key === current.key ? t.children : null }))}
-    />
+    <>
+      <PageHeader
+        tabs={{
+          activeKey: current.key,
+          onChange: (k) => void navigate(`/ne-nep/nhan-su/${k}`),
+          items: tabs.map((t) => ({ key: t.key, label: t.label }))
+        }}
+      />
+      {current.children}
+    </>
   )
 }

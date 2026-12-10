@@ -44,7 +44,7 @@ describe('auth schemas', () => {
       }).success
     ).toBe(false)
   })
-  it('bắt buộc đồng ý quyền riêng tư (D-73)', () => {
+  it('bắt buộc đồng ý quyền riêng tư', () => {
     const base = { fullName: 'Cô Hoa', role: 'TEACHER', email: 'h@b.vn', password: '123456' }
     for (const extra of [{}, { acceptPrivacy: false }]) {
       const r = registerSchema.safeParse({ ...base, ...extra })

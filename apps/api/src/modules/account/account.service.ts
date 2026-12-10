@@ -31,10 +31,6 @@ export function createAccountService(deps: {
       await prisma.user.update({ where: { id: userId }, data: { fullName } })
     },
 
-    async setAutoScore(userId: string, autoScore: boolean): Promise<void> {
-      await prisma.user.update({ where: { id: userId }, data: { autoScore } })
-    },
-
     async resubmit(user: AuthUser): Promise<void> {
       if (user.deletedAt) throw new HttpError(403, 'account_deleted', 'Tài khoản đã bị xóa')
       if (user.status !== 'REJECTED')

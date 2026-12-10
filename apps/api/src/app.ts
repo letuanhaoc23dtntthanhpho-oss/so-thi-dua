@@ -14,7 +14,6 @@ import rateLimit from '@fastify/rate-limit'
 import type { Clock } from './lib/clock'
 import type { Mailer } from './lib/mailer'
 import type { ObjectStorage } from './lib/storage'
-import type { AiClient } from './lib/ai'
 import { filesRoutes } from './modules/files/files.routes'
 import { authPlugin } from './plugins/auth'
 import { createSessionService } from './modules/auth/session.service'
@@ -24,10 +23,10 @@ import { authRoutes } from './modules/auth/auth.routes'
 import { createAccountService } from './modules/account/account.service'
 import { accountRoutes } from './modules/account/account.routes'
 import { publicRoutes } from './modules/public/public.routes'
-import { createDepartmentService } from './modules/departments/departments.service'
-import { departmentRoutes } from './modules/departments/departments.routes'
 import { createCriteriaService } from './modules/criteria/criteria.service'
 import { criteriaRoutes } from './modules/criteria/criteria.routes'
+import { createScoringConfigService } from './modules/scoring-config/scoring-config.service'
+import { scoringConfigRoutes } from './modules/scoring-config/scoring-config.routes'
 import { healthRoutes } from './modules/health/health.routes'
 import { createAdminUserService } from './modules/admin-users/admin-users.service'
 import { adminUserRoutes } from './modules/admin-users/admin-users.routes'
@@ -35,13 +34,13 @@ import { createClassService } from './modules/classes/classes.service'
 import { classesRoutes } from './modules/classes/classes.routes'
 import { createUserApprovalService } from './modules/approvals/user-approvals.service'
 import { approvalsRoutes } from './modules/approvals/approvals.routes'
-import { createRoomService } from './modules/rooms/rooms.service'
-import { roomRoutes } from './modules/rooms/rooms.routes'
 import { createStudentService } from './modules/students/students.service'
 import { studentRoutes } from './modules/students/students.routes'
 import { createDisciplineTeacherService } from './modules/discipline-teachers/discipline-teachers.service'
 import { disciplineTeacherRoutes } from './modules/discipline-teachers/discipline-teachers.routes'
 
+import { createStudentProfileService } from './modules/student-profiles/student-profiles.service'
+import { studentProfileRoutes } from './modules/student-profiles/student-profiles.routes'
 import { importRoutes } from './modules/import/import.routes'
 import { scoringRoutes } from './modules/scoring/scoring.routes'
 import { resultsRoutes } from './modules/results/results.routes'
@@ -68,7 +67,6 @@ export type AppDeps = {
   mailer: Mailer
   clock: Clock
   storage: ObjectStorage
-  ai: AiClient
   push: PushSender
 }
 
@@ -152,38 +150,23 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     { prefix: '/api/v1' }
   )
   await app.register(
-    departmentRoutes({
-      departments: createDepartmentService({ prisma: deps.prisma }),
-      clock: deps.clock
-    }),
-    { prefix: '/api/v1' }
-  )
-  await app.register(
     approvalsRoutes({
       users: createUserApprovalService({ prisma: deps.prisma, clock: deps.clock, notifier }),
       clock: deps.clock
     }),
     { prefix: '/api/v1' }
   )
+  const criteriaService = createCriteriaService({ prisma: deps.prisma })
+  await app.register(criteriaRoutes({ criteria: criteriaService, clock: deps.clock }), {
+    prefix: '/api/v1'
+  })
   await app.register(
-    roomRoutes({
-      rooms: createRoomService({
-        prisma: deps.prisma,
-        storage: deps.storage,
-        logger: { warn: (o, m) => app.log.warn(o, m) }
-      }),
+    scoringConfigRoutes({
+      config: createScoringConfigService({ prisma: deps.prisma }),
+      criteria: criteriaService,
       clock: deps.clock
     }),
     { prefix: '/api/v1' }
-  )
-  await app.register(
-    criteriaRoutes({
-      criteria: createCriteriaService({ prisma: deps.prisma }),
-      clock: deps.clock
-    }),
-    {
-      prefix: '/api/v1'
-    }
   )
   await app.register(
     studentRoutes({
@@ -193,6 +176,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     {
       prefix: '/api/v1'
     }
+  )
+  await app.register(
+    studentProfileRoutes({
+      profiles: createStudentProfileService({ prisma: deps.prisma }),
+      clock: deps.clock
+    }),
+    { prefix: '/api/v1' }
   )
   await app.register(
     disciplineTeacherRoutes({
@@ -211,7 +201,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       prisma: deps.prisma,
       clock: deps.clock,
       storage: deps.storage,
-      ai: deps.ai,
       logger: { warn: (o, m) => app.log.warn(o, m) }
     }),
     { prefix: '/api/v1' }
@@ -239,9 +228,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(timetableRoutes({ prisma: deps.prisma }), { prefix: '/api/v1' })
 
-  await app.register(announcementsRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
-    prefix: '/api/v1'
-  })
+  await app.register(
+    announcementsRoutes({
+      prisma: deps.prisma,
+      clock: deps.clock,
+      notifier,
+      storage: deps.storage
+    }),
+    { prefix: '/api/v1' }
+  )
 
   await app.register(leaveRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
     prefix: '/api/v1'

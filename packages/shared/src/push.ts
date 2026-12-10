@@ -38,6 +38,7 @@ export type PushEvent =
       criterionName: string
       targetName: string
     }
+  // Các loại thông báo đẩy.
   | { type: 'announcement_new'; announcementId: string; title: string }
   | { type: 'leave_new'; leaveId: string; studentName: string; className: string | null }
   | {

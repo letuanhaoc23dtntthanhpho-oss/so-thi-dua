@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Prisma, Role } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password'
+import { createCatalog, E2E_CATALOG, type CreatedCategory } from './seed-scoring-catalog'
 import { createPrisma, getDatabaseUrl, type PrismaClient } from '../lib/prisma'
 import {
   E2E_EMAIL_DOMAIN,
@@ -67,20 +68,33 @@ export async function seedE2e(
   const admin = await mkUser('admin', `admin@${E2E_EMAIL_DOMAIN}`, 'Quản Trị E2E', 'ADMIN')
   const guard = await mkUser('guard', `baove@${E2E_EMAIL_DOMAIN}`, 'Bảo Vệ Cổng E2E', 'GUARD')
 
-  const crit = (tab: 'DORM' | 'AREA' | 'CLASS', name: string) =>
-    prisma.criterion.create({ data: { tab, name, maxScore: 5 } })
-  const cleanCrit = await crit('CLASS', 'Vệ sinh lớp')
-  await crit('CLASS', 'Nề nếp')
-  await crit('DORM', 'Gọn gàng')
-  await crit('AREA', 'Sạch sẽ')
+  const cats = await createCatalog(prisma, E2E_CATALOG)
+  const cat = (k: string): CreatedCategory => cats.find((c) => c.key === k) as CreatedCategory
+  const catClass = cat('nenep')
+  const catDorm = cat('noivu')
+  const catArea = cat('khuvuc')
+  const cleanCrit = catClass.criteria[0] as CreatedCategory['criteria'][number]
 
   const manifest: E2eManifest = { createdAt: now.toISOString(), admin, guard, lanes: {} }
 
   for (const code of o.lanes) {
     const x = code.toLowerCase()
     const cls = await prisma.class.create({ data: { name: `E2E-${code}` } })
-    const room = await prisma.room.create({ data: { name: `P-E2E-${code}`, classId: cls.id } })
-    const area = await prisma.area.create({ data: { name: `KV-E2E-${code}`, classId: cls.id } })
+    await prisma.timetableSlot.createMany({
+      data: [1, 2, 3, 4, 5].map((period) => ({
+        classId: cls.id,
+        dayOfWeek: 2,
+        session: 'MORNING' as const,
+        period,
+        subject: 'Toán'
+      }))
+    })
+    const room = await prisma.scoringTarget.create({
+      data: { categoryId: catDorm.id, name: `P-E2E-${code}`, classId: cls.id }
+    })
+    const area = await prisma.scoringTarget.create({
+      data: { categoryId: catArea.id, name: `KV-E2E-${code}`, classId: cls.id }
+    })
     const actor = (
       role: string,
       name: string,
@@ -89,18 +103,15 @@ export async function seedE2e(
     ) => mkUser(`${code}-${role}`, `${role}.${x}@${E2E_EMAIL_DOMAIN}`, name, r, extra)
     const inClass = { classId: cls.id }
 
-    const gvcn = await actor('gvcn', `Cô Chủ Nhiệm ${code}`, 'TEACHER')
-    const teacher = await actor('teacher', `Thầy Chấm Điểm ${code}`, 'TEACHER', {
-      autoScore: false
-    })
+    const gvcn = await actor('gvcn', `Cô Chủ Nhiệm ${code}`, 'HOMEROOM_TEACHER')
+    const teacher = await actor('teacher', `Thầy Chấm Điểm ${code}`, 'TEACHER')
     const discipline = await actor('discipline', `Thầy Phụ Trách Nề Nếp ${code}`, 'TEACHER', {
       isDisciplineTeacher: true
     })
     await prisma.class.update({ where: { id: cls.id }, data: { homeroomTeacherId: gvcn.id } })
     const redFlag = await actor('red-flag', `Cờ Đỏ ${code}`, 'STUDENT', {
       ...inClass,
-      isRedFlag: true,
-      autoScore: false
+      isRedFlag: true
     })
     const studentResults = await actor(
       'student-results',
@@ -134,18 +145,56 @@ export async function seedE2e(
       inClass
     )
 
+    // Hồ sơ học sinh: CCCD duy nhất theo làn + thứ tự, phụ huynh 0900000000.
+    const laneNo = ['M', 'T', 'D', 'W'].indexOf(code)
+    const profiled = [
+      redFlag,
+      studentResults,
+      studentLeave,
+      studentAdHoc,
+      studentOffline,
+      studentReset,
+      longName
+    ]
+    await prisma.studentProfile.createMany({
+      data: profiled.map((s, i) => ({
+        userId: s.id,
+        gender: i % 2 === 0 ? ('MALE' as const) : ('FEMALE' as const),
+        dateOfBirth: new Date('2011-05-10T00:00:00Z'),
+        ethnicity: 'Kinh',
+        nationalId: `0220000${laneNo}00${String(i).padStart(2, '0')}`,
+        phone: null,
+        parentPhone: '0900000000'
+      }))
+    })
+
     const batch = await prisma.scoringBatch.create({
       data: { id: randomUUID(), scorerId: redFlag.id, createdAt: now }
     })
     const ev = await prisma.evaluation.create({
       data: {
         batchId: batch.id,
-        tab: 'CLASS',
+        categoryId: catClass.id,
+        categoryName: catClass.name,
+        targetName: cls.name,
         source: 'MANUAL',
         criterionId: cleanCrit.id,
         criterionName: cleanCrit.name,
-        maxScore: 5,
-        score: 3,
+        maxScore: 10,
+        score: 8,
+        deduction: 2,
+        details: {
+          // 4 mức (0,25 + 0,5 + 0,25 + 0,5 = 1,5), mỗi mức một lần (D-116), cộng phát sinh 0,5 = trừ 2.
+          levels: cleanCrit.levels.map((l) => ({
+            levelId: l.id,
+            code: l.code,
+            description: l.description,
+            points: l.points,
+            unit: l.unit,
+            quantity: 1
+          })),
+          extra: { points: 0.5, reason: 'Vi phạm phát sinh' }
+        },
         classId: cls.id,
         scorerId: redFlag.id,
         scorerName: redFlag.fullName,

@@ -1,4 +1,5 @@
-﻿import type { FastifyPluginAsync } from 'fastify'
+﻿import multipart from '@fastify/multipart'
+import type { FastifyPluginAsync } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import {
@@ -6,10 +7,13 @@ import {
   announcementExportQuerySchema,
   announcementListQuerySchema,
   announcementUpdateSchema,
+  ANNOUNCEMENT_FILE_MAX_BYTES,
   PRIORITY_LABEL
 } from '@sotd/shared'
 import type { Clock } from '../../lib/clock'
+import { HttpError } from '../../lib/http-error'
 import type { PrismaClient } from '../../lib/prisma'
+import type { ObjectStorage } from '../../lib/storage'
 import { sendXlsx } from '../../lib/table'
 import { requireCap } from '../../plugins/auth'
 import type { Notifier } from '../push/notifier'
@@ -19,13 +23,19 @@ export function announcementsRoutes(deps: {
   prisma: PrismaClient
   clock: Clock
   notifier: Notifier
+  storage: ObjectStorage
 }): FastifyPluginAsync {
   return async (instance) => {
+    await instance.register(multipart, {
+      limits: { fileSize: ANNOUNCEMENT_FILE_MAX_BYTES, files: 1 },
+      throwFileSizeLimit: false
+    })
     const app = instance.withTypeProvider<ZodTypeProvider>()
     const svc = createAnnouncementService(deps)
     const params = z.object({ id: z.string().uuid() })
     const view = [requireCap('viewAcademics')]
     const manage = [requireCap('manageAcademics')]
+    const attParams = z.object({ id: z.string().uuid(), attId: z.string().uuid() })
 
     app.get(
       '/announcements',
@@ -83,6 +93,31 @@ export function announcementsRoutes(deps: {
       '/announcements/:id',
       { schema: { params, body: announcementUpdateSchema }, preHandler: manage },
       async (req) => svc.update(req.user!, req.params.id, req.body)
+    )
+    app.post(
+      '/announcements/:id/attachments',
+      { schema: { params }, preHandler: manage },
+      async (req, reply) => {
+        await svc.assertEditable(req.user!, req.params.id)
+        const bad = () => new HttpError(400, 'invalid_file', 'Hãy chọn một tệp đính kèm')
+        if (!req.isMultipart()) throw bad()
+        const part = await req.file()
+        if (!part) throw bad()
+        const data = await part.toBuffer()
+        if (part.file.truncated) {
+          throw new HttpError(413, 'file_too_large', 'Mỗi tệp tối đa 10 MB')
+        }
+        return reply
+          .code(201)
+          .send(
+            await svc.addAttachment(req.user!, req.params.id, { fileName: part.filename, data })
+          )
+      }
+    )
+    app.delete(
+      '/announcements/:id/attachments/:attId',
+      { schema: { params: attParams }, preHandler: manage },
+      async (req) => svc.removeAttachment(req.user!, req.params.id, req.params.attId)
     )
     app.delete(
       '/announcements/:id',

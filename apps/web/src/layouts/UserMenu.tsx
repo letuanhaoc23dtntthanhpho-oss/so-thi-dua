@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Avatar, Divider, Drawer, Grid, Popover, Typography } from 'antd'
 import {
   DeleteOutlined,
@@ -11,6 +11,7 @@ import {
 import { PRIVACY_PATH, ROLE_LABEL } from '@sotd/shared'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
+import { StaggerRows } from '../components/motion'
 const DeleteAccountModal = lazy(() =>
   import('../pages/account/DeleteAccountModal').then((m) => ({ default: m.DeleteAccountModal }))
 )
@@ -58,16 +59,12 @@ export function UserMenu() {
   const [open, setOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   if (!me) return null
-  const { user, department } = me
+  const { user } = me
   const mobile = !screens.md
 
   const sub = [
     ROLE_LABEL[user.role],
-    user.role === 'STUDENT' && user.className
-      ? `Lớp ${user.className}`
-      : department
-        ? `Tổ ${department.name}`
-        : null
+    user.role === 'STUDENT' && user.className ? `Lớp ${user.className}` : null
   ]
     .filter(Boolean)
     .join(' · ')
@@ -86,53 +83,55 @@ export function UserMenu() {
         </div>
       </div>
       <Divider style={{ margin: '4px 0 8px' }} />
-      <Link to="/tai-khoan/thong-tin" onClick={close} style={rowStyle}>
-        <RowIcon>
-          <IdcardOutlined />
-        </RowIcon>
-        <span>Xem thông tin cá nhân</span>
-      </Link>
-      <Link to="/tai-khoan/chinh-sua" onClick={close} style={rowStyle}>
-        <RowIcon>
-          <EditOutlined />
-        </RowIcon>
-        <span>Thay đổi thông tin cá nhân</span>
-      </Link>
-      <Link to="/tai-khoan/doi-mat-khau" onClick={close} style={rowStyle}>
-        <RowIcon>
-          <KeyOutlined />
-        </RowIcon>
-        <span>Đổi mật khẩu</span>
-      </Link>
-      <button
-        type="button"
-        style={{ ...rowStyle, color: '#cf1322' }}
-        onClick={() => {
-          close()
-          setDeleteOpen(true)
-        }}
-      >
-        <RowIcon danger>
-          <DeleteOutlined />
-        </RowIcon>
-        <span>Xóa tài khoản</span>
-      </button>
-      <button
-        type="button"
-        style={rowStyle}
-        onClick={() => {
-          close()
-          void logout()
-        }}
-      >
-        <RowIcon>
-          <LogoutOutlined />
-        </RowIcon>
-        <span>Đăng xuất</span>
-      </button>
+      <StaggerRows deps={[]}>
+        <Link to="/tai-khoan/thong-tin" onClick={close} style={rowStyle}>
+          <RowIcon>
+            <IdcardOutlined />
+          </RowIcon>
+          <span>Xem thông tin cá nhân</span>
+        </Link>
+        <Link to="/tai-khoan/chinh-sua" onClick={close} style={rowStyle}>
+          <RowIcon>
+            <EditOutlined />
+          </RowIcon>
+          <span>Thay đổi thông tin cá nhân</span>
+        </Link>
+        <Link to="/tai-khoan/doi-mat-khau" onClick={close} style={rowStyle}>
+          <RowIcon>
+            <KeyOutlined />
+          </RowIcon>
+          <span>Đổi mật khẩu</span>
+        </Link>
+        <button
+          type="button"
+          style={{ ...rowStyle, color: '#cf1322' }}
+          onClick={() => {
+            close()
+            setDeleteOpen(true)
+          }}
+        >
+          <RowIcon danger>
+            <DeleteOutlined />
+          </RowIcon>
+          <span>Xóa tài khoản</span>
+        </button>
+        <button
+          type="button"
+          style={rowStyle}
+          onClick={() => {
+            close()
+            void logout()
+          }}
+        >
+          <RowIcon>
+            <LogoutOutlined />
+          </RowIcon>
+          <span>Đăng xuất</span>
+        </button>
+      </StaggerRows>
       <div style={{ textAlign: 'center', fontSize: 12, paddingTop: 8 }}>
         <Link to={PRIVACY_PATH} onClick={close}>
-          Quyền riêng tư &amp; AI
+          Quyền riêng tư
         </Link>
       </div>
     </div>

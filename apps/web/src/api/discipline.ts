@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   AppealCreateInput,
+  EvaluationPatchInput,
   ResultAppealDto,
   ResultDetailDto,
   ScoreListDto
@@ -48,7 +49,7 @@ export function useWithdrawAppeal() {
 export function useEditScore() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; score?: number; note?: string | null }) =>
+    mutationFn: ({ id, ...body }: EvaluationPatchInput & { id: string }) =>
       apiFetch<unknown>(`/evaluations/${id}`, { method: 'PATCH', body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['results'] })
   })

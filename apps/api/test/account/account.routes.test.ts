@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
 import { loginAs } from '../helpers/auth'
 import { createUser } from '../helpers/factories'
@@ -38,30 +38,6 @@ describe('account routes', () => {
       payload: { fullName: '   ' }
     })
     expect(bad.statusCode).toBe(400)
-  })
-
-  it('Chấm tự động chỉ cho tài khoản active', async () => {
-    const p = await createUser(prisma, { status: 'PENDING' })
-    const cp = await loginAs(app, p.email, 'matkhau123')
-    expect(
-      (
-        await app.inject({
-          method: 'PATCH',
-          url: '/api/v1/account/preferences',
-          headers: { ...H, cookie: cp },
-          payload: { autoScore: false }
-        })
-      ).statusCode
-    ).toBe(403)
-    const a = await createUser(prisma, { role: 'TEACHER' })
-    const ca = await loginAs(app, a.email, 'matkhau123')
-    const res = await app.inject({
-      method: 'PATCH',
-      url: '/api/v1/account/preferences',
-      headers: { ...H, cookie: ca },
-      payload: { autoScore: false }
-    })
-    expect(res.json().user.autoScore).toBe(false)
   })
 
   it('gửi duyệt lại: <3 lần được ngay', async () => {

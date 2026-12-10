@@ -19,7 +19,6 @@ export type AuthUser = Pick<
   | 'isRedFlag'
   | 'isDisciplineTeacher'
   | 'classId'
-  | 'autoScore'
   | 'rejectCount'
   | 'lastRejectedAt'
   | 'emailVerifiedAt'
@@ -29,10 +28,8 @@ export type AuthUser = Pick<
   className: string | null
   classDeleted: boolean
   homeroomClasses: { id: string; name: string }[]
-  department: { id: string; name: string } | null
-  // Suy từ dữ liệu thật (Class.homeroomTeacherId / Department.leaderId / Class.monitorId).
+  // Suy từ dữ liệu thật (Class.homeroomTeacherId / Class.monitorId).
   homeroomClassIds: string[]
-  leadDepartmentId: string | null
   monitorClassId: string | null
 }
 

@@ -48,7 +48,7 @@ describe('isAppealOverdue', () => {
 type Actor = Parameters<typeof appealSubmitterKind>[0]
 
 describe('appealSubmitterKind', () => {
-  const t: Actor = { role: 'TEACHER', homeroomClassIds: ['c1'], monitorClassId: null }
+  const t: Actor = { role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'], monitorClassId: null }
   const s: Actor = { role: 'STUDENT', homeroomClassIds: [], monitorClassId: 'c1' }
   it('GVCN / Lớp trưởng', () => {
     expect(appealSubmitterKind(t, 'c1')).toBe('HOMEROOM')

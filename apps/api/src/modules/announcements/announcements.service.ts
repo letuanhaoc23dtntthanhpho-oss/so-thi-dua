@@ -1,4 +1,5 @@
-﻿import type {
+﻿import { randomUUID } from 'node:crypto'
+import type {
   AnnouncementCreateInput,
   AnnouncementDto,
   AnnouncementExportQuery,
@@ -7,11 +8,18 @@
   AnnouncementUpdateInput
 } from '@sotd/shared'
 import type { Prisma } from '../../generated/prisma/client.js'
-import { vnDayRangeUtc } from '@sotd/shared'
+import {
+  ANNOUNCEMENT_FILE_MAX_BYTES,
+  ANNOUNCEMENT_MAX_FILES,
+  isAnnouncementPreviewable,
+  vnDayRangeUtc
+} from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
 import { assertExportSize, skipTake } from '../../lib/table'
 import type { Clock } from '../../lib/clock'
 import type { PrismaClient } from '../../lib/prisma'
+import type { ObjectStorage } from '../../lib/storage'
+import { cleanFileName, inspectAttachment } from './attachment-files'
 import { capabilitiesOf } from '../auth/auth-user'
 import type { AuthUser } from '../../plugins/auth'
 import type { Notifier } from '../push/notifier'
@@ -51,15 +59,20 @@ export async function announcementRecipientIds(
 }
 
 type Row = Prisma.AnnouncementGetPayload<{
-  include: { class: { select: { name: true } }; reads: { select: { userId: true } } }
+  include: {
+    class: { select: { name: true } }
+    reads: { select: { userId: true } }
+    attachments: true
+  }
 }>
 
 export function createAnnouncementService(deps: {
   prisma: PrismaClient
   clock: Clock
   notifier: Notifier
+  storage: ObjectStorage
 }) {
-  const { prisma, clock, notifier } = deps
+  const { prisma, clock, notifier, storage } = deps
 
   const scopeOf = (actor: AuthUser): Prisma.AnnouncementWhereInput =>
     actor.role === 'STUDENT'
@@ -112,19 +125,31 @@ export function createAnnouncementService(deps: {
     authorName: r.authorName,
     read: r.reads.some((x) => x.userId === actor.id),
     canEdit: r.authorId === actor.id || isManager(actor),
+    attachments: [...r.attachments]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+      .map((f) => ({
+        id: f.id,
+        fileName: f.fileName,
+        mimeType: f.mimeType,
+        size: f.size,
+        url: storage.signGetUrl(f.storageKey, { downloadName: f.fileName }),
+        previewUrl: isAnnouncementPreviewable(f.mimeType) ? storage.signGetUrl(f.storageKey) : null
+      })),
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString()
   })
 
   const include = {
     class: { select: { name: true } },
-    reads: { select: { userId: true } }
+    reads: { select: { userId: true } },
+    attachments: true
   } satisfies Prisma.AnnouncementInclude
 
   // Chỉ nạp lượt đọc của chính người xem.
   const includeFor = (actor: AuthUser) => ({
     class: include.class,
-    reads: { where: { userId: actor.id }, select: { userId: true } }
+    reads: { where: { userId: actor.id }, select: { userId: true } },
+    attachments: include.attachments
   })
 
   async function assertClass(classId: string): Promise<void> {
@@ -247,7 +272,67 @@ export function createAnnouncementService(deps: {
     async remove(actor: AuthUser, id: string): Promise<void> {
       const cur = await load(actor, id)
       assertCanEdit(actor, cur)
+      const keys = cur.attachments.map((f) => f.storageKey)
       await prisma.announcement.deleteMany({ where: { id } })
+      await storage.deleteMany(keys).catch(() => undefined)
+    },
+
+    /** Kiểm quyền sửa trước khi đọc nội dung tải lên. */
+    async assertEditable(actor: AuthUser, id: string): Promise<void> {
+      assertCanEdit(actor, await load(actor, id))
+    },
+
+    /** Thêm một tệp đính kèm (đã đọc vào bộ nhớ). Quyền như sửa thông báo. */
+    async addAttachment(
+      actor: AuthUser,
+      id: string,
+      file: { fileName: string; data: Uint8Array }
+    ): Promise<AnnouncementDto> {
+      const cur = await load(actor, id)
+      assertCanEdit(actor, cur)
+      if (cur.attachments.length >= ANNOUNCEMENT_MAX_FILES) {
+        throw new HttpError(
+          400,
+          'too_many_files',
+          `Mỗi thông báo tối đa ${ANNOUNCEMENT_MAX_FILES} tệp đính kèm`
+        )
+      }
+      if (file.data.length === 0) {
+        throw new HttpError(400, 'invalid_file', 'Tệp rỗng')
+      }
+      if (file.data.length > ANNOUNCEMENT_FILE_MAX_BYTES) {
+        throw new HttpError(413, 'file_too_large', 'Mỗi tệp tối đa 10 MB')
+      }
+      const fileName = cleanFileName(file.fileName)
+      const { ext, mimeType } = inspectAttachment(fileName, file.data)
+      const storageKey = `announcements/${id}/${randomUUID()}.${ext}`
+      await storage.put(storageKey, file.data, mimeType)
+      try {
+        await prisma.announcementAttachment.create({
+          data: {
+            announcementId: id,
+            fileName,
+            mimeType,
+            size: file.data.length,
+            storageKey,
+            createdAt: clock.now()
+          }
+        })
+      } catch (e) {
+        await storage.delete(storageKey).catch(() => undefined)
+        throw e
+      }
+      return toDto(actor, await load(actor, id))
+    },
+
+    async removeAttachment(actor: AuthUser, id: string, attId: string): Promise<AnnouncementDto> {
+      const cur = await load(actor, id)
+      assertCanEdit(actor, cur)
+      const f = cur.attachments.find((x) => x.id === attId)
+      if (!f) throw new HttpError(404, 'not_found', 'Không tìm thấy tệp đính kèm')
+      await prisma.announcementAttachment.deleteMany({ where: { id: attId } })
+      await storage.delete(f.storageKey).catch(() => undefined)
+      return toDto(actor, await load(actor, id))
     },
 
     async readAll(actor: AuthUser): Promise<void> {

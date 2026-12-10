@@ -19,7 +19,7 @@ import type { Clock } from '../../lib/clock'
 import type { PrismaClient } from '../../lib/prisma'
 import type { ObjectStorage } from '../../lib/storage'
 import type { AuthUser } from '../../plugins/auth'
-import { evaluationInclude } from '../scoring/evaluation-dto'
+import { detailsOf, evaluationInclude } from '../scoring/evaluation-dto'
 import { assertExportSize, skipTake } from '../../lib/table'
 import { capabilitiesOf } from '../auth/auth-user'
 import {
@@ -95,16 +95,18 @@ export function createResultService(deps: {
       latest,
       now
     )
-    const holder = row.tab === 'DORM' ? row.room : row.tab === 'AREA' ? row.area : null
     const dto: ResultRowDto = {
       id: row.id,
-      tab: row.tab,
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
       source: row.source,
       criterionName: row.criterionName,
       maxScore: row.maxScore.toNumber(),
       score: row.score.toNumber(),
+      deduction: row.deduction.toNumber(),
+      details: detailsOf(row),
       note: row.note,
-      targetName: (row.tab === 'CLASS' ? row.class?.name : holder?.name) ?? '',
+      targetName: row.targetName,
       scorerName: actor.role === 'STUDENT' ? null : row.scorerName,
       photoCount: row.photoKeys.length,
       createdAt: row.createdAt.toISOString(),
@@ -133,11 +135,11 @@ export function createResultService(deps: {
     let to = q.to ?? today
     if (to < from) to = from
     and.push({ createdAt: { gte: vnDayRangeUtc(from).from, lt: vnDayRangeUtc(to).to } })
-    if (q.tab) and.push({ tab: q.tab })
+    if (q.categoryId) and.push({ categoryId: q.categoryId })
     if (q.criterionId) and.push({ criterionId: q.criterionId })
     if (q.q) {
       const c = { contains: q.q, mode: 'insensitive' as const }
-      and.push({ OR: [{ class: { name: c } }, { room: { name: c } }, { area: { name: c } }] })
+      and.push({ targetName: c })
     }
     if (q.scorer && actor.role !== 'STUDENT') {
       and.push({ scorerName: { contains: q.scorer, mode: 'insensitive' } })
@@ -149,8 +151,7 @@ export function createResultService(deps: {
 
   function toScoreRow(row: ResultRow, actor: AuthUser, now: Date): ScoreRowDto {
     const ownerClassId = ownerClassIdOf(row)
-    const holder = row.tab === 'DORM' ? row.room : row.tab === 'AREA' ? row.area : null
-    const owner = row.tab === 'CLASS' ? row.class : holder?.class
+    const owner = row.classId ? row.class : row.target?.class
     const caps = capabilitiesOf(actor)
     return {
       ...toRow(row, ownerClassId, actor, now),

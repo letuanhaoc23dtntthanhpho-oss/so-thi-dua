@@ -5,10 +5,8 @@ import type {
   Appeal,
   AppealStatus,
   AppealSubmitterKind,
-  Area,
   Class,
   Criterion,
-  Department,
   DaySession,
   Evaluation,
   EvaluationSource,
@@ -16,9 +14,10 @@ import type {
   LeaveStatus,
   Priority,
   PushSubscription,
-  Room,
   ScoringBatch,
-  ScoringTab,
+  ScoringCategory,
+  ScoringTarget,
+  TargetKind,
   TimetableSlot,
   User
 } from '../../src/generated/prisma/client.js'
@@ -57,40 +56,61 @@ export async function createClass(
 
 const rand = (p: string): string => `${p}-${randomUUID().slice(0, 8)}`
 
-export async function createDepartment(
+export async function makeCategory(
   prisma: PrismaClient,
-  name: string = rand('To'),
-  extra: Partial<Prisma.DepartmentUncheckedCreateInput> = {}
-): Promise<Department> {
-  return prisma.department.create({ data: { ...extra, name } })
-}
-
-export async function createRoom(
-  prisma: PrismaClient,
-  extra: Partial<Prisma.RoomUncheckedCreateInput> = {}
-): Promise<Room> {
-  return prisma.room.create({ data: { name: rand('P'), ...extra } })
-}
-
-export async function createArea(
-  prisma: PrismaClient,
-  extra: Partial<Prisma.AreaUncheckedCreateInput> = {}
-): Promise<Area> {
-  return prisma.area.create({ data: { name: rand('KV'), ...extra } })
-}
-
-export async function createCriterion(
-  prisma: PrismaClient,
-  extra: { tab?: ScoringTab; name?: string; maxScore?: number } = {}
-): Promise<Criterion> {
-  return prisma.criterion.create({
+  extra: { name?: string; targetKind?: TargetKind; sortOrder?: number } = {}
+): Promise<ScoringCategory> {
+  return prisma.scoringCategory.create({
     data: {
-      tab: extra.tab ?? 'DORM',
-      name: extra.name ?? rand('TC'),
-      maxScore: extra.maxScore ?? 5
+      name: extra.name ?? rand('NDC'),
+      targetKind: extra.targetKind ?? 'CUSTOM',
+      sortOrder: extra.sortOrder ?? 0
     }
   })
 }
+
+export async function makeTarget(
+  prisma: PrismaClient,
+  extra: Partial<Prisma.ScoringTargetUncheckedCreateInput> = {}
+): Promise<ScoringTarget> {
+  const categoryId = extra.categoryId ?? (await makeCategory(prisma)).id
+  return prisma.scoringTarget.create({ data: { name: rand('DT'), ...extra, categoryId } })
+}
+
+export type LevelSeed = { code?: string; description?: string; points: number; unit?: string }
+
+export async function makeCriterion(
+  prisma: PrismaClient,
+  extra: {
+    categoryId?: string
+    name?: string
+    maxScore?: number
+    sortOrder?: number
+    levels?: LevelSeed[]
+  } = {}
+): Promise<Criterion & { levels: { id: string; code: string | null; points: Prisma.Decimal }[] }> {
+  const categoryId = extra.categoryId ?? (await makeCategory(prisma)).id
+  return prisma.criterion.create({
+    data: {
+      categoryId,
+      name: extra.name ?? rand('TC'),
+      maxScore: extra.maxScore ?? 5,
+      sortOrder: extra.sortOrder ?? 0,
+      levels: {
+        create: (extra.levels ?? []).map((l, i) => ({
+          code: l.code ?? `V${i + 1}`,
+          description: l.description ?? `Vi phạm ${i + 1}`,
+          points: l.points,
+          unit: l.unit ?? null,
+          sortOrder: i
+        }))
+      }
+    },
+    include: { levels: { orderBy: { sortOrder: 'asc' } } }
+  })
+}
+/** Tên cũ, giữ để các test chưa chuyển vẫn chạy. */
+export const createCriterion = makeCriterion
 
 export async function createBatch(
   prisma: PrismaClient,
@@ -99,19 +119,23 @@ export async function createBatch(
   return prisma.scoringBatch.create({ data: { id: randomUUID(), ...extra } })
 }
 
+/**
+ * Dòng điểm thử. `classId` ⇒ nội dung CLASS; `targetId` ⇒ CUSTOM; không có ⇒ tạo đối tượng CUSTOM mới.
+ * `deduction` mặc định = maxScore − score.
+ */
 export async function createEvaluation(
   prisma: PrismaClient,
   i: {
-    tab?: ScoringTab
-    roomId?: string
-    areaId?: string
+    categoryId?: string
     classId?: string
+    targetId?: string
     batchId?: string
     source?: EvaluationSource
     criterionId?: string | null
     criterionName?: string
     maxScore?: number
     score?: number
+    details?: Prisma.InputJsonValue
     note?: string | null
     photoKeys?: string[]
     scorerId?: string | null
@@ -119,28 +143,46 @@ export async function createEvaluation(
     createdAt?: Date
   } = {}
 ): Promise<Evaluation> {
-  const tab = i.tab ?? 'DORM'
-  let { roomId, areaId, classId } = i
-  if (tab === 'DORM' && !roomId) roomId = (await createRoom(prisma)).id
-  if (tab === 'AREA' && !areaId) areaId = (await createArea(prisma)).id
-  if (tab === 'CLASS' && !classId) classId = (await createClass(prisma)).id
+  let categoryId = i.categoryId
+  let targetName: string
+  let classId: string | null = null
+  let targetId: string | null = null
+  if (i.classId) {
+    const cls = await prisma.class.findUniqueOrThrow({ where: { id: i.classId } })
+    categoryId ??= (await makeCategory(prisma, { targetKind: 'CLASS' })).id
+    classId = cls.id
+    targetName = cls.name
+  } else {
+    const t = i.targetId
+      ? await prisma.scoringTarget.findUniqueOrThrow({ where: { id: i.targetId } })
+      : await makeTarget(prisma, categoryId ? { categoryId } : {})
+    categoryId = t.categoryId
+    targetId = t.id
+    targetName = t.name
+  }
+  const category = await prisma.scoringCategory.findUniqueOrThrow({ where: { id: categoryId! } })
   const batchId = i.batchId ?? (await createBatch(prisma)).id
+  const maxScore = i.maxScore ?? 5
+  const score = i.score ?? 5
   return prisma.evaluation.create({
     data: {
       batchId,
-      tab,
+      categoryId: category.id,
+      categoryName: category.name,
       source: i.source ?? 'MANUAL',
       criterionId: i.criterionId ?? null,
       criterionName: i.criterionName ?? 'Vệ sinh',
-      maxScore: i.maxScore ?? 5,
-      score: i.score ?? 5,
+      maxScore,
+      score,
+      deduction: maxScore - score,
+      details: i.details ?? { levels: [], extra: null },
       note: i.note ?? null,
       photoKeys: i.photoKeys ?? [],
       scorerId: i.scorerId ?? null,
       scorerName: i.scorerName ?? 'Người chấm thử',
-      roomId: tab === 'DORM' ? roomId : null,
-      areaId: tab === 'AREA' ? areaId : null,
-      classId: tab === 'CLASS' ? classId : null,
+      classId,
+      targetId,
+      targetName,
       ...(i.createdAt ? { createdAt: i.createdAt } : {})
     }
   })
@@ -344,4 +386,35 @@ export async function createLeave(
       createdAt
     }
   })
+}
+
+let nidSeq = 0
+/** Hồ sơ học sinh hợp lệ; CCCD duy nhất theo bộ đếm + chuỗi ngẫu nhiên. */
+export function sampleProfile(
+  over: Partial<{
+    gender: 'MALE' | 'FEMALE'
+    dateOfBirth: string
+    ethnicity: string
+    nationalId: string
+    phone: string
+    parentPhone: string
+  }> = {}
+): {
+  gender: 'MALE' | 'FEMALE'
+  dateOfBirth: string
+  ethnicity: string
+  nationalId: string
+  phone?: string
+  parentPhone: string
+} {
+  nidSeq += 1
+  const nationalId = `022${String(Date.now() % 1_000_000).padStart(6, '0')}${String(nidSeq % 1000).padStart(3, '0')}`
+  return {
+    gender: 'MALE',
+    dateOfBirth: '2012-05-20',
+    ethnicity: 'Tày',
+    nationalId,
+    parentPhone: '0912345678',
+    ...over
+  }
 }

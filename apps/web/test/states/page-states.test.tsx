@@ -13,12 +13,10 @@ import { AppealsPage } from '../../src/pages/discipline/appeals/AppealsPage'
 import { ClassesPage } from '../../src/pages/classes/ClassesPage'
 import { AccountsTab } from '../../src/pages/manage/accounts/AccountsTab'
 import { ApprovalsTab } from '../../src/pages/manage/ApprovalsTab'
-import { AreasPanel } from '../../src/pages/discipline/places/AreasPanel'
-import { CriteriaPage } from '../../src/pages/discipline/criteria/CriteriaPage'
-import { DepartmentsPanel } from '../../src/pages/manage/DepartmentsPanel'
-import { MyDepartmentTab } from '../../src/pages/manage/MyDepartmentTab'
+import { ContentListPage } from '../../src/pages/discipline/content/ContentListPage'
+import { CriteriaTab } from '../../src/pages/discipline/content/CriteriaTab'
+import { TargetsTab } from '../../src/pages/discipline/content/TargetsTab'
 import { RedFlagsTab } from '../../src/pages/discipline/staff/RedFlagsTab'
-import { RoomsPanel } from '../../src/pages/discipline/places/RoomsPanel'
 import { RankingTab } from '../../src/pages/discipline/summary/RankingTab'
 import { ScoresTab } from '../../src/pages/discipline/summary/ScoresTab'
 import { ScoringPage } from '../../src/pages/discipline/scoring/ScoringPage'
@@ -38,7 +36,6 @@ const homeroom = makeMe({
 const discipline = makeMe({ user: { role: 'TEACHER', isDisciplineTeacher: true } })
 const student = makeMe()
 const guard = makeMe({ user: { role: 'GUARD', classId: null, className: null } })
-const leader = makeMe({ user: { role: 'TEACHER' }, capabilities: { manageDepartment: true } })
 
 interface Case {
   name: string
@@ -67,7 +64,19 @@ const CASES: Case[] = [
     route: '/cham-diem',
     main: '*/api/v1/scoring/targets',
     mainEmpty: [],
-    empty: ['Chưa có đối tượng để chấm trong tab này']
+    extras: {
+      '*/api/v1/scoring/categories': [
+        {
+          id: 'c1',
+          name: 'Nội vụ',
+          targetKind: 'CUSTOM',
+          sortOrder: 0,
+          targetCount: 0,
+          criterionCount: 0
+        }
+      ]
+    },
+    empty: ['Chưa có đối tượng để chấm trong nội dung này']
   },
   {
     name: 'Lịch sử chấm',
@@ -84,7 +93,7 @@ const CASES: Case[] = [
     route: '/ne-nep/tong-ket/chi-tiet',
     main: '*/api/v1/discipline/scores',
     mainEmpty: { items: [], total: 0, keptFrom: '2026-11-30' },
-    extras: { '*/api/v1/classes': [], '*/api/v1/criteria': [] },
+    extras: { '*/api/v1/classes': [], '*/api/v1/scoring/categories': [] },
     empty: ['Chưa có điểm nào trong khoảng này']
   },
   {
@@ -105,39 +114,29 @@ const CASES: Case[] = [
     empty: ['Không có tài khoản nào chờ duyệt']
   },
   {
-    name: 'Nề nếp: Tiêu chí',
-    ui: <CriteriaPage />,
+    name: 'Nề nếp: Nội dung chấm',
+    ui: <ContentListPage />,
+    me: admin,
+    main: '*/api/v1/scoring/categories/list',
+    mainEmpty: PAGED,
+    empty: ['Chưa có nội dung chấm nào']
+  },
+  {
+    name: 'Nề nếp: Tiêu chí của nội dung',
+    ui: <CriteriaTab categoryId="c1" />,
     me: admin,
     main: '*/api/v1/criteria/list',
     mainEmpty: PAGED,
     empty: ['Chưa có tiêu chí nào']
   },
   {
-    name: 'Quản lý: Tổ',
-    ui: <DepartmentsPanel />,
+    name: 'Nề nếp: Đối tượng của nội dung',
+    ui: <TargetsTab categoryId="c1" />,
     me: admin,
-    main: '*/api/v1/departments/list',
-    mainEmpty: PAGED,
-    extras: { '*/api/v1/teachers': [] },
-    empty: ['Chưa có Tổ nào']
-  },
-  {
-    name: 'Quản lý: Phòng',
-    ui: <RoomsPanel />,
-    me: admin,
-    main: '*/api/v1/rooms/list',
+    main: '*/api/v1/scoring/targets/list',
     mainEmpty: PAGED,
     extras: { '*/api/v1/classes': [] },
-    empty: ['Chưa có phòng nào']
-  },
-  {
-    name: 'Quản lý: Khu vực',
-    ui: <AreasPanel />,
-    me: admin,
-    main: '*/api/v1/areas/list',
-    mainEmpty: PAGED,
-    extras: { '*/api/v1/classes': [] },
-    empty: ['Chưa có khu vực nào']
+    empty: ['Chưa có đối tượng nào']
   },
   {
     name: 'Nề nếp: Cờ đỏ',
@@ -158,15 +157,6 @@ const CASES: Case[] = [
     empty: ['Không tìm thấy tài khoản phù hợp']
   },
   {
-    name: 'Quản lý: Tổ của tôi',
-    ui: <MyDepartmentTab />,
-    me: leader,
-    main: '*/api/v1/departments/mine/members',
-    mainEmpty: { items: [], total: 0, departmentId: 'd1' },
-    extras: { '*/api/v1/teachers': [] },
-    empty: ['Không có thành viên nào']
-  },
-  {
     name: 'Lớp',
     ui: <ClassesPage />,
     me: admin,
@@ -181,7 +171,7 @@ const CASES: Case[] = [
     me: admin,
     route: '/ne-nep/tong-ket/xep-hang',
     main: '*/api/v1/reports/weekly',
-    mainEmpty: { weekStart: '2026-11-30', weekEnd: '2026-12-06', rows: [], openAppeals: 0 },
+    mainEmpty: { weekStart: '2026-11-30', categories: [], groups: [] },
     extras: {
       '*/api/v1/reports/weeks': {
         weeks: [{ weekStart: '2026-11-30', weekEnd: '2026-12-06', isCurrent: false }],
@@ -189,7 +179,7 @@ const CASES: Case[] = [
         keptFrom: '2026-11-30'
       }
     },
-    empty: ['Tuần này chưa có điểm để xếp hạng']
+    empty: ['Tuần này chưa có lớp để xếp hạng']
   },
   {
     name: 'Học vụ: Lịch',

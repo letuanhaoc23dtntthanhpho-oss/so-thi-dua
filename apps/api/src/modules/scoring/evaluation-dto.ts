@@ -1,4 +1,4 @@
-﻿import { EDIT_WINDOW_MS, type EvaluationRowDto } from '@sotd/shared'
+import { EDIT_WINDOW_MS, type EvaluationDetails, type EvaluationRowDto } from '@sotd/shared'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { AuthUser } from '../../plugins/auth'
 import { capabilitiesOf } from '../auth/auth-user'
@@ -6,9 +6,9 @@ import { capabilitiesOf } from '../auth/auth-user'
 const classSel = { select: { name: true, deletedAt: true } } as const
 
 export const evaluationInclude = {
-  room: { include: { class: classSel } },
-  area: { include: { class: classSel } },
+  target: { include: { class: classSel } },
   class: true,
+  criterion: { select: { sortOrder: true } },
   appeals: { where: { status: 'ACCEPTED' }, select: { id: true }, take: 1 }
 } satisfies Prisma.EvaluationInclude
 
@@ -16,13 +16,28 @@ export type EvaluationWithTarget = Prisma.EvaluationGetPayload<{
   include: typeof evaluationInclude
 }>
 
+/** Đọc `details` (JSON) thành kiểu có kiểu; dữ liệu hỏng ⇒ rỗng. */
+export function detailsOf(row: { details: Prisma.JsonValue }): EvaluationDetails {
+  const d = row.details as Partial<EvaluationDetails> | null
+  return {
+    levels: d?.levels ?? [],
+    extra: d?.extra ?? null,
+    ...(d?.adjustment ? { adjustment: d.adjustment } : {})
+  }
+}
+
+/** Lớp của dòng: CLASS ⇒ chính đối tượng; CUSTOM ⇒ lớp đang phụ trách (đã xóa mềm ⇒ null). */
+export function assignedClassName(row: EvaluationWithTarget): string | null {
+  if (row.classId) return row.targetName
+  const c = row.target?.class
+  return c && c.deletedAt === null ? c.name : null
+}
+
 export function toEvaluationRowDto(
   row: EvaluationWithTarget,
   viewer: AuthUser,
   now: Date
 ): EvaluationRowDto {
-  const holder = row.tab === 'DORM' ? row.room : row.tab === 'AREA' ? row.area : null
-  const assigned = holder?.class && holder.class.deletedAt === null ? holder.class.name : null
   const mine = row.scorerId !== null && row.scorerId === viewer.id
   const adjustedByAppeal = row.appeals.length > 0
   const caps = capabilitiesOf(viewer)
@@ -32,17 +47,19 @@ export function toEvaluationRowDto(
   return {
     id: row.id,
     batchId: row.batchId,
-    tab: row.tab,
+    categoryId: row.categoryId,
+    categoryName: row.categoryName,
     source: row.source,
     criterionId: row.criterionId,
     criterionName: row.criterionName,
     maxScore: row.maxScore.toNumber(),
     score: row.score.toNumber(),
+    deduction: row.deduction.toNumber(),
+    details: detailsOf(row),
     note: row.note,
-    targetId:
-      (row.tab === 'DORM' ? row.roomId : row.tab === 'AREA' ? row.areaId : row.classId) ?? '',
-    targetName: (row.tab === 'CLASS' ? row.class?.name : holder?.name) ?? '',
-    className: row.tab === 'CLASS' ? null : assigned,
+    targetId: row.classId ?? row.targetId ?? '',
+    targetName: row.targetName,
+    className: assignedClassName(row),
     scorerName: row.scorerName,
     mine,
     canEdit,

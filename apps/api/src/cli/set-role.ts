@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import 'dotenv/config'
 import { Role as RoleEnum, type Role, type User } from '../generated/prisma/client.js'
-import { normalizeEmail } from '@sotd/shared'
+import { isTeacherRole, normalizeEmail } from '@sotd/shared'
 import { loadEnv } from '../config/env'
 import { createPrisma, type PrismaClient } from '../lib/prisma'
 
@@ -13,7 +13,7 @@ export async function setRole(prisma: PrismaClient, email: string, role: Role): 
   if (!found) throw new Error('user_not_found')
   return prisma.user.update({
     where: { id: found.id },
-    data: { role, ...(role !== 'TEACHER' ? { isDisciplineTeacher: false } : {}) }
+    data: { role, ...(!isTeacherRole(role) ? { isDisciplineTeacher: false } : {}) }
   })
 }
 

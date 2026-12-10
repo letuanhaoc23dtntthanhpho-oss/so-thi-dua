@@ -1,4 +1,4 @@
-﻿import { Tabs } from 'antd'
+﻿import { PageHeader } from '../../layouts/PageHeader'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/AuthProvider'
 import { MANAGE_TAB_PANELS } from './panels'
@@ -17,10 +17,12 @@ export function ManagePage() {
   const Panel = MANAGE_TAB_PANELS[current.key]
   return (
     <>
-      <Tabs
-        activeKey={current.key}
-        onChange={(key) => void navigate(`/quan-ly/${key}`)}
-        items={tabs.map((t) => ({ key: t.key, label: t.label }))}
+      <PageHeader
+        tabs={{
+          activeKey: current.key,
+          onChange: (key) => void navigate(`/quan-ly/${key}`),
+          items: tabs.map((t) => ({ key: t.key, label: t.label }))
+        }}
       />
       <Panel />
     </>

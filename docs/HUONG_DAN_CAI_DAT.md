@@ -140,21 +140,26 @@ Lần sau chỉ cần làm lại Bước 8.
 
 Mật khẩu của mọi tài khoản dưới đây là giá trị `SEED_DEMO_PASSWORD` đã đặt ở Bước 6.
 
-| Vai trò                    | Email đăng nhập                                           |
-| -------------------------- | --------------------------------------------------------- |
-| Quản trị                   | `quantri@demo.local`                                      |
-| Hiệu trưởng                | `hieutruong@demo.local`                                   |
-| Bảo vệ                     | `baove@demo.local`                                        |
-| Giáo viên chủ nhiệm        | `gv01@demo.local` … `gv08@demo.local`                     |
-| Giáo viên phụ trách nề nếp | `gv11@demo.local`, `gv12@demo.local`                      |
-| Giáo viên thường           | `gv09@demo.local`, `gv10@demo.local`                      |
-| Lớp trưởng lớp 10A1        | `hs.10a1.01@demo.local`                                   |
-| Cờ đỏ lớp 10A1             | `hs.10a1.02@demo.local`                                   |
-| Học sinh khác              | `hs.<lớp>.<số>@demo.local`, ví dụ `hs.11a1.05@demo.local` |
+| Vai trò                    | Email đăng nhập                                                                |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| Quản trị                   | `quantri@demo.local`                                                           |
+| Hiệu trưởng                | `hieutruong@demo.local`                                                        |
+| Hiệu phó                   | `hieupho@demo.local`                                                           |
+| Bảo vệ                     | `baove@demo.local`                                                             |
+| Giáo viên chủ nhiệm        | `gv01@demo.local` … `gv07@demo.local` (`gv01` = lớp 6A1, `gv07` = lớp 12A1)    |
+| Giáo viên phụ trách nề nếp | `gv08@demo.local`, `gv09@demo.local` (giáo viên bộ môn kiêm nề nếp, chấm điểm) |
+| Giáo viên bộ môn           | `gv10@demo.local` (chỉ dạy)                                                    |
+| Lớp trưởng lớp 10A1        | `hs.10a1.01@demo.local`                                                        |
+| Cờ đỏ lớp 10A1             | `hs.10a1.02@demo.local`                                                        |
+| Học sinh khác              | `hs.<lớp>.<số>@demo.local` (số từ 01 đến 10), ví dụ `hs.6a1.03@demo.local`     |
+
+Dữ liệu mẫu gồm 7 lớp (6A1, 7A1, 8A1, 9A1, 10A1, 11A1, 12A1), 70 học sinh có hồ sơ đầy đủ (số CCCD là số giả), 10 giáo viên, thời khóa biểu đủ tuần cho mọi lớp, đơn ra ngoài ở nhiều trạng thái, thông báo và 3 tuần phiếu chấm trừ điểm. Chỉ **Cờ đỏ** và **Giáo viên phụ trách nề nếp** chấm điểm được.
+
+> Giữ `SEED_DEMO_CLASSES=false` (mặc định) khi dùng `db:seed-demo`, nếu không `db:seed` sẽ tạo thêm các lớp rỗng bên cạnh 7 lớp mẫu.
 
 ### Mã xác nhận (OTP) khi đăng ký, quên mật khẩu
 
-Trên máy cá nhân, hệ thống **không gửi email thật**: mã OTP được in ra ở **cửa sổ 1 (API)**. Muốn gửi email thật bằng Gmail, xem mục "Gửi email" trong [`VPS_SETUP.md`](VPS_SETUP.md).
+Trên máy cá nhân, hệ thống **không gửi email thật**: mã OTP được in ra ở **cửa sổ 1 (API)**. Muốn gửi email thật, đặt các biến `SMTP_*` trong `.env` (xem mục "Email gửi mã OTP" trong [`VPS_SETUP.md`](VPS_SETUP.md)).
 
 ### Mở trên điện thoại cùng mạng Wi-Fi
 
@@ -170,9 +175,9 @@ Rồi trên điện thoại vào `http://<địa chỉ IP máy tính>:5173`. Xem
 
 ## Cấu hình thêm (không bắt buộc)
 
-### Chấm điểm bằng AI
+### Nội dung chấm điểm
 
-Mặc định `AI_PROVIDER=fake` trả kết quả giả, đủ để thử giao diện. Dùng AI thật: đặt `AI_PROVIDER=gemini` kèm `GEMINI_API_KEY`, hoặc `AI_PROVIDER=claude` kèm `ANTHROPIC_API_KEY` trong `apps/api/.env`. Gemini chỉ dùng thử với ảnh không có học sinh.
+Chấm điểm theo kiểu trừ điểm, không dùng AI nên không cần khóa API nào. Nội dung chấm, đối tượng, tiêu chí và mức trừ do Quản trị hoặc Giáo viên phụ trách nề nếp cấu hình ở **Quản lý nề nếp › Nội dung chấm**; `db:seed-demo` đã nạp sẵn Nội vụ, Vệ sinh khu vực, Nền nếp, Lao động.
 
 ### Thông báo đẩy về điện thoại (Web Push)
 
@@ -209,12 +214,12 @@ Chạy riêng một phần: `pnpm --filter @sotd/shared test`, `pnpm --filter @s
 
 ## Lệnh hữu ích khác
 
-| Việc                                                         | Lệnh                                                                                                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Đổi vai trò một tài khoản                                    | `pnpm --filter @sotd/api user:set-role <email> <ROLE>` (ROLE: `STUDENT`, `TEACHER`, `GUARD`, `VICE_PRINCIPAL`, `PRINCIPAL`, `ADMIN`) |
-| Dọn dữ liệu quá hạn lưu giữ (tự chạy hằng ngày khi API chạy) | `pnpm --filter @sotd/api jobs:retention`                                                                                             |
-| Tạo lại mã Prisma sau khi đổi `schema.prisma`                | `pnpm --filter @sotd/api db:generate`                                                                                                |
-| Kiểm tra kích thước gói web                                  | `pnpm --filter @sotd/web build; pnpm --filter @sotd/web bundle:check`                                                                |
+| Việc                                                         | Lệnh                                                                                                                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đổi vai trò một tài khoản                                    | `pnpm --filter @sotd/api user:set-role <email> <ROLE>` (ROLE: `STUDENT`, `TEACHER`, `HOMEROOM_TEACHER`, `GUARD`, `VICE_PRINCIPAL`, `PRINCIPAL`, `ADMIN`) |
+| Dọn dữ liệu quá hạn lưu giữ (tự chạy hằng ngày khi API chạy) | `pnpm --filter @sotd/api jobs:retention`                                                                                                                 |
+| Tạo lại mã Prisma sau khi đổi `schema.prisma`                | `pnpm --filter @sotd/api db:generate`                                                                                                                    |
+| Kiểm tra kích thước gói web                                  | `pnpm --filter @sotd/web build; pnpm --filter @sotd/web bundle:check`                                                                                    |
 
 ## Sự cố thường gặp
 
@@ -251,3 +256,7 @@ docker compose up -d
 ```
 
 Lệnh này chạy PostgreSQL 17 (cổng 5432, tài khoản `sotd`/`sotd`, tạo sẵn DB `sotd` và `sotd_test`) và Mailpit, hộp thư thử nghiệm xem ở http://localhost:8025 (đặt `SMTP_HOST=localhost`, `SMTP_PORT=1025` trong `.env` để nhận mã OTP ở đó).
+
+---
+
+Triển khai lên máy chủ thật (Docker, Caddy, sao lưu): xem [`DEPLOY.md`](DEPLOY.md).

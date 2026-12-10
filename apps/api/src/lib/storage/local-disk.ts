@@ -1,7 +1,7 @@
 ﻿import { createReadStream } from 'node:fs'
 import { mkdir, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname, resolve, sep } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { HttpError } from '../http-error'
 import type { Clock } from '../clock'
 import { isSafeKey } from './keys'
@@ -68,6 +68,20 @@ export class LocalDiskStorage implements ObjectStorage {
     const count = entries.filter((e) => e.isFile()).length
     await rm(dir, { recursive: true, force: true })
     return count
+  }
+
+  async list(prefix: string): Promise<string[]> {
+    const dir = this.pathOrThrow(prefix)
+    const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
+        throw error
+      }
+    )
+    return entries
+      .filter((e) => e.isFile())
+      .map((e) => `${prefix}/${relative(dir, resolve(e.parentPath, e.name)).split(sep).join('/')}`)
+      .filter((k) => !k.endsWith('.tmp'))
   }
 
   async open(key: string): Promise<StoredObject | null> {

@@ -1,0 +1,134 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { theme } from 'antd'
+import {
+  DAY_SESSION_LABEL,
+  TIMETABLE_DAYS,
+  TIMETABLE_GRID_ROWS,
+  dayOfWeekLabel,
+  vnDayKey
+} from '@sotd/shared'
+
+/** Thứ hôm nay theo giờ VN (2..7); Chủ nhật ⇒ Thứ 2. */
+export function todayDayOfWeek(): number {
+  const d = new Date(`${vnDayKey(new Date())}T00:00:00Z`).getUTCDay()
+  return d === 0 ? 2 : d + 1
+}
+
+/** Nền cột hôm nay: xanh lá nhạt (antd green-2), đủ tương phản với chữ đen. */
+const TODAY_BG = '#d9f7be'
+
+export const SESSION_COL_W = 44
+export const PERIOD_COL_W = 48
+export const CELL_H = 56
+
+/** Số tiết (rowSpan) nếu hàng `row` là hàng đầu của buổi, ngược lại `0`. */
+export function sessionSpan(row: number): number {
+  const r = TIMETABLE_GRID_ROWS[row]
+  if (!r || TIMETABLE_GRID_ROWS[row - 1]?.session === r.session) return 0
+  return TIMETABLE_GRID_ROWS.filter((x) => x.session === r.session).length
+}
+
+/** Style dùng chung cho bảng xem và bảng sửa (chỉ dùng token theme antd). */
+export function useGridStyles() {
+  const { token } = theme.useToken()
+  const today = todayDayOfWeek()
+  const line = `1px solid ${token.colorBorderSecondary}`
+  const frame: CSSProperties = {
+    overflow: 'auto',
+    maxHeight: 'calc(100vh - 240px)',
+    border: line,
+    borderRadius: token.borderRadiusLG,
+    boxShadow: token.boxShadowTertiary,
+    background: token.colorBgContainer
+  }
+  const table: CSSProperties = {
+    borderCollapse: 'separate',
+    borderSpacing: 0,
+    width: '100%',
+    minWidth: 640,
+    tableLayout: 'fixed'
+  }
+  const headCell = (day?: number): CSSProperties => ({
+    position: 'sticky',
+    top: 0,
+    zIndex: 3,
+    padding: '10px 6px',
+    textAlign: 'center',
+    fontWeight: 600,
+    // Chỉ hàng tiêu đề có màu; cột hôm nay màu xanh lá (D-104).
+    background: day === today ? token.colorSuccess : token.colorPrimary,
+    color: token.colorWhite,
+    borderBottom: line,
+    borderRight: line
+  })
+  const sideCell = (session: string, left: number, width: number): CSSProperties => ({
+    position: 'sticky',
+    left,
+    zIndex: 2,
+    width,
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    fontWeight: 600,
+    background: token.colorBgContainer,
+    borderBottom: line,
+    borderRight: line
+  })
+  const bodyCell = (session: string, day: number): CSSProperties => ({
+    position: 'relative',
+    height: CELL_H,
+    padding: '4px 8px',
+    verticalAlign: 'middle',
+    overflow: 'hidden',
+    background: day === today ? TODAY_BG : token.colorBgContainer,
+    borderBottom: line,
+    borderRight: line
+  })
+  return { token, frame, table, headCell, sideCell, bodyCell }
+}
+
+export type GridStyles = ReturnType<typeof useGridStyles>
+
+export function GridHead({ styles }: { styles: GridStyles }) {
+  return (
+    <thead>
+      <tr>
+        <th style={{ ...styles.headCell(), left: 0, zIndex: 4, width: SESSION_COL_W }}>Buổi</th>
+        <th style={{ ...styles.headCell(), left: SESSION_COL_W, zIndex: 4, width: PERIOD_COL_W }}>
+          Tiết
+        </th>
+        {TIMETABLE_DAYS.map((d) => (
+          <th key={d} style={styles.headCell(d)}>
+            {dayOfWeekLabel(d)}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
+}
+
+/** Hai ô đầu hàng: Buổi (gộp rowSpan theo buổi) + Tiết. */
+export function RowHeads({ row, styles }: { row: number; styles: GridStyles }): ReactNode {
+  const r = TIMETABLE_GRID_ROWS[row]
+  if (!r) return null
+  const span = sessionSpan(row)
+  return (
+    <>
+      {span > 0 && (
+        <td rowSpan={span} style={styles.sideCell(r.session, 0, SESSION_COL_W)}>
+          <span style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+            {DAY_SESSION_LABEL[r.session]}
+          </span>
+        </td>
+      )}
+      <td
+        style={{
+          ...styles.sideCell(r.session, SESSION_COL_W, PERIOD_COL_W),
+          fontWeight: 400,
+          color: styles.token.colorTextSecondary
+        }}
+      >
+        {r.period}
+      </td>
+    </>
+  )
+}

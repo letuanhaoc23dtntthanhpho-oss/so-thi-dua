@@ -5,6 +5,7 @@ import { HttpError } from '../../lib/http-error'
 import { verifyPassword, hashPassword } from '../../lib/password'
 import type { PrismaClient } from '../../lib/prisma'
 import { accountLockedError, classDeletedError, type AuthUser } from '../../plugins/auth'
+import { nationalIdTaken, profileData } from '../student-profiles/profile-data'
 import { loadAuthUser } from './auth-user'
 import type { OtpService } from './otp.service'
 import type { SessionService } from './session.service'
@@ -49,6 +50,17 @@ export function createAuthService(deps: {
             })
           : null
         if (!cls) throw new HttpError(400, 'class_not_found', 'Lớp không tồn tại')
+        if (!input.profile) {
+          throw new HttpError(400, 'profile_required', 'Vui lòng nhập hồ sơ học sinh')
+        }
+        if (
+          await prisma.studentProfile.findUnique({
+            where: { nationalId: input.profile.nationalId },
+            select: { userId: true }
+          })
+        ) {
+          throw nationalIdTaken()
+        }
       }
       let user
       try {
@@ -61,12 +73,16 @@ export function createAuthService(deps: {
             status: 'UNVERIFIED',
             passwordHash: await hashPassword(input.password),
             createdAt: clock.now(),
-            privacyAcceptedAt: clock.now()
+            privacyAcceptedAt: clock.now(),
+            ...(input.role === 'STUDENT' && input.profile
+              ? { studentProfile: { create: profileData(input.profile) } }
+              : {})
           },
           select: userSelect
         })
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          if (JSON.stringify(e.meta ?? {}).includes('nationalId')) throw nationalIdTaken()
           throw new HttpError(409, 'email_taken', 'Email này đã được đăng ký')
         }
         throw e

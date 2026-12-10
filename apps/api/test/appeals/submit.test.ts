@@ -8,7 +8,7 @@ import {
   createClass,
   createEvaluation,
   createPushSubscription,
-  createRoom
+  makeTarget
 } from '../helpers/factories'
 import { jpegBase64 } from '../helpers/images'
 import type { PrismaClient } from '../../src/lib/prisma'
@@ -44,8 +44,8 @@ async function actorWithSub(overrides: Parameters<typeof createActor>[2]) {
 }
 
 async function setup() {
-  const gv = await actorWithSub({ role: 'TEACHER', fullName: 'GV Một' })
-  const gvB = await actorWithSub({ role: 'TEACHER' })
+  const gv = await actorWithSub({ role: 'HOMEROOM_TEACHER', fullName: 'GV Một' })
+  const gvB = await actorWithSub({ role: 'HOMEROOM_TEACHER' })
   const A = await createClass(prisma, '10A1', { homeroomTeacherId: gv.user.id })
   const B = await createClass(prisma, '10A2', { homeroomTeacherId: gvB.user.id })
   const lt = await actorWithSub({ classId: A.id, fullName: 'Lò Văn An' })
@@ -59,12 +59,11 @@ async function setup() {
   const gvt = await actorWithSub({ role: 'TEACHER' })
   const ad = await actorWithSub({ role: 'ADMIN' })
   const ht = await actorWithSub({ role: 'PRINCIPAL' })
-  const p101 = await createRoom(prisma, { classId: A.id, name: 'P101' })
-  const p201 = await createRoom(prisma, { classId: B.id, name: 'P201' })
+  const p101 = await makeTarget(prisma, { classId: A.id, name: 'P101' })
+  const p201 = await makeTarget(prisma, { classId: B.id, name: 'P201' })
   const mk = (x: Parameters<typeof createEvaluation>[1] = {}) =>
     createEvaluation(prisma, {
-      tab: 'DORM',
-      roomId: p101.id,
+      targetId: p101.id,
       score: 3,
       scorerId: co.user.id,
       scorerName: 'Cờ Đỏ',
@@ -174,7 +173,7 @@ describe('POST /appeals', () => {
       expect(res.statusCode, who.user.fullName).toBe(403)
       expect(res.json().error.code).toBe('forbidden')
     }
-    const other = await s.mk({ roomId: s.p201.id })
+    const other = await s.mk({ targetId: s.p201.id })
     expect((await post(s.lt, { evaluationId: other.id, reason: 'x' })).statusCode).toBe(403)
   })
 
@@ -336,11 +335,11 @@ describe('dọn ảnh bằng chứng khi dòng bị xóa', () => {
     expect(evidence()).toHaveLength(0)
   })
 
-  it('Admin xóa phòng', async () => {
+  it('Admin xóa dòng điểm', async () => {
     const s = await setup()
     await post(s.lt, { evaluationId: s.e.id, reason: 'x', evidence: jpegBase64() })
     expect(evidence()).toHaveLength(1)
-    expect((await s.ad.api.delete(`/rooms/${s.p101.id}`)).statusCode).toBe(204)
+    expect((await s.ad.api.delete(`/evaluations/${s.e.id}`)).statusCode).toBe(204)
     expect(evidence()).toHaveLength(0)
   })
 })

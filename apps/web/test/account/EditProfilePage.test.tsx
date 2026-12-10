@@ -6,25 +6,10 @@ import { makeMe } from '../fixtures/me'
 import { server } from '../msw'
 import { renderWithProviders } from '../utils/render'
 
-it('HS thường không thấy công tắc Chấm tự động; có khối Thông báo', () => {
+it('không còn công tắc Chấm tự động; có khối Thông báo', () => {
   renderWithProviders(<EditProfilePage />, { me: makeMe() })
   expect(screen.queryByRole('switch', { name: 'Chấm tự động' })).not.toBeInTheDocument()
   expect(screen.getByText('Thông báo trên thiết bị này')).toBeInTheDocument()
-})
-
-it('Cờ đỏ thấy công tắc Chấm tự động, tắt gửi PATCH preferences', async () => {
-  let body: unknown
-  server.use(
-    http.patch('*/api/v1/account/preferences', async ({ request }) => {
-      body = await request.json()
-      return HttpResponse.json(makeMe({ user: { isRedFlag: true, autoScore: false } }))
-    })
-  )
-  const { user } = renderWithProviders(<EditProfilePage />, {
-    me: makeMe({ user: { isRedFlag: true, autoScore: true } })
-  })
-  await user.click(screen.getByRole('switch', { name: 'Chấm tự động' }))
-  await waitFor(() => expect(body).toEqual({ autoScore: false }))
 })
 
 it('Lưu họ tên gửi PATCH và báo thành công', async () => {

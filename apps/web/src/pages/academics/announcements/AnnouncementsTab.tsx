@@ -22,6 +22,7 @@ import {
 import { errorMessage } from '../../../lib/errors'
 import { formatVnDateTime } from '../../../lib/format'
 import { AnnouncementFormModal } from './AnnouncementFormModal'
+import { AttachmentList } from './attachments'
 
 const DEFAULTS = { q: '', scope: '', from: '', to: '', important: '', unread: '' }
 type Filters = typeof DEFAULTS
@@ -87,6 +88,11 @@ export function AnnouncementsTab() {
         <Typography.Text strong={!a.read}>
           {!a.read && <Tag color="blue">Mới</Tag>}
           {a.title}
+          {a.attachments.length > 0 && (
+            <span
+              aria-label={`${a.attachments.length} tệp đính kèm`}
+            >{` 📎 ${a.attachments.length}`}</span>
+          )}
         </Typography.Text>
       )
     },
@@ -200,6 +206,7 @@ export function AnnouncementsTab() {
               {`${viewing.className ? `Lớp ${viewing.className}` : 'Cả trường'} · ${viewing.authorName} · ${formatVnDateTime(viewing.createdAt)}`}
             </Typography.Text>
             <div style={{ whiteSpace: 'pre-wrap' }}>{viewing.body}</div>
+            <AttachmentList items={viewing.attachments} />
           </Space>
         )}
       </Modal>

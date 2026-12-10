@@ -24,40 +24,23 @@ export const IMPORT_KIND_DEFS: Record<ImportKind, ImportKindDef> = {
       col('Email GVCN', false, `${EMAIL_TEACHER} Để trống thì giữ nguyên GVCN hiện tại.`)
     ]
   },
-  departments: {
-    slug: 'to',
+  targets: {
+    slug: 'doi-tuong-cham',
     columns: [
-      col('Tên tổ', true, 'Tối đa 100 ký tự. Nhiều dòng cùng tên tổ là nhiều thành viên.'),
-      col('Email thành viên', false, `${EMAIL_TEACHER} Mỗi giáo viên chỉ thuộc một Tổ.`),
-      col('Tổ trưởng (x)', false, 'Ghi x ở dòng của Tổ trưởng (mỗi Tổ tối đa một người).')
-    ]
-  },
-  members: {
-    slug: 'thanh-vien',
-    columns: [col('Email giáo viên', true, `${EMAIL_TEACHER} Được thêm vào Tổ của bạn.`)]
-  },
-  rooms: {
-    slug: 'phong',
-    columns: [
-      col('Tên phòng', true, 'Tối đa 100 ký tự. Trùng tên phòng đã có thì cập nhật.'),
-      col('Loại', false, '"Kí túc" hoặc "Chức năng". Để trống là Kí túc.'),
+      col('Tên đối tượng', true, 'Tối đa 100 ký tự. Trùng tên đã có trong nội dung thì cập nhật.'),
       col('Lớp phụ trách', false, 'Tên lớp đã có trong hệ thống.'),
-      col('Chấm điểm (x)', false, 'x hoặc Có: có chấm; Không: không chấm. Để trống là có chấm.')
-    ]
-  },
-  areas: {
-    slug: 'khu-vuc',
-    columns: [
-      col('Tên khu vực', true, 'Tối đa 100 ký tự. Trùng tên khu vực đã có thì cập nhật.'),
-      col('Lớp phụ trách', false, 'Tên lớp đã có trong hệ thống.')
+      col('Chấm (x)', false, 'x hoặc Có: có chấm; Không: không chấm. Để trống là có chấm.')
     ]
   },
   criteria: {
     slug: 'tieu-chi',
     columns: [
-      col('Mục chấm', true, '"Kí túc", "Khu vực" hoặc "Lớp học".'),
-      col('Tên tiêu chí', true, 'Tối đa 100 ký tự. Trùng (mục, tên) đã có thì cập nhật điểm.'),
-      col('Điểm tối đa', true, 'Bội số của 0.5, lớn hơn 0 và không quá 100.')
+      col('Tiêu chí', true, 'Tối đa 200 ký tự. Nhiều dòng cùng tên tiêu chí là nhiều mức trừ.'),
+      col('Điểm tối đa', true, 'Bội số của 0,25, lớn hơn 0 và không quá 100.'),
+      col('Mã mức', false, 'Tối đa 10 ký tự, ví dụ V1.'),
+      col('Nội dung vi phạm', false, 'Tối đa 500 ký tự.'),
+      col('Điểm trừ', false, 'Bội số của 0,25, lớn hơn 0 và không quá 100.'),
+      col('Đơn vị', false, 'Ví dụ: lỗi, người. Để trống nếu không có.')
     ]
   },
   redFlags: {
@@ -67,5 +50,17 @@ export const IMPORT_KIND_DEFS: Record<ImportKind, ImportKindDef> = {
   disciplineTeachers: {
     slug: 'gv-ne-nep',
     columns: [col('Email giáo viên', true, EMAIL_TEACHER)]
+  },
+  studentProfiles: {
+    slug: 'ho-so-hoc-sinh',
+    columns: [
+      col('Email học sinh', true, 'Email đăng nhập của học sinh đang hoạt động thuộc lớp đã chọn.'),
+      col('Giới tính (Nam/Nữ)', true, 'Nam hoặc Nữ.'),
+      col('Ngày sinh (dd/mm/yyyy)', true, 'Ví dụ 05/03/2012; tuổi từ 9 đến 22.'),
+      col('Dân tộc', true, 'Một trong 54 dân tộc, ví dụ Kinh, Tày, Dao.'),
+      col('Số CCCD', true, '12 chữ số, không trùng học sinh khác. Nên định dạng ô là Văn bản.'),
+      col('SĐT học sinh', false, '10 chữ số, bắt đầu bằng 0. Có thể để trống.'),
+      col('SĐT phụ huynh', true, '10 chữ số, bắt đầu bằng 0.')
+    ]
   }
 }

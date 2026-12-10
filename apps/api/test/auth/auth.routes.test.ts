@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
 import { loginAs, registerAndLogin } from '../helpers/auth'
-import { createClass, createUser } from '../helpers/factories'
+import { sampleProfile, createClass, createUser } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 
 const H = { 'x-app': 'sotd' }
@@ -32,7 +32,8 @@ describe('auth routes', () => {
         classId: cls.id,
         email: ' An@Truong.VN ',
         password: '123456',
-        acceptPrivacy: true
+        acceptPrivacy: true,
+        profile: sampleProfile()
       }
     })
     expect(res.statusCode).toBe(201)
@@ -95,7 +96,8 @@ describe('auth routes', () => {
         classId: crypto.randomUUID(),
         email: 'a@x.vn',
         password: '123456',
-        acceptPrivacy: true
+        acceptPrivacy: true,
+        profile: sampleProfile()
       }
     })
     expect(bad.statusCode).toBe(400)
@@ -231,7 +233,6 @@ describe('auth routes', () => {
     expect(me.statusCode).toBe(200)
     expect(me.json().capabilities.isAdmin).toBe(true)
     expect(me.json().homeroomClasses).toEqual([])
-    expect(me.json().department).toBeNull()
   })
 
   it('đăng xuất làm phiên mất hiệu lực', async () => {

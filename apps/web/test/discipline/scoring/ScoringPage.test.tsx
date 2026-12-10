@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { act, screen, waitFor } from '@testing-library/react'
-import type { ScoringTargetDto } from '@sotd/shared'
+import type { ScoringCategoryDto, ScoringTargetDto } from '@sotd/shared'
 import { expect, it, vi } from 'vitest'
 import { ScoringPage } from '../../../src/pages/discipline/scoring/ScoringPage'
 import { server } from '../../msw'
@@ -10,55 +10,84 @@ import { setViewport } from '../../utils/viewport'
 
 vi.setConfig({ testTimeout: 60_000 })
 
-const dorm: ScoringTargetDto[] = [
+const cat = (id: string, name: string): ScoringCategoryDto => ({
+  id,
+  name,
+  targetKind: 'CUSTOM',
+  sortOrder: 0,
+  targetCount: 1,
+  criterionCount: 1
+})
+const categories = [cat('c1', 'Nội vụ'), cat('c2', 'Lao động')]
+const noiVu: ScoringTargetDto[] = [
   { id: 'r1', name: 'P101', className: '10A1', todayCount: 0 },
   { id: 'r2', name: 'Hội trường', className: null, todayCount: 3 }
 ]
 const teacher = makeMe({ user: { role: 'TEACHER', isDisciplineTeacher: true } })
 
-function mockTargets(tabs: string[] = []) {
+function mockTargets(ids: string[] = []) {
   server.use(
+    http.get('*/api/v1/scoring/categories', () => HttpResponse.json(categories)),
     http.get('*/api/v1/scoring/targets', ({ request }) => {
-      const tab = new URL(request.url).searchParams.get('tab') ?? ''
-      tabs.push(tab)
+      const id = new URL(request.url).searchParams.get('categoryId') ?? ''
+      ids.push(id)
       return HttpResponse.json(
-        tab === 'DORM' ? dorm : [{ id: 'a1', name: 'Sân trường', className: null, todayCount: 1 }]
+        id === 'c1' ? noiVu : [{ id: 'a1', name: 'Vườn rau 1', className: null, todayCount: 1 }]
       )
     })
   )
 }
 
-it('hiện danh sách đối tượng với số lượt', async () => {
+it('hiện tab theo nội dung chấm và danh sách đối tượng với số lượt', async () => {
   setViewport(1440)
   mockTargets()
   renderWithProviders(<ScoringPage />, { me: teacher, route: '/cham-diem' })
   expect(await screen.findByText('P101')).toBeInTheDocument()
+  expect(screen.getByText('Lao động')).toBeInTheDocument()
   expect(screen.getByText('10A1')).toBeInTheDocument()
   expect(screen.getByText('chưa')).toBeInTheDocument()
   expect(screen.getByText('3 lượt')).toBeInTheDocument()
 })
 
-it('đổi sang Khu vực gọi ?tab=AREA', async () => {
+it('đổi sang nội dung khác gọi ?categoryId và giữ ?tab trên URL', async () => {
   setViewport(1440)
-  const tabs: string[] = []
-  mockTargets(tabs)
-  const { user } = renderWithProviders(<ScoringPage />, { me: teacher, route: '/cham-diem' })
+  const ids: string[] = []
+  mockTargets(ids)
+  const { user, router } = renderWithProviders(<ScoringPage />, {
+    me: teacher,
+    route: '/cham-diem'
+  })
   await screen.findByText('P101')
-  await user.click(screen.getByText('Khu vực'))
-  expect(await screen.findByText('Sân trường')).toBeInTheDocument()
-  expect(tabs).toContain('AREA')
+  await user.click(screen.getByText('Lao động'))
+  expect(await screen.findByText('Vườn rau 1')).toBeInTheDocument()
+  expect(ids).toContain('c2')
+  expect(router.state.location.search).toBe('?tab=c2')
+})
+
+it('?tab=<categoryId> chọn sẵn nội dung', async () => {
+  setViewport(1440)
+  mockTargets()
+  renderWithProviders(<ScoringPage />, { me: teacher, route: '/cham-diem?tab=c2' })
+  expect(await screen.findByText('Vườn rau 1')).toBeInTheDocument()
 })
 
 it('tìm theo tên không dấu lọc tại chỗ', async () => {
   setViewport(1440)
-  const tabs: string[] = []
-  mockTargets(tabs)
+  const ids: string[] = []
+  mockTargets(ids)
   const { user } = renderWithProviders(<ScoringPage />, { me: teacher, route: '/cham-diem' })
   await screen.findByText('P101')
   await user.type(screen.getByLabelText('Tìm theo tên'), 'hoi truong')
   await waitFor(() => expect(screen.queryByText('P101')).not.toBeInTheDocument())
   expect(screen.getByText('Hội trường')).toBeInTheDocument()
-  expect(tabs).toEqual(['DORM'])
+  expect(ids).toEqual(['c1'])
+})
+
+it('chưa có nội dung chấm nào', async () => {
+  setViewport(1440)
+  server.use(http.get('*/api/v1/scoring/categories', () => HttpResponse.json([])))
+  renderWithProviders(<ScoringPage />, { me: teacher, route: '/cham-diem' })
+  expect(await screen.findByText('Chưa có nội dung chấm nào')).toBeInTheDocument()
 })
 
 it('HS thường bị chuyển khỏi /cham-diem', async () => {

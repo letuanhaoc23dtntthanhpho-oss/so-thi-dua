@@ -127,8 +127,7 @@ export function createAppealSubmitService(deps: AppealDeps) {
       ? await prisma.class.findUnique({ where: { id: owner }, select: { name: true } })
       : null
     const className = owned?.name ?? null
-    const holder = row.tab === 'DORM' ? row.room : row.tab === 'AREA' ? row.area : null
-    const targetName = (row.tab === 'CLASS' ? row.class?.name : holder?.name) ?? ''
+    const targetName = row.targetName
     const nn = (await disciplineTeacherIds(prisma)).filter((id) => id !== actor.id)
     await notifier.notify(nn, {
       type: 'appeal_new',

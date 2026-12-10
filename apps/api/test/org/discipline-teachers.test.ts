@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
-import { createClass, createDepartment, createUser } from '../helpers/factories'
+import { createClass, createUser } from '../helpers/factories'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 
@@ -23,12 +23,7 @@ describe('Giáo viên phụ trách nề nếp /admin/discipline-teachers', () =>
 
   it('tìm GV ACTIVE chưa xóa theo tên; flagged=true chỉ GV có cờ', async () => {
     const admin = await createActor(app, prisma, { role: 'PRINCIPAL' })
-    const dep = await createDepartment(prisma, 'Toán')
-    const lan = await createUser(prisma, {
-      role: 'TEACHER',
-      fullName: 'Trần Thị Lan',
-      departmentId: dep.id
-    })
+    const lan = await createUser(prisma, { role: 'TEACHER', fullName: 'Trần Thị Lan' })
     await createUser(prisma, { role: 'STUDENT', fullName: 'Lan Học Sinh' })
     await createUser(prisma, { role: 'TEACHER', fullName: 'Lan Chờ', status: 'PENDING' })
     await createUser(prisma, { role: 'TEACHER', fullName: 'Lan Xóa', deletedAt: new Date() })
@@ -40,7 +35,6 @@ describe('Giáo viên phụ trách nề nếp /admin/discipline-teachers', () =>
         id: lan.id,
         fullName: 'Trần Thị Lan',
         email: lan.email,
-        department: { id: dep.id, name: 'Toán' },
         isDisciplineTeacher: false
       }
     ])
@@ -97,7 +91,7 @@ describe('Giáo viên phụ trách nề nếp /admin/discipline-teachers', () =>
     const cls = await createClass(prisma, '10A1')
     const target = await createUser(prisma, { role: 'TEACHER' })
     const plain = await createActor(app, prisma, { role: 'TEACHER' })
-    const gvcn = await createActor(app, prisma, { role: 'TEACHER' })
+    const gvcn = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     await prisma.class.update({ where: { id: cls.id }, data: { homeroomTeacherId: gvcn.user.id } })
     const disc = await createActor(app, prisma, { role: 'TEACHER', isDisciplineTeacher: true })
     const red = await createActor(app, prisma, { isRedFlag: true })

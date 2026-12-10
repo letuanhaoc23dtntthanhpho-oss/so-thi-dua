@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { NOTE_MAX, base64ImageSchema, weekHistoryQuerySchema } from './scoring'
 import { dateRangeShape, refineDateRange, withPage } from '../table'
-import { ScoringTab } from '../enums'
 
 export const appealCreateSchema = z.object({
   evaluationId: z.string().uuid(),
@@ -12,7 +11,7 @@ export type AppealCreateInput = z.infer<typeof appealCreateSchema>
 
 const appealFilterShape = {
   status: z.enum(['OPEN', 'RESOLVED', 'ALL']).default('OPEN'),
-  tab: z.enum(Object.values(ScoringTab) as [ScoringTab, ...ScoringTab[]]).optional(),
+  categoryId: z.string().uuid().optional(),
   classId: z.string().uuid().optional(),
   ...dateRangeShape,
   q: z.string().trim().max(100).optional(),

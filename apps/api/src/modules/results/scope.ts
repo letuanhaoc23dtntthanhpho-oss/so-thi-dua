@@ -1,28 +1,18 @@
-import type { Prisma, ScoringTab } from '../../generated/prisma/client.js'
+import type { Prisma } from '../../generated/prisma/client.js'
 import { summaryScopeOf } from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
 import type { AuthUser } from '../../plugins/auth'
 
-/** Dòng thuộc lớp theo gán hiện tại: CLASS ⇒ classId; DORM ⇒ room.classId; AREA ⇒ area.classId. */
+/** Dòng thuộc lớp: CLASS ⇒ classId; CUSTOM ⇒ lớp đang phụ trách đối tượng (D-63). */
 export function ownedByClassWhere(classId: string): Prisma.EvaluationWhereInput {
-  return {
-    OR: [
-      { tab: 'CLASS', classId },
-      { tab: 'DORM', room: { classId } },
-      { tab: 'AREA', area: { classId } }
-    ]
-  }
+  return { OR: [{ classId }, { target: { classId } }] }
 }
 
 export function ownerClassIdOf(row: {
-  tab: ScoringTab
   classId: string | null
-  room: { classId: string | null } | null
-  area: { classId: string | null } | null
+  target: { classId: string | null } | null
 }): string | null {
-  if (row.tab === 'CLASS') return row.classId
-  if (row.tab === 'DORM') return row.room?.classId ?? null
-  return row.area?.classId ?? null
+  return row.classId ?? row.target?.classId ?? null
 }
 
 export const forbiddenScope = () =>
@@ -34,7 +24,6 @@ export function scopeOf(actor: AuthUser) {
     isRedFlag: actor.isRedFlag,
     isDisciplineTeacher: actor.isDisciplineTeacher,
     homeroomClassIds: actor.homeroomClassIds,
-    leadDepartmentId: actor.leadDepartmentId,
     monitorClassId: actor.monitorClassId,
     classId: actor.classId
   })

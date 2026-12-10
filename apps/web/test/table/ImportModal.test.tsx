@@ -17,8 +17,8 @@ const xlsx = () => new File(['x'], 'ds.xlsx')
 function setup(preview: ImportPreviewDto) {
   const commits: string[] = []
   server.use(
-    http.post('*/api/v1/import/rooms/preview', () => HttpResponse.json(preview)),
-    http.post('*/api/v1/import/rooms/commit', ({ request }) => {
+    http.post('*/api/v1/import/targets/preview', () => HttpResponse.json(preview)),
+    http.post('*/api/v1/import/targets/commit', ({ request }) => {
       commits.push(new URL(request.url).search)
       return HttpResponse.json({ create: 2, update: 1 })
     })
@@ -28,7 +28,13 @@ function setup(preview: ImportPreviewDto) {
 
 const open = (onDone = vi.fn()) =>
   renderWithProviders(
-    <ImportModal open kind="rooms" title="Nhập Excel phòng" onClose={() => {}} onDone={onDone} />,
+    <ImportModal
+      open
+      kind="targets"
+      title="Nhập Excel đối tượng"
+      onClose={() => {}}
+      onDone={onDone}
+    />,
     { me: admin }
   )
 const pick = (user: ReturnType<typeof open>['user']) =>
@@ -74,7 +80,7 @@ it('sạch: không checkbox, commit acknowledgeWarnings=false', async () => {
 it('lỗi tổng (sai mẫu) hiện Alert, không có nút Nhập', async () => {
   setViewport(1440)
   server.use(
-    http.post('*/api/v1/import/rooms/preview', () =>
+    http.post('*/api/v1/import/targets/preview', () =>
       HttpResponse.json(
         { error: { code: 'invalid_template', message: 'File không đúng mẫu màn Phòng' } },
         { status: 400 }
@@ -85,4 +91,33 @@ it('lỗi tổng (sai mẫu) hiện Alert, không có nút Nhập', async () => 
   await pick(user)
   expect(await screen.findByText('File không đúng mẫu màn Phòng')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Nhập' })).toBeDisabled()
+})
+
+it('truyền query (categoryId) vào preview và commit', async () => {
+  const urls: string[] = []
+  server.use(
+    http.post('*/api/v1/import/targets/preview', ({ request }) => {
+      urls.push(request.url)
+      return HttpResponse.json({ total: 1, create: 1, update: 0, errors: [], warnings: [] })
+    }),
+    http.post('*/api/v1/import/targets/commit', ({ request }) => {
+      urls.push(request.url)
+      return HttpResponse.json({ create: 1, update: 0 })
+    })
+  )
+  const { user } = renderWithProviders(
+    <ImportModal
+      open
+      kind="targets"
+      title="Nhập"
+      query={{ categoryId: 'cat1' }}
+      onClose={() => {}}
+    />,
+    { me: admin }
+  )
+  const input = document.querySelector('input[type=file]') as HTMLInputElement
+  await user.upload(input, new File(['x'], 'a.xlsx'))
+  await user.click(await screen.findByRole('button', { name: 'Nhập' }))
+  await waitFor(() => expect(urls.length).toBe(2))
+  expect(urls.every((u) => u.includes('categoryId=cat1'))).toBe(true)
 })

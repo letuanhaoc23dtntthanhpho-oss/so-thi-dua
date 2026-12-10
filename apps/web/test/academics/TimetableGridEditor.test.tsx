@@ -166,3 +166,15 @@ it('Hủy: hỏi xác nhận khi đã sửa, không hỏi khi chưa sửa', asyn
   await b.user.click(screen.getByRole('button', { name: 'Bỏ thay đổi' }))
   expect(b.onDone).toHaveBeenCalledTimes(1)
 })
+
+it('ô Buổi Sáng gộp rowSpan=5; ô đang sửa phủ kín ô', async () => {
+  const { user } = await setup()
+  const morning = screen.getByRole('cell', { name: 'Sáng' })
+  expect(morning).toHaveAttribute('rowspan', '5')
+  expect(screen.getAllByRole('cell', { name: 'Sáng' })).toHaveLength(1)
+  await user.click(cell('Thứ 6 Sáng tiết 3'))
+  await user.keyboard('x')
+  const input = screen.getByRole('textbox', { name: 'Nội dung ô' })
+  expect(input).toHaveStyle({ position: 'absolute', width: '100%', height: '100%' })
+  expect(cell('Thứ 6 Sáng tiết 3')).toHaveStyle({ position: 'relative' })
+})

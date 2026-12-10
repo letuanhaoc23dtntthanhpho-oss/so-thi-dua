@@ -35,8 +35,8 @@ describe('seed-e2e', () => {
     const cls = await prisma.class.findUniqueOrThrow({ where: { id: lane.classId } })
     expect(cls.homeroomTeacherId).toBe(lane.gvcn.id)
     const ev = await prisma.evaluation.findUniqueOrThrow({ where: { id: lane.appealEvaluationId } })
-    expect(ev.score.toNumber()).toBe(3)
-    expect(ev.maxScore.toNumber()).toBe(5)
+    expect(ev.score.toNumber()).toBe(8)
+    expect(ev.maxScore.toNumber()).toBe(10)
     const leave = await prisma.leaveRequest.findUniqueOrThrow({
       where: { id: lane.offlineLeaveId }
     })
@@ -46,8 +46,6 @@ describe('seed-e2e', () => {
       where: { studentId: lane.longName.id }
     })
     expect(long.reason).toHaveLength(500)
-    const teacher = await prisma.user.findUniqueOrThrow({ where: { id: lane.teacher.id } })
-    expect(teacher.autoScore).toBe(false)
     expect(await loginAs(app, 'admin@e2e.local', 'e2e-matkhau-123')).toContain('sid=')
   })
 })

@@ -2,7 +2,12 @@ import multipart from '@fastify/multipart'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { importCommitQuerySchema, importKindSchema, type ImportKind } from '@sotd/shared'
+import {
+  importCommitQuerySchema,
+  importKindSchema,
+  importPreviewQuerySchema,
+  type ImportKind
+} from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
 import type { PrismaClient } from '../../lib/prisma'
 import { requireActive } from '../../plugins/auth'
@@ -28,10 +33,10 @@ export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync
   const params = z.object({ kind: z.string() })
 
   /** Loại lạ ⇒ 404; sau đó kiểm quyền theo loại (`IMPORT_KIND_CAP`). */
-  const kindOf = (req: FastifyRequest, rawKind: string, needDepartment = true): ImportKind => {
+  const kindOf = (req: FastifyRequest, rawKind: string): ImportKind => {
     const parsed = importKindSchema.safeParse(rawKind)
     if (!parsed.success) throw new HttpError(404, 'not_found', 'Không tìm thấy loại nhập')
-    assertImportAllowed(parsed.data, req.user!, { needDepartment })
+    assertImportAllowed(parsed.data, req.user!)
     return parsed.data
   }
 
@@ -41,7 +46,7 @@ export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync
     const preHandler = [requireActive]
 
     app.get('/import/:kind/template', { schema: { params }, preHandler }, async (req, reply) => {
-      const kind = kindOf(req, req.params.kind, false)
+      const kind = kindOf(req, req.params.kind)
       return reply
         .header('content-type', XLSX_MIME)
         .header(
@@ -51,10 +56,21 @@ export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync
         .send(await buildTemplate(kind))
     })
 
-    app.post('/import/:kind/preview', { schema: { params }, preHandler }, async (req) => {
-      const kind = kindOf(req, req.params.kind)
-      return previewImport(prisma, kind, req.user!, await readUpload(req, kind))
-    })
+    app.post(
+      '/import/:kind/preview',
+      { schema: { params, querystring: importPreviewQuerySchema }, preHandler },
+      async (req) => {
+        const kind = kindOf(req, req.params.kind)
+        return previewImport(
+          prisma,
+          kind,
+          req.user!,
+          await readUpload(req, kind),
+          req.query.categoryId,
+          req.query.classId
+        )
+      }
+    )
 
     app.post(
       '/import/:kind/commit',
@@ -62,7 +78,9 @@ export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync
       async (req) => {
         const kind = kindOf(req, req.params.kind)
         return commitImport(prisma, kind, req.user!, await readUpload(req, kind), {
-          acknowledgeWarnings: req.query.acknowledgeWarnings
+          acknowledgeWarnings: req.query.acknowledgeWarnings,
+          categoryId: req.query.categoryId,
+          classId: req.query.classId
         })
       }
     )

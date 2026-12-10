@@ -4,12 +4,11 @@ import type { ImportCommitDto, ImportKind, ImportPreviewDto } from '@sotd/shared
 import { createTestApp } from '../helpers/app'
 import { resetDb } from '../helpers/db'
 import {
-  createArea,
   createClass,
-  createCriterion,
-  createDepartment,
-  createRoom,
-  createUser
+  createUser,
+  makeCategory,
+  makeCriterion,
+  makeTarget
 } from '../helpers/factories'
 import { createActor } from '../helpers/http'
 import { buildMultipart } from '../helpers/multipart'
@@ -18,13 +17,19 @@ import { buildWorkbook } from '../helpers/xlsx'
 type Rows = (string | null)[][]
 const H: Record<ImportKind, string[]> = {
   classes: ['Tên lớp', 'Email GVCN'],
-  departments: ['Tên tổ', 'Email thành viên', 'Tổ trưởng (x)'],
-  members: ['Email giáo viên'],
-  rooms: ['Tên phòng', 'Loại', 'Lớp phụ trách', 'Chấm điểm (x)'],
-  areas: ['Tên khu vực', 'Lớp phụ trách'],
-  criteria: ['Mục chấm', 'Tên tiêu chí', 'Điểm tối đa'],
+  targets: ['Tên đối tượng', 'Lớp phụ trách', 'Chấm (x)'],
+  criteria: ['Tiêu chí', 'Điểm tối đa', 'Mã mức', 'Nội dung vi phạm', 'Điểm trừ', 'Đơn vị'],
   redFlags: ['Email học sinh'],
-  disciplineTeachers: ['Email giáo viên']
+  disciplineTeachers: ['Email giáo viên'],
+  studentProfiles: [
+    'Email học sinh',
+    'Giới tính (Nam/Nữ)',
+    'Ngày sinh (dd/mm/yyyy)',
+    'Dân tộc',
+    'Số CCCD',
+    'SĐT học sinh',
+    'SĐT phụ huynh'
+  ]
 }
 const file = (kind: ImportKind, rows: Rows) => buildWorkbook({ Sheet1: [H[kind], ...rows] })
 
@@ -39,6 +44,7 @@ describe('nhập Excel theo màn', () => {
     ctx = await createTestApp()
     await resetDb(ctx.prisma)
     const p = ctx.prisma
+    cat = await makeCategory(p, { name: 'Nội vụ' })
     admin = await createActor(ctx.app, p, { role: 'PRINCIPAL' })
     discipline = await createActor(ctx.app, p, { role: 'TEACHER', isDisciplineTeacher: true })
     teacher = await createActor(ctx.app, p, { role: 'TEACHER' })
@@ -48,6 +54,11 @@ describe('nhập Excel theo màn', () => {
     await ctx.app.close()
   })
 
+  let cat: Awaited<ReturnType<typeof makeCategory>>
+  const withCat = (url: string) =>
+    url.includes('/import/') && !url.includes('/template')
+      ? `${url}${url.includes('?') ? '&' : '?'}categoryId=${cat.id}`
+      : url
   const send = async (
     method: 'GET' | 'POST',
     url: string,
@@ -59,12 +70,12 @@ describe('nhập Excel theo màn', () => {
       const mp = buildMultipart('file', opts.filename ?? 'a.xlsx', opts.file)
       return ctx.app.inject({
         method,
-        url: `/api/v1${url}`,
+        url: `/api/v1${withCat(url)}`,
         headers: { ...headers, ...mp.headers },
         payload: mp.payload
       })
     }
-    return ctx.app.inject({ method, url: `/api/v1${url}`, headers })
+    return ctx.app.inject({ method, url: `/api/v1${withCat(url)}`, headers })
   }
   const preview = (kind: ImportKind, b: Buffer, actor?: typeof admin) =>
     send('POST', `/import/${kind}/preview`, { file: b, actor })
@@ -95,13 +106,13 @@ describe('nhập Excel theo màn', () => {
     )
 
     it('tên file theo loại', async () => {
-      const r = await send('GET', '/import/rooms/template')
-      expect(r.headers['content-disposition']).toContain('mau-nhap-phong.xlsx')
+      const r = await send('GET', '/import/targets/template')
+      expect(r.headers['content-disposition']).toContain('mau-nhap-doi-tuong-cham.xlsx')
     })
   })
 
   describe('quyền', () => {
-    it('GV nề nếp: 403 với classes, 200 với rooms', async () => {
+    it('GV nề nếp: 403 với classes, 200 với targets', async () => {
       const f = await file('classes', [['Mới', null]])
       const r = await preview('classes', f, discipline)
       expect(r.statusCode).toBe(403)
@@ -109,9 +120,9 @@ describe('nhập Excel theo màn', () => {
       expect(
         (await send('GET', '/import/classes/template', { actor: discipline })).statusCode
       ).toBe(403)
-      const rf = await file('rooms', [['P1', null, null, null]])
-      expect((await preview('rooms', rf, discipline)).statusCode).toBe(200)
-      expect((await commit('rooms', rf, false, discipline)).statusCode).toBe(200)
+      const rf = await file('targets', [['P1', null, null]])
+      expect((await preview('targets', rf, discipline)).statusCode).toBe(200)
+      expect((await commit('targets', rf, false, discipline)).statusCode).toBe(200)
     })
 
     it('GV thường, HS: 403 mọi loại; chưa đăng nhập 401; loại lạ 404; đường cũ 404', async () => {
@@ -119,9 +130,10 @@ describe('nhập Excel theo màn', () => {
         const f = await file(kind, [['x']])
         for (const a of [teacher, student]) expect((await preview(kind, f, a)).statusCode).toBe(403)
       }
-      const anon = await ctx.app.inject({ method: 'GET', url: '/api/v1/import/rooms/template' })
+      const anon = await ctx.app.inject({ method: 'GET', url: '/api/v1/import/targets/template' })
       expect(anon.statusCode).toBe(401)
       expect((await send('GET', '/import/nope/template')).statusCode).toBe(404)
+      expect((await send('GET', '/import/departments/template')).statusCode).toBe(404)
       expect((await send('GET', '/admin/import/template')).statusCode).toBe(404)
       expect(
         (await send('POST', '/admin/import/preview', { file: await file('classes', []) }))
@@ -132,7 +144,7 @@ describe('nhập Excel theo màn', () => {
 
   describe('file xấu', () => {
     it('không phải xlsx / không có file ⇒ invalid_file', async () => {
-      const txt = await send('POST', '/import/rooms/preview', {
+      const txt = await send('POST', '/import/targets/preview', {
         file: Buffer.from('hello'),
         filename: 'a.txt'
       })
@@ -140,23 +152,26 @@ describe('nhập Excel theo màn', () => {
       expect(txt.json().error.code).toBe('invalid_file')
       const none = await ctx.app.inject({
         method: 'POST',
-        url: '/api/v1/import/rooms/commit',
+        url: '/api/v1/import/targets/commit',
         headers: { cookie: admin.cookie, 'x-app': 'sotd' }
       })
       expect(none.json().error.code).toBe('invalid_file')
     })
 
     it('tiêu đề sai hoặc file mẫu màn khác ⇒ 400 invalid_template', async () => {
-      const wrong = await preview('rooms', await file('areas', [['A', null]]))
+      const wrong = await preview(
+        'targets',
+        await file('criteria', [['A', '5', null, null, null, null]])
+      )
       expect(wrong.statusCode).toBe(400)
       expect(wrong.json().error.code).toBe('invalid_template')
-      expect(wrong.json().error.message).toContain('File không đúng mẫu màn Phòng')
+      expect(wrong.json().error.message).toContain('File không đúng mẫu màn Đối tượng chấm')
       const c = await commit('classes', await buildWorkbook({ S: [['a', 'b']] }))
       expect(c.json().error.code).toBe('invalid_template')
     })
 
     it('> 2 MB ⇒ 413', async () => {
-      const big = await send('POST', '/import/rooms/preview', {
+      const big = await send('POST', '/import/targets/preview', {
         file: Buffer.alloc(2 * 1024 * 1024 + 10, 7)
       })
       expect(big.statusCode).toBe(413)
@@ -173,7 +188,7 @@ describe('nhập Excel theo màn', () => {
   describe('classes', () => {
     let lan: Awaited<ReturnType<typeof createUser>>
     beforeEach(async () => {
-      lan = await createUser(ctx.prisma, { role: 'TEACHER', email: 'lan@x.vn' })
+      lan = await createUser(ctx.prisma, { role: 'HOMEROOM_TEACHER', email: 'lan@x.vn' })
       await createClass(ctx.prisma, '10A1', { homeroomTeacherId: lan.id })
     })
 
@@ -188,7 +203,7 @@ describe('nhập Excel theo màn', () => {
       ])
       expect(d.total).toBe(5)
       expect(msgs(d)).toEqual([
-        '3:Không tìm thấy giáo viên đang hoạt động với email khong@co.vn',
+        '3:Không tìm thấy giáo viên chủ nhiệm đang hoạt động với email khong@co.vn (tài khoản phải có vai trò Giáo viên chủ nhiệm)',
         '6:Trùng với dòng 5',
         '7:Thiếu tên lớp'
       ])
@@ -236,202 +251,130 @@ describe('nhập Excel theo màn', () => {
     })
   })
 
-  describe('departments', () => {
-    let gv: Awaited<ReturnType<typeof createUser>>
-    let gv2: Awaited<ReturnType<typeof createUser>>
-    let gv3: Awaited<ReturnType<typeof createUser>>
-    beforeEach(async () => {
-      const p = ctx.prisma
-      gv = await createUser(p, { role: 'TEACHER', email: 'gv@x.vn', fullName: 'GV A' })
-      const toan = await createDepartment(p, 'Toán')
-      gv2 = await createUser(p, { role: 'TEACHER', email: 'gv2@x.vn', departmentId: toan.id })
-      const hoa = await createDepartment(p, 'Hóa')
-      gv3 = await createUser(p, {
-        role: 'TEACHER',
-        email: 'gv3@x.vn',
-        fullName: 'Trần Văn B',
-        departmentId: hoa.id
-      })
-      await p.department.update({ where: { id: hoa.id }, data: { leaderId: gv3.id } })
-    })
-
-    it('lỗi: nhiều Tổ trưởng, GV ở nhiều Tổ, email sai vai trò, trùng dòng', async () => {
-      await createUser(ctx.prisma, { role: 'STUDENT', email: 'hs@x.vn' })
-      const d = await pv('departments', [
-        ['Toán', 'gv@x.vn', 'x'],
-        ['Toán', 'gv2@x.vn', 'X'],
-        ['Lý', 'gv@x.vn', null],
-        ['Lý', 'hs@x.vn', null],
-        ['Văn', 'gv3@x.vn', null],
-        ['Văn', 'gv3@x.vn', null]
-      ])
-      const m = msgs(d)
-      expect(m).toContain('2:Tổ "Toán" có nhiều hơn một Tổ trưởng')
-      expect(m).toContain('3:Tổ "Toán" có nhiều hơn một Tổ trưởng')
-      expect(m).toContain('2:Giáo viên gv@x.vn xuất hiện ở nhiều Tổ')
-      expect(m).toContain('5:Không tìm thấy giáo viên đang hoạt động với email hs@x.vn')
-      expect(m).toContain('7:Trùng với dòng 6')
-    })
-
-    it('commit: thêm thành viên, đặt trưởng, chuyển Tổ (cảnh báo), idempotent', async () => {
-      const f = await file('departments', [
-        ['Toán', 'gv@x.vn', 'x'],
-        ['Toán', 'gv2@x.vn', null],
-        ['Lý', 'gv3@x.vn', null]
-      ])
-      const d = (await preview('departments', f)).json() as ImportPreviewDto
-      expect(d.errors).toEqual([])
-      expect(d.total).toBe(3)
-      expect(d.warnings).toEqual([
-        { row: 4, message: 'Giáo viên Trần Văn B sẽ chuyển từ Tổ "Hóa" sang Tổ "Lý"' }
-      ])
-      expect((await commit('departments', f)).json().error.code).toBe('import_needs_ack')
-      const r = await commit('departments', f, true)
-      expect(r.statusCode).toBe(200)
-      expect(r.json()).toEqual({ create: 2, update: 1 })
-      const p = ctx.prisma
-      const toan = await p.department.findFirstOrThrow({ where: { name: 'Toán' } })
-      expect(toan.leaderId).toBe(gv.id)
-      const ly = await p.department.findFirstOrThrow({ where: { name: 'Lý' } })
-      expect((await p.user.findUniqueOrThrow({ where: { id: gv3.id } })).departmentId).toBe(ly.id)
-      expect((await p.department.findFirstOrThrow({ where: { name: 'Hóa' } })).leaderId).toBeNull()
-      expect((await p.user.findUniqueOrThrow({ where: { id: gv2.id } })).departmentId).toBe(toan.id)
-      const again = await commit('departments', f, true)
-      expect(again.json()).toEqual({ create: 0, update: 3 })
-      expect(await p.department.count()).toBe(3)
-    })
-
-    it('Tổ không có email: tạo Tổ rỗng', async () => {
-      const r = await commit('departments', await file('departments', [['Sử', null, null]]))
-      expect(r.json()).toEqual({ create: 1, update: 0 })
-      expect(await ctx.prisma.department.count({ where: { name: 'Sử' } })).toBe(1)
-    })
-  })
-
-  describe('members', () => {
-    it('Tổ trưởng chỉ thêm vào Tổ của mình; GV Tổ khác ⇒ lỗi', async () => {
-      const p = ctx.prisma
-      const dept = await createDepartment(p, 'Toán')
-      const other = await createDepartment(p, 'Lý')
-      const lead = await createActor(ctx.app, p, { role: 'TEACHER', departmentId: dept.id })
-      await p.department.update({ where: { id: dept.id }, data: { leaderId: lead.user.id } })
-      await createUser(p, { role: 'TEACHER', email: 'a@x.vn' })
-      await createUser(p, { role: 'TEACHER', email: 'b@x.vn' })
-      await createUser(p, { role: 'TEACHER', email: 'c@x.vn', departmentId: other.id })
-      await createUser(p, { role: 'TEACHER', email: 'd@x.vn', departmentId: dept.id })
-      const f = await file('members', [['a@x.vn'], ['B@x.vn'], ['c@x.vn'], ['d@x.vn'], ['a@x.vn']])
-      const d = (await preview('members', f, lead)).json() as ImportPreviewDto
-      expect(d.total).toBe(5)
-      expect(msgs(d)).toEqual(['4:Giáo viên đang thuộc Tổ "Lý"', '6:Trùng với dòng 2'])
-      const ok = await file('members', [['a@x.vn'], ['b@x.vn'], ['d@x.vn']])
-      const r = await commit('members', ok, false, lead)
-      expect(r.statusCode).toBe(200)
-      expect(r.json()).toEqual({ create: 2, update: 1 })
-      expect(await p.user.count({ where: { departmentId: dept.id } })).toBe(4)
-      expect(await p.user.count({ where: { departmentId: other.id } })).toBe(1)
-    })
-
-    it('Quản trị không có Tổ ⇒ 400 no_department; GV nề nếp ⇒ 403', async () => {
-      const f = await file('members', [['a@x.vn']])
-      const r = await preview('members', f)
-      expect(r.statusCode).toBe(400)
-      expect(r.json().error.code).toBe('no_department')
-      expect((await preview('members', f, discipline)).statusCode).toBe(403)
-    })
-  })
-
-  describe('rooms & areas', () => {
+  describe('targets', () => {
     beforeEach(async () => {
       await createClass(ctx.prisma, '10A1')
-      await createRoom(ctx.prisma, { name: 'P101' })
-      await createArea(ctx.prisma, { name: 'Sân' })
+      await makeTarget(ctx.prisma, { categoryId: cat.id, name: 'P101' })
     })
 
-    it('rooms: lỗi dòng', async () => {
-      const d = await pv('rooms', [
-        ['P101', null, null, null],
-        ['p101', 'Khác', '10A9', 'maybe'],
-        [null, null, null, null],
-        ['P9', null, null, 'Không']
+    it('lỗi dòng: trùng, lớp lạ, cột chấm sai, thiếu tên', async () => {
+      const d = await pv('targets', [
+        ['P101', null, null],
+        ['p101', '10A9', 'maybe'],
+        [null, '10A1', null],
+        ['P9', null, 'Không']
       ])
-      expect(d.total).toBe(3)
+      expect(d.total).toBe(4)
       expect(msgs(d)).toEqual([
         '3:Trùng với dòng 2',
-        '3:Loại phải là "Kí túc" hoặc "Chức năng"',
         '3:Không tìm thấy lớp 10A9',
-        '3:Chấm điểm chỉ nhận "x", "Có", "Không" hoặc để trống'
+        '3:Chấm chỉ nhận "x", "Có", "Không" hoặc để trống',
+        '4:Thiếu tên đối tượng'
       ])
     })
 
-    it('rooms: commit ghi đúng, đếm tạo/cập nhật', async () => {
-      const f = await file('rooms', [
-        ['p101', 'Kí túc', '10a1', 'x'],
-        ['P102', 'Chức năng', null, 'Không']
+    it('commit ghi đúng, đếm tạo/cập nhật, idempotent', async () => {
+      const f = await file('targets', [
+        ['p101', '10a1', 'x'],
+        ['P102', null, 'Không']
       ])
-      const r = await commit('rooms', f)
+      const r = await commit('targets', f)
       expect(r.statusCode).toBe(200)
       expect(r.json()).toEqual({ create: 1, update: 1 })
       const c = await ctx.prisma.class.findFirstOrThrow({ where: { name: '10A1' } })
-      const rooms = await ctx.prisma.room.findMany({ orderBy: { name: 'asc' } })
-      expect(rooms.map((x) => x.name)).toEqual(['P101', 'P102'])
-      expect(rooms[0]).toMatchObject({ kind: 'DORM', scoringEnabled: true, classId: c.id })
-      expect(rooms[1]).toMatchObject({ kind: 'FUNCTIONAL', scoringEnabled: false, classId: null })
+      const rows = await ctx.prisma.scoringTarget.findMany({ orderBy: { name: 'asc' } })
+      expect(rows.map((x) => x.name)).toEqual(['P101', 'P102'])
+      expect(rows[0]).toMatchObject({ scoringEnabled: true, classId: c.id })
+      expect(rows[1]).toMatchObject({ scoringEnabled: false, classId: null, categoryId: cat.id })
+      expect((await commit('targets', f)).json()).toEqual({ create: 0, update: 2 })
+      expect(await ctx.prisma.scoringTarget.count()).toBe(2)
     })
 
-    it('areas: lỗi + commit', async () => {
-      const d = await pv('areas', [
-        ['Sân', '10A9'],
-        ['Vườn', '10A1'],
-        ['vườn', null]
-      ])
-      expect(msgs(d)).toEqual(['2:Không tìm thấy lớp 10A9', '4:Trùng với dòng 3'])
-      const r = await commit(
-        'areas',
-        await file('areas', [
-          ['Sân', '10A1'],
-          ['Vườn', null]
-        ])
-      )
-      expect(r.json()).toEqual({ create: 1, update: 1 })
-      const c = await ctx.prisma.class.findFirstOrThrow({ where: { name: '10A1' } })
-      expect((await ctx.prisma.area.findFirstOrThrow({ where: { name: 'Sân' } })).classId).toBe(
-        c.id
-      )
+    it('nội dung theo lớp ⇒ 400 category_is_class; thiếu categoryId ⇒ 400; lạ ⇒ 404', async () => {
+      const klass = await makeCategory(ctx.prisma, { targetKind: 'CLASS' })
+      const f = await file('targets', [['X', null, null]])
+      const mp = buildMultipart('file', 'a.xlsx', f)
+      const post = (qs: string) =>
+        ctx.app.inject({
+          method: 'POST',
+          url: `/api/v1/import/targets/preview${qs}`,
+          headers: { cookie: admin.cookie, 'x-app': 'sotd', ...mp.headers },
+          payload: mp.payload
+        })
+      expect((await post(`?categoryId=${klass.id}`)).json().error.code).toBe('category_is_class')
+      expect((await post('')).json().error.code).toBe('category_required')
+      expect((await post('?categoryId=00000000-0000-4000-8000-000000000000')).statusCode).toBe(404)
     })
   })
 
   describe('criteria', () => {
-    it('lỗi: mục sai, điểm sai, trùng; tạo/cập nhật', async () => {
-      await createCriterion(ctx.prisma, { tab: 'DORM', name: 'Giường gọn', maxScore: 5 })
-      const bad = 'Điểm tối đa phải là bội số của 0.5, trong (0, 100]'
+    it('lỗi: điểm sai, mức thiếu, trùng mã, điểm tối đa lệch', async () => {
+      await makeCriterion(ctx.prisma, { categoryId: cat.id, name: 'Vệ sinh', maxScore: 5 })
       const d = await pv('criteria', [
-        ['Kí túc', 'giường gọn', '7'],
-        ['Khác', 'A', '5'],
-        ['Khu vực', 'B', '0.3'],
-        ['Lớp học', 'C', 'abc'],
-        ['Lớp học', 'D', '101'],
-        ['Khu vực', 'E', null],
-        ['kí túc', 'GIƯỜNG GỌN', '3']
+        ['A', '0.3', null, null, null, null],
+        ['B', 'abc', null, null, null, null],
+        ['C', '101', null, null, null, null],
+        ['D', null, null, null, null, null],
+        ['E', '10', 'V1', null, '1', null],
+        ['F', '10', 'V1', 'Lỗi 1', '0.3', null],
+        ['F', '10', 'V1', 'Lỗi 2', '1', null],
+        ['F', '9', 'V2', 'Lỗi 3', '1', 'lỗi']
       ])
       expect(msgs(d)).toEqual([
-        '3:Mục chấm phải là "Kí túc", "Khu vực" hoặc "Lớp học"',
-        `4:${bad}`,
-        `5:${bad}`,
-        `6:${bad}`,
-        '7:Thiếu điểm tối đa',
-        '8:Trùng với dòng 2'
+        '2:Điểm tối đa phải là bội số của 0,25, lớn hơn 0 và không quá 100',
+        '3:Điểm tối đa phải là bội số của 0,25, lớn hơn 0 và không quá 100',
+        '4:Điểm tối đa phải là bội số của 0,25, lớn hơn 0 và không quá 100',
+        '5:Thiếu điểm tối đa',
+        '6:Thiếu nội dung vi phạm',
+        '7:Điểm trừ phải là bội số của 0,25, lớn hơn 0 và không quá 100',
+        '8:Trùng với dòng 7',
+        '9:Điểm tối đa khác với các dòng cùng tiêu chí'
       ])
+    })
+
+    it('gộp các dòng cùng tiêu chí thành các mức; tiêu chí có sẵn ⇒ thay toàn bộ mức', async () => {
+      const old = await makeCriterion(ctx.prisma, {
+        categoryId: cat.id,
+        name: 'Vệ sinh',
+        maxScore: 5,
+        levels: [{ points: 2 }, { points: 3 }]
+      })
+      const f = await file('criteria', [
+        ['VỆ SINH', '10', 'V1', 'Rác trong phòng', '0,25', 'lỗi'],
+        ['vệ sinh', '10', 'V2', 'Không đổ rác', '1', null],
+        ['Giờ giấc', '10', null, null, null, null]
+      ])
+      const r = await commit('criteria', f)
+      expect(r.statusCode).toBe(200)
+      expect(r.json()).toEqual({ create: 1, update: 1 })
+      const c = await ctx.prisma.criterion.findUniqueOrThrow({
+        where: { id: old.id },
+        include: { levels: { orderBy: { sortOrder: 'asc' } } }
+      })
+      expect(c.maxScore.toNumber()).toBe(10)
+      expect(c.levels.map((l) => [l.code, l.points.toNumber(), l.unit])).toEqual([
+        ['V1', 0.25, 'lỗi'],
+        ['V2', 1, null]
+      ])
+      const g = await ctx.prisma.criterion.findFirstOrThrow({
+        where: { name: 'Giờ giấc' },
+        include: { levels: true }
+      })
+      expect(g.levels).toHaveLength(0)
+      expect(g.sortOrder).toBeGreaterThan(c.sortOrder)
+      expect(await ctx.prisma.deductionLevel.count()).toBe(2)
+    })
+
+    it('có lỗi ⇒ 400 import_has_errors, DB không đổi', async () => {
       const r = await commit(
         'criteria',
         await file('criteria', [
-          ['Kí túc', 'GIƯỜNG GỌN', '7,5'],
-          ['Khu vực', 'Rác', '2']
+          ['OK', '5', null, null, null, null],
+          ['Sai', 'x', null, null, null, null]
         ])
       )
-      expect(r.json()).toEqual({ create: 1, update: 1 })
-      const g = await ctx.prisma.criterion.findFirstOrThrow({ where: { name: 'Giường gọn' } })
-      expect(g.maxScore.toNumber()).toBe(7.5)
-      expect(await ctx.prisma.criterion.count()).toBe(2)
+      expect(r.json().error.code).toBe('import_has_errors')
+      expect(await ctx.prisma.criterion.count()).toBe(0)
     })
   })
 

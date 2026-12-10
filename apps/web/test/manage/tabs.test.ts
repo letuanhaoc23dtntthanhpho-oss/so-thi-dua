@@ -9,20 +9,20 @@ const labels = (i: Partial<CapabilityInput>) =>
       isRedFlag: false,
       isDisciplineTeacher: false,
       homeroomClassIds: [],
-      leadDepartmentId: null,
       monitorClassId: null,
       ...i
     })
   ).map((t) => t.label)
 
-it('Admin', () => expect(labels({ role: 'ADMIN' })).toEqual(['Duyệt', 'Tổ', 'Tài khoản']))
-it('Phó hiệu trưởng như Admin', () => expect(labels({ role: 'VICE_PRINCIPAL' })).toHaveLength(3))
-it('GVCN', () => expect(labels({ homeroomClassIds: ['c1'] })).toEqual(['Chờ duyệt']))
-it('Tổ trưởng', () => expect(labels({ leadDepartmentId: 'd1' })).toEqual(['Tổ của tôi']))
-it('GVCN kiêm Tổ trưởng', () =>
-  expect(labels({ homeroomClassIds: ['c1'], leadDepartmentId: 'd1' })).toEqual([
-    'Chờ duyệt',
-    'Tổ của tôi'
+it('Admin: đúng 2 tab', () =>
+  expect(labels({ role: 'ADMIN' })).toEqual(['Duyệt tài khoản', 'Danh sách tài khoản']))
+it('Phó hiệu trưởng và Hiệu trưởng như Admin', () => {
+  expect(labels({ role: 'VICE_PRINCIPAL' })).toHaveLength(2)
+  expect(labels({ role: 'PRINCIPAL' })).toHaveLength(2)
+})
+it('GVCN chỉ có tab duyệt', () =>
+  expect(labels({ role: 'HOMEROOM_TEACHER', homeroomClassIds: ['c1'] })).toEqual([
+    'Duyệt tài khoản'
   ]))
 it('GV thường và HS không có tab', () => {
   expect(labels({})).toEqual([])

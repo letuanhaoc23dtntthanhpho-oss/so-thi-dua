@@ -5,7 +5,7 @@ import { vnMonthsBackCutoff } from '../time'
 
 export const ANNOUNCEMENT_RETENTION_MONTHS = 3
 
-/** Mốc xóa Thông báo: 00:00 VN của cùng ngày lịch lùi 3 tháng (D-68). */
+/** Mốc xóa Thông báo: 00:00 VN của cùng ngày lịch lùi 3 tháng. */
 export function announcementRetentionCutoff(now: Date): Date {
   return vnMonthsBackCutoff(now, ANNOUNCEMENT_RETENTION_MONTHS)
 }
@@ -58,3 +58,32 @@ export const announcementListQuerySchema = refineDateRange(withPage(announcement
 export const announcementExportQuerySchema = refineDateRange(z.object(announcementFilterShape))
 export type AnnouncementExportQuery = z.infer<typeof announcementExportQuerySchema>
 export type AnnouncementListQuery = z.infer<typeof announcementListQuerySchema>
+
+/** Tệp đính kèm Thông báo (D-109). */
+export const ANNOUNCEMENT_MAX_FILES = 5
+export const ANNOUNCEMENT_FILE_MAX_BYTES = 10 * 1024 * 1024
+export const ANNOUNCEMENT_FILE_EXTENSIONS = [
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'jpg',
+  'jpeg',
+  'png'
+] as const
+
+/** Đuôi file (chữ thường, không dấu chấm) nếu thuộc danh sách cho phép, ngược lại `null`. */
+export function announcementFileExt(fileName: string): string | null {
+  const dot = fileName.lastIndexOf('.')
+  if (dot < 0) return null
+  const ext = fileName.slice(dot + 1).toLowerCase()
+  return (ANNOUNCEMENT_FILE_EXTENSIONS as readonly string[]).includes(ext) ? ext : null
+}
+
+/** Ảnh/PDF xem trước được trong trình duyệt. */
+export function isAnnouncementPreviewable(mimeType: string): boolean {
+  return mimeType === 'application/pdf' || mimeType === 'image/jpeg' || mimeType === 'image/png'
+}

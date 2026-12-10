@@ -58,6 +58,11 @@ export class InMemoryStorage implements ObjectStorage {
     return n
   }
 
+  async list(prefix: string): Promise<string[]> {
+    this.check(prefix)
+    return this.keys().filter((k) => k.startsWith(prefix + '/'))
+  }
+
   async open(key: string): Promise<StoredObject | null> {
     if (!isSafeKey(key)) return null
     const data = this.files.get(key)

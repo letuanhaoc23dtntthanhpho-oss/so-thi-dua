@@ -1,7 +1,7 @@
-import { Alert, Form, Select } from 'antd'
-import { dayKeyText, type ClassReportRowDto } from '@sotd/shared'
-import { Tag } from 'antd'
-import { useReportWeeks, useWeeklyReport } from '../../../api/reports'
+import { Alert, Form, Select, Tag, Typography } from 'antd'
+import { dayKeyText, type WeeklyRankingDto } from '@sotd/shared'
+import { useReportWeeks, useWeeklyRanking } from '../../../api/reports'
+import { AnimatedNumber, StaggerRows } from '../../../components/motion'
 import { QueryErrorResult } from '../../../components/QueryState'
 import {
   DataTable,
@@ -19,21 +19,55 @@ interface RankFilters extends FilterValues {
 const DEFAULTS: RankFilters = { tuan: '' }
 const RANK_COLORS: Record<number, string> = { 1: 'gold', 2: 'default', 3: 'orange' }
 
-const columns: DataColumn<ClassReportRowDto>[] = [
-  {
-    title: 'Hạng',
-    key: 'rank',
-    render: (_v, r) => (r.rank <= 3 ? <Tag color={RANK_COLORS[r.rank]}>{r.rank}</Tag> : r.rank)
-  },
-  { title: 'Lớp', dataIndex: 'className', key: 'className' },
-  { title: 'GVCN', key: 'teacher', render: (_v, r) => r.homeroomTeacherName ?? '—' },
-  { title: 'Lớp học', dataIndex: 'classScore', key: 'classScore' },
-  { title: 'Khu vực', dataIndex: 'areaScore', key: 'areaScore' },
-  { title: 'Kí túc', dataIndex: 'dormScore', key: 'dormScore' },
-  { title: 'Tổng điểm', key: 'total', render: (_v, r) => <strong>{r.total}</strong> }
-]
+type Group = WeeklyRankingDto['groups'][number]
+type RankRow = Group['rows'][number]
 
-/** Xếp hạng tuần toàn trường (D-80). */
+function GroupTable({
+  group,
+  categories
+}: {
+  group: Group
+  categories: WeeklyRankingDto['categories']
+}) {
+  const columns: DataColumn<RankRow>[] = [
+    {
+      title: 'Hạng',
+      key: 'rank',
+      render: (_v, r) => (r.rank <= 3 ? <Tag color={RANK_COLORS[r.rank]}>{r.rank}</Tag> : r.rank)
+    },
+    { title: 'Lớp', dataIndex: 'className', key: 'className' },
+    ...categories.map((c): DataColumn<RankRow> => ({
+      title: c.name,
+      key: c.id,
+      render: (_v, r) => <AnimatedNumber value={r.deductions[c.id] ?? 0} />
+    })),
+    {
+      title: 'Tổng trừ',
+      key: 'total',
+      render: (_v, r) => (
+        <strong>
+          <AnimatedNumber value={r.total} />
+        </strong>
+      )
+    }
+  ]
+  return (
+    <section aria-label={group.label} style={{ marginBottom: 16 }}>
+      <Typography.Title level={5}>{group.label}</Typography.Title>
+      <DataTable<RankRow>
+        rows={group.rows}
+        rowKey={(r) => r.classId}
+        columns={columns}
+        page={1}
+        pageSize={200}
+        onPageChange={() => undefined}
+        cardTitle={(r) => `${r.rank}. ${r.className}`}
+      />
+    </section>
+  )
+}
+
+/** Xếp hạng tuần theo tổng điểm trừ, tách THCS / THPT / Khác (D-96). */
 export function RankingTab() {
   const state = useTableState<RankFilters>(DEFAULTS)
   const weeksQ = useReportWeeks()
@@ -44,11 +78,13 @@ export function RankingTab() {
       ? (wanted as string)
       : weeks.defaultWeek
     : null
-  const q = useWeeklyReport(week)
+  const q = useWeeklyRanking(week)
 
   if (weeksQ.isError) {
     return <QueryErrorResult error={weeksQ.error} onRetry={() => void weeksQ.refetch()} />
   }
+
+  const groups = q.data?.groups ?? []
 
   return (
     <div>
@@ -76,33 +112,37 @@ export function RankingTab() {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message={`Hệ thống chỉ giữ điểm từ ngày ${dayKeyText(weeks.keptFrom)}. Hãy Xuất Excel nếu cần lưu lâu dài.`}
-        />
-      )}
-      {q.data && q.data.openAppeals > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={`Còn ${q.data.openAppeals} đề nghị xem lại đang chờ xử lý — điểm tuần này có thể còn thay đổi.`}
+          title={`Hệ thống chỉ giữ điểm từ ngày ${dayKeyText(weeks.keptFrom)}. Hãy Xuất Excel nếu cần lưu lâu dài.`}
         />
       )}
       <ResultPanel
         exportHref={week ? exportUrl('/reports/weekly/export', { weekStart: week }) : undefined}
       >
-        <DataTable<ClassReportRowDto>
-          rows={q.data?.rows ?? []}
-          rowKey={(r) => r.classId}
-          columns={columns}
-          loading={weeksQ.isLoading || q.isLoading}
-          error={q.error}
-          onRetry={() => void q.refetch()}
-          emptyText="Tuần này chưa có điểm để xếp hạng"
-          page={state.page}
-          pageSize={state.pageSize}
-          onPageChange={state.setPage}
-          cardTitle={(r) => `${r.rank}. ${r.className}`}
-        />
+        {q.error ? (
+          <QueryErrorResult error={q.error} onRetry={() => void q.refetch()} />
+        ) : q.isLoading || weeksQ.isLoading ? (
+          <DataTable<RankRow>
+            rows={[]}
+            rowKey={(r) => r.classId}
+            columns={[]}
+            loading
+            page={1}
+            pageSize={200}
+            onPageChange={() => undefined}
+          />
+        ) : groups.length === 0 ? (
+          <Typography.Text type="secondary">Tuần này chưa có lớp để xếp hạng</Typography.Text>
+        ) : (
+          <StaggerRows
+            deps={[week, q.data]}
+            selector=".ant-table-tbody > tr.ant-table-row"
+            skipFirst={false}
+          >
+            {groups.map((g) => (
+              <GroupTable key={g.key} group={g} categories={q.data?.categories ?? []} />
+            ))}
+          </StaggerRows>
+        )}
       </ResultPanel>
     </div>
   )

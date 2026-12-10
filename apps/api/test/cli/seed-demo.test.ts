@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { leaveState } from '@sotd/shared'
+﻿import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ETHNICITIES, leaveState } from '@sotd/shared'
 import { assertDemoAllowed, seedDemo } from '../../src/cli/seed-demo'
 import { createTestApp } from '../helpers/app'
 import { loginAs } from '../helpers/auth'
@@ -20,9 +20,18 @@ describe('seed-demo', () => {
   it('tạo đủ dữ liệu, thỏa mọi ràng buộc, tất định và không chạy lần 2', async () => {
     const { prisma, app } = ctx
     const s = await seedDemo(prisma, { password: 'demo123', now })
-    expect(s.classes).toBe(8)
-    expect(s.users).toBe(12 + 96 + 4 + 3)
-    expect(await prisma.user.count()).toBe(115)
+    expect(s.classes).toBe(7)
+    expect(s.students).toBe(74)
+    expect(s.profiles).toBe(74)
+    expect(s.teachers).toBe(10)
+    expect(s.homeroomTeachers).toBe(7)
+    expect(s.users).toBe(10 + 4 + 70 + 4)
+    expect(await prisma.user.count()).toBe(88)
+    expect(await prisma.user.count({ where: { role: 'HOMEROOM_TEACHER' } })).toBe(7)
+    expect(await prisma.user.count({ where: { role: 'TEACHER' } })).toBe(3)
+    expect(await prisma.scoringTarget.count({ where: { category: { name: 'Lao động' } } })).toBe(3)
+    expect(await prisma.timetableSlot.count()).toBe(s.timetableSlots)
+    expect(await prisma.scoringBatch.count()).toBe(s.batches)
     const users = await prisma.user.findMany({ orderBy: { email: 'asc' } })
     expect(users.every((u) => u.email.endsWith('@demo.local'))).toBe(true)
 
@@ -35,7 +44,13 @@ describe('seed-demo', () => {
     expect(evals.every((e) => e.createdAt <= now)).toBe(true)
     expect(evals.some((e) => e.createdAt >= new Date('2026-12-06T17:00:00Z'))).toBe(true)
     expect(evals.some((e) => e.createdAt < new Date('2026-12-06T17:00:00Z'))).toBe(true)
-    expect(evals.every((e) => e.createdAt >= new Date('2026-11-29T17:00:00Z'))).toBe(true)
+    expect(evals.every((e) => e.createdAt >= new Date('2026-11-22T17:00:00Z'))).toBe(true)
+    expect(evals.some((e) => e.createdAt < new Date('2026-11-29T17:00:00Z'))).toBe(true)
+
+    const cats = await prisma.scoringCategory.findMany({ orderBy: { sortOrder: 'asc' } })
+    expect(cats.map((c) => c.name)).toEqual(['Nội vụ', 'Vệ sinh khu vực', 'Nền nếp', 'Lao động'])
+    expect(evals.some((e) => e.deduction.toNumber() > 0)).toBe(true)
+    expect(evals.some((e) => e.source === 'REMINDER')).toBe(true)
 
     const leaves = await prisma.leaveRequest.findMany()
     const states = new Set(leaves.map((l) => leaveState(l, now)))
@@ -45,14 +60,14 @@ describe('seed-demo', () => {
     expect(leaves.some((l) => l.isAdHoc && !l.acknowledgedAt)).toBe(true)
 
     const open = await prisma.appeal.findMany({ where: { status: 'OPEN' } })
-    expect(open).toHaveLength(3)
+    expect(open).toHaveLength(2)
     expect(open.filter((a) => now.getTime() - a.createdAt.getTime() > 48 * 3_600_000)).toHaveLength(
       1
     )
-    expect(await prisma.appeal.count()).toBe(5)
+    expect(await prisma.appeal.count()).toBe(4)
     // Chỉ Cờ đỏ và GV nề nếp chấm điểm / xử lý xem lại (D-78)
     const discipline = await prisma.user.findMany({ where: { isDisciplineTeacher: true } })
-    expect(discipline.map((u) => u.email).sort()).toEqual(['gv11@demo.local', 'gv12@demo.local'])
+    expect(discipline.map((u) => u.email).sort()).toEqual(['gv08@demo.local', 'gv09@demo.local'])
     const allowed = new Set([
       ...discipline.map((u) => u.id),
       ...users.filter((u) => u.isRedFlag).map((u) => u.id)
@@ -62,7 +77,48 @@ describe('seed-demo', () => {
     expect(resolved).toHaveLength(2)
     const disciplineIds = new Set(discipline.map((u) => u.id))
     expect(resolved.every((a) => a.resolvedById && disciplineIds.has(a.resolvedById))).toBe(true)
-    expect(s.announcements).toBe(3)
+    expect(s.announcements).toBe(5)
+
+    // Thời khóa biểu: đủ T2–T6 sáng 5 tiết, GV không trùng tiết, 1 GVCN/lớp khác nhau
+    const slots = await prisma.timetableSlot.findMany()
+    const busy = new Set<string>()
+    for (const t of slots) {
+      const k = [t.teacherId, t.dayOfWeek, t.session, t.period].join('|')
+      expect(busy.has(k)).toBe(false)
+      busy.add(k)
+    }
+    expect(slots.filter((t) => t.session === 'MORNING')).toHaveLength(7 * 6 * 5)
+    const classesAll = await prisma.class.findMany()
+    expect(new Set(classesAll.map((c) => c.homeroomTeacherId)).size).toBe(7)
+    const hrs = await prisma.user.findMany({
+      where: { id: { in: classesAll.map((c) => c.homeroomTeacherId as string) } }
+    })
+    expect(hrs.every((u) => u.role === 'HOMEROOM_TEACHER')).toBe(true)
+    const teachingSlots = await prisma.timetableSlot.groupBy({ by: ['teacherId'] })
+    expect(teachingSlots).toHaveLength(10)
+    expect(slots.filter((t) => t.session === 'AFTERNOON').length).toBeGreaterThan(0)
+
+    // Hồ sơ: mọi HS (kể cả chờ duyệt/bị từ chối) có hồ sơ; CCCD duy nhất, đúng quy ước
+    const profiles = await prisma.studentProfile.findMany({ include: { user: true } })
+    expect(profiles).toHaveLength(74)
+    expect(new Set(profiles.map((p) => p.nationalId)).size).toBe(74)
+    expect(await prisma.user.count({ where: { role: 'STUDENT', studentProfile: null } })).toBe(0)
+    for (const p of profiles) {
+      expect(p.nationalId).toMatch(/^022[23]\d{8}$/)
+      expect(p.nationalId[3]).toBe(p.gender === 'MALE' ? '2' : '3')
+      expect(p.nationalId.slice(4, 6)).toBe(String(p.dateOfBirth.getUTCFullYear()).slice(2))
+      expect(ETHNICITIES).toContain(p.ethnicity)
+      expect(p.parentPhone).toMatch(/^0[39]\d{8}$/)
+    }
+    expect(profiles.some((p) => p.ethnicity === 'Dao')).toBe(true)
+    expect(profiles.some((p) => p.phone === null)).toBe(true)
+    const dao = profiles.find((p) => /^(Bàn|Tẩn|Triệu|Lý) /.test(p.user.fullName))
+    if (dao) expect(dao.ethnicity).toBe('Dao')
+    const nowYear = now.getUTCFullYear()
+    const p12 = profiles.find((p) => p.user.email === 'hs.12a1.03@demo.local')
+    expect(nowYear - (p12?.dateOfBirth.getUTCFullYear() ?? 0)).toBeGreaterThanOrEqual(17)
+    expect(await prisma.leaveRequest.count({ where: { status: 'REJECTED' } })).toBeGreaterThan(0)
+    expect(await prisma.leaveRequest.count({ where: { status: 'CANCELLED' } })).toBeGreaterThan(0)
 
     await expect(seedDemo(prisma, { password: 'demo123', now })).rejects.toThrow('demo_exists')
 
@@ -78,8 +134,30 @@ describe('seed-demo', () => {
 
   it('bị chặn khi NODE_ENV=production', () => {
     expect(() => assertDemoAllowed({ NODE_ENV: 'production' })).toThrow(
-      'Không tạo dữ liệu mẫu trên máy chủ thật (NODE_ENV=production)'
+      'Không tạo dữ liệu mẫu trên máy chủ thật'
     )
     expect(() => assertDemoAllowed({ NODE_ENV: 'development' })).not.toThrow()
+  })
+
+  it('cho phép ở production khi ALLOW_DEMO_IN_PRODUCTION=true', () => {
+    expect(() =>
+      assertDemoAllowed({ NODE_ENV: 'production', ALLOW_DEMO_IN_PRODUCTION: true })
+    ).not.toThrow()
+    expect(() =>
+      assertDemoAllowed({ NODE_ENV: 'production', ALLOW_DEMO_IN_PRODUCTION: false })
+    ).toThrow('Không tạo dữ liệu mẫu trên máy chủ thật')
+  })
+
+  it('env schema đọc ALLOW_DEMO_IN_PRODUCTION', async () => {
+    const { loadEnv } = await import('../../src/config/env')
+    const base = {
+      DATABASE_URL: 'postgresql://x',
+      OTP_SECRET: 'x'.repeat(20),
+      FILE_URL_SECRET: 'y'.repeat(40)
+    }
+    expect(loadEnv(base).ALLOW_DEMO_IN_PRODUCTION).toBe(false)
+    expect(loadEnv({ ...base, ALLOW_DEMO_IN_PRODUCTION: 'true' }).ALLOW_DEMO_IN_PRODUCTION).toBe(
+      true
+    )
   })
 })

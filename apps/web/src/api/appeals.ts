@@ -10,7 +10,7 @@ import { apiFetch } from './client'
 import { SCORING_KEY } from './scoring'
 
 export const APPEALS_KEY = ['appeals'] as const
-// Cùng giá trị với RESULTS_KEY của trang Kết quả; khai báo cục bộ để tránh phụ thuộc chéo giữa hai module.
+// Cùng giá trị với RESULTS_KEY của kết quả chấm điểm.
 const RESULTS_KEY_COMPAT = ['results'] as const
 
 /** Bảng Xem lại phân trang phía server (`params` từ `useTableState`). */

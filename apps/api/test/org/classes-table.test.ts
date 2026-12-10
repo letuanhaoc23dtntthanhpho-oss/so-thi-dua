@@ -24,7 +24,7 @@ const names = (r: { json(): { items: { name: string }[] } }) => r.json().items.m
 
 async function seed() {
   const admin = await createActor(app, prisma, { role: 'PRINCIPAL' })
-  const hoa = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Cô Hoa' })
+  const hoa = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER', fullName: 'Cô Hoa' })
   const c6 = await createClass(prisma, '6A')
   const a1 = await createClass(prisma, '10A1', { homeroomTeacherId: hoa.user.id })
   await createClass(prisma, '10A2')

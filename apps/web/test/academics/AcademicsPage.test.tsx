@@ -38,28 +38,28 @@ it('Bảo vệ không gọi GET /announcements', async () => {
   expect(announcementGets).toBe(0)
 })
 
-it('HS vào /hoc-vu ⇒ /hoc-vu/lich', async () => {
+it('HS vào /hoc-vu ⇒ /hoc-vu/thoi-khoa-bieu', async () => {
   const { router } = renderWithProviders(<AcademicsPage />, { me: makeMe(), route: '/hoc-vu' })
   await screen.findByRole('tablist')
-  expect(router.state.location.pathname).toBe('/hoc-vu/lich')
+  expect(router.state.location.pathname).toBe('/hoc-vu/thoi-khoa-bieu')
 })
 
 it('Bảo vệ ⇒ /hoc-vu/ra-ngoai, không có thanh tab', async () => {
   const { router } = renderWithProviders(<AcademicsPage />, {
     me: makeMe({ user: { role: 'GUARD', classId: null, className: null } }),
-    route: '/hoc-vu/lich'
+    route: '/hoc-vu/thoi-khoa-bieu'
   })
   await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/ra-ngoai'))
   expect(screen.queryByRole('tablist')).toBeNull()
   expect(screen.queryByRole('group', { name: 'Mục Học vụ' })).toBeNull()
 })
 
-it('GV vào tab không được phép ⇒ /hoc-vu/lich', async () => {
+it('GV vào tab không được phép ⇒ /hoc-vu/thoi-khoa-bieu', async () => {
   const { router } = renderWithProviders(<AcademicsPage />, {
     me: makeMe({ user: { role: 'TEACHER', classId: null, className: null } }),
     route: '/hoc-vu/ra-ngoai'
   })
-  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/lich'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/thoi-khoa-bieu'))
 })
 
 it('màn hẹp: Segmented, không có tablist', async () => {
@@ -72,4 +72,12 @@ it('màn hẹp: Segmented, không có tablist', async () => {
 it('màn rộng: tablist 3 tab', async () => {
   renderWithProviders(<AcademicsPage />, { me: makeMe(), route: '/hoc-vu' })
   expect(await screen.findAllByRole('tab')).toHaveLength(3)
+})
+
+it('đường dẫn cũ /hoc-vu/lich ⇒ /hoc-vu/thoi-khoa-bieu', async () => {
+  const { router } = renderWithProviders(<AcademicsPage />, {
+    me: makeMe(),
+    route: '/hoc-vu/lich'
+  })
+  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/thoi-khoa-bieu'))
 })

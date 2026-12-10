@@ -22,7 +22,7 @@ it('bấm Tài khoản: thấy họ tên, vai trò · lớp, 5 mục và link qu
   ]) {
     expect(screen.getByText(name)).toBeInTheDocument()
   }
-  expect(screen.getByRole('link', { name: 'Quyền riêng tư & AI' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Quyền riêng tư' })).toHaveAttribute(
     'href',
     '/quyen-rieng-tu'
   )
@@ -32,13 +32,13 @@ it('bấm Tài khoản: thấy họ tên, vai trò · lớp, 5 mục và link qu
   )
 })
 
-it('GV có Tổ: dòng phụ hiện Tổ', async () => {
+it('GV: dòng phụ chỉ hiện vai trò', async () => {
   setViewport(1440)
   const { user } = renderWithProviders(<UserMenu />, {
-    me: makeMe({ user: { role: 'TEACHER' }, department: { id: 'd1', name: 'Toán' } })
+    me: makeMe({ user: { role: 'TEACHER' } })
   })
   await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
-  expect(await screen.findByText('Giáo viên · Tổ Toán')).toBeInTheDocument()
+  expect(await screen.findByText('Giáo viên')).toBeInTheDocument()
 })
 
 it('Đăng xuất gọi /auth/logout', async () => {

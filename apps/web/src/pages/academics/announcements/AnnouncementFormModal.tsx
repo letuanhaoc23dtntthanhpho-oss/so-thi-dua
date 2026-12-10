@@ -1,14 +1,24 @@
-﻿import { App, Form, Input, Radio, Select, Switch } from 'antd'
+﻿import { useEffect, useState } from 'react'
+import { App, Form, Input, Radio, Select, Switch } from 'antd'
+import type { UploadFile } from 'antd'
 import {
   ANNOUNCEMENT_RETENTION_MONTHS,
   PRIORITY_LABEL,
+  type AnnouncementAttachmentDto,
   type AnnouncementDto,
   type Priority
 } from '@sotd/shared'
 import { useAuth } from '../../../auth/AuthProvider'
-import { useCreateAnnouncement, useUpdateAnnouncement } from '../../../api/announcements'
+import {
+  useCreateAnnouncement,
+  useDeleteAnnouncementAttachment,
+  useUpdateAnnouncement,
+  useUploadAnnouncementAttachment
+} from '../../../api/announcements'
 import { useClasses } from '../../../api/classes'
 import { FormModal } from '../../../components/table'
+import { errorMessage } from '../../../lib/errors'
+import { AttachmentList, FilesField } from './attachments'
 
 export interface AnnouncementFormModalProps {
   open: boolean
@@ -23,6 +33,7 @@ interface Values {
   classId?: string
   priority: Priority
   pinned: boolean
+  files?: UploadFile[]
 }
 
 const required = (message: string) => [{ required: true, whitespace: true, message }]
@@ -64,6 +75,10 @@ export function AnnouncementFormModal({ open, editing, onClose }: AnnouncementFo
   const isAdmin = me?.capabilities.isAdmin ?? false
   const create = useCreateAnnouncement()
   const update = useUpdateAnnouncement()
+  const upload = useUploadAnnouncementAttachment()
+  const removeFile = useDeleteAnnouncementAttachment()
+  const [kept, setKept] = useState<AnnouncementAttachmentDto[]>([])
+  useEffect(() => setKept(editing?.attachments ?? []), [editing, open])
 
   const initial: Partial<Values> = {
     title: editing?.title ?? '',
@@ -82,12 +97,25 @@ export function AnnouncementFormModal({ open, editing, onClose }: AnnouncementFo
       pinned: v.pinned,
       classId: v.scope === 'school' ? null : (v.classId ?? null)
     }
-    if (editing) {
-      await update.mutateAsync({ id: editing.id, ...payload })
-      void message.success('Đã lưu thông báo')
+    const saved = editing
+      ? await update.mutateAsync({ id: editing.id, ...payload })
+      : await create.mutateAsync(payload)
+    const failed: string[] = []
+    for (const f of v.files ?? []) {
+      const file = (f.originFileObj ?? f) as File
+      try {
+        await upload.mutateAsync({ id: saved.id, file })
+      } catch (e) {
+        failed.push(`${file.name} (${errorMessage(e)})`)
+      }
+    }
+    if (failed.length > 0) {
+      void message.warning(
+        `Đã lưu thông báo nhưng chưa tải lên được: ${failed.join('; ')}. Hãy mở Sửa để thêm lại.`,
+        8
+      )
     } else {
-      await create.mutateAsync(payload)
-      void message.success('Đã đăng thông báo')
+      void message.success(editing ? 'Đã lưu thông báo' : 'Đã đăng thông báo')
     }
     onClose()
   }
@@ -120,6 +148,25 @@ export function AnnouncementFormModal({ open, editing, onClose }: AnnouncementFo
       </Form.Item>
       <Form.Item name="pinned" label="Ghim" valuePropName="checked">
         <Switch aria-label="Ghim" />
+      </Form.Item>
+      {kept.length > 0 && (
+        <Form.Item label="Tệp đã đính kèm">
+          <AttachmentList
+            items={kept}
+            removing={removeFile.isPending}
+            onRemove={async (a) => {
+              try {
+                await removeFile.mutateAsync({ id: editing!.id, attId: a.id })
+                setKept((k) => k.filter((x) => x.id !== a.id))
+              } catch (e) {
+                void message.error(errorMessage(e))
+              }
+            }}
+          />
+        </Form.Item>
+      )}
+      <Form.Item name="files" label="Tệp đính kèm">
+        <FilesField existing={kept.length} />
       </Form.Item>
       <div style={{ color: '#8c8c8c', fontSize: 12 }}>
         {`Thông báo tự động bị xóa sau ${ANNOUNCEMENT_RETENTION_MONTHS} tháng (kể cả bài ghim).`}

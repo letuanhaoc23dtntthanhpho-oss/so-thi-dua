@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { createTestApp } from '../helpers/app'
 import { resetDb } from '../helpers/db'
-import { createAppeal, createEvaluation, createRoom } from '../helpers/factories'
+import { createAppeal, createEvaluation, makeTarget } from '../helpers/factories'
 import { jpegBase64 } from '../helpers/images'
 import type { PrismaClient } from '../../src/lib/prisma'
 import { fixedClock } from '../../src/lib/clock'
@@ -71,8 +71,8 @@ describe('savePhotos', () => {
 describe('deleteUnreferencedPhotos', () => {
   it('giữ khóa còn được dòng khác dùng, xóa phần còn lại', async () => {
     const [k1, k2] = await savePhotos(storage, [jpegBase64(), jpegBase64()], NOW)
-    const room = await createRoom(prisma)
-    await createEvaluation(prisma, { roomId: room.id, photoKeys: [k1!] })
+    const room = await makeTarget(prisma)
+    await createEvaluation(prisma, { targetId: room.id, photoKeys: [k1!] })
     await deleteUnreferencedPhotos({ prisma, storage, logger: { warn: () => {} } }, [k1!, k2!])
     expect(storage.keys()).toEqual([k1])
   })

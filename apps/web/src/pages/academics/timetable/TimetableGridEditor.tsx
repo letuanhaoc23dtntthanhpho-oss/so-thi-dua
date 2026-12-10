@@ -1,10 +1,8 @@
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Alert, App as AntdApp, Button, Input, Popconfirm, Skeleton, Space, Typography } from 'antd'
 import {
-  DAY_SESSION_LABEL,
   TIMETABLE_DAYS,
   TIMETABLE_GRID_ROWS,
-  dayOfWeekLabel,
   gridCellLabel,
   gridToSlots,
   parseCellText,
@@ -17,6 +15,7 @@ import {
 } from '@sotd/shared'
 import { useSaveTimetable, useTimetableTeachers } from '../../../api/timetable'
 import { errorMessage } from '../../../lib/errors'
+import { GridHead, RowHeads, useGridStyles } from './grid-style'
 
 export interface TimetableGridEditorProps {
   classId: string
@@ -45,6 +44,7 @@ function Editor({
 }: TimetableGridEditorProps & { teachers: TimetableTeacherDto[] }) {
   const { message } = AntdApp.useApp()
   const save = useSaveTimetable()
+  const styles = useGridStyles()
   const [initial] = useState(() => slotsToGrid(slots, teachers))
   const [grid, setGrid] = useState<TimetableGrid>(initial)
   const [active, setActive] = useState({ row: 0, col: 0 })
@@ -138,8 +138,6 @@ function Editor({
     )
   }
 
-  const th = { border: '1px solid #d9d9d9', padding: 6, background: '#fafafa' } as const
-
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Text type="secondary">
@@ -149,31 +147,20 @@ function Editor({
       {errorCount > 0 && (
         <Alert type="error" showIcon message={`Còn ${errorCount} ô lỗi — sửa trước khi lưu.`} />
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <div style={styles.frame}>
         <table
           role="grid"
           aria-label="Lưới sửa lịch"
-          style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}
+          style={styles.table}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
         >
-          <thead>
-            <tr>
-              <th style={{ ...th, width: 60 }}>Buổi</th>
-              <th style={{ ...th, width: 50 }}>Tiết</th>
-              {TIMETABLE_DAYS.map((d) => (
-                <th key={d} style={th}>
-                  {dayOfWeekLabel(d)}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <GridHead styles={styles} />
           <tbody>
             {TIMETABLE_GRID_ROWS.map((r, row) => (
               <tr key={`${r.session}${r.period}`}>
-                <td style={th}>{DAY_SESSION_LABEL[r.session]}</td>
-                <td style={th}>{r.period}</td>
-                {TIMETABLE_DAYS.map((_, col) => {
+                <RowHeads row={row} styles={styles} />
+                {TIMETABLE_DAYS.map((d, col) => {
                   const isActive = active.row === row && active.col === col
                   const p = parsed[row]?.[col]
                   const raw = grid[row]?.[col] ?? ''
@@ -196,18 +183,32 @@ function Editor({
                         setEditing(raw)
                       }}
                       style={{
-                        border: isError ? '2px solid #ff4d4f' : '1px solid #d9d9d9',
-                        outline: isActive ? '2px solid #1677ff' : undefined,
-                        padding: 4,
-                        verticalAlign: 'top',
-                        height: 52,
-                        overflow: 'hidden'
+                        ...styles.bodyCell(r.session, d),
+                        boxShadow: isError
+                          ? `inset 0 0 0 2px ${styles.token.colorError}`
+                          : undefined,
+                        outline: isActive ? `2px solid ${styles.token.colorPrimary}` : undefined,
+                        outlineOffset: -2,
+                        cursor: 'cell'
                       }}
                     >
                       {isActive && editing !== null ? (
-                        <Input
+                        <Input.TextArea
                           aria-label="Nội dung ô"
                           autoFocus
+                          variant="borderless"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: '100%',
+                            height: '100%',
+                            borderRadius: 0,
+                            padding: '4px 8px',
+                            resize: 'none',
+                            lineHeight: 1.35,
+                            background: styles.token.colorBgElevated,
+                            boxShadow: `inset 0 0 0 2px ${styles.token.colorPrimary}`
+                          }}
                           value={editing}
                           onChange={(e) => setEditing(e.target.value)}
                           onBlur={() => {
@@ -232,11 +233,11 @@ function Editor({
                         />
                       ) : p?.kind === 'ok' ? (
                         <>
-                          <div>{p.subject}</div>
+                          <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{p.subject}</div>
                           {p.teacherId && (
-                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            <div style={{ fontSize: 12, opacity: 0.85 }}>
                               {teachers.find((t) => t.id === p.teacherId)?.fullName}
-                            </Typography.Text>
+                            </div>
                           )}
                         </>
                       ) : isError ? (

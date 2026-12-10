@@ -1,9 +1,9 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { createTestApp } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import { createAppeal, createClass, createEvaluation, createRoom } from '../helpers/factories'
+import { createAppeal, createClass, createEvaluation, makeTarget } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 import { loadAuthUser } from '../../src/modules/auth/auth-user'
 import { evaluationInclude, toEvaluationRowDto } from '../../src/modules/scoring/evaluation-dto'
@@ -28,10 +28,9 @@ async function setup() {
   const other = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
   const principal = await createActor(app, prisma, { role: 'ADMIN' })
   const cls = await createClass(prisma, '10A1')
-  const room = await createRoom(prisma, { name: 'P1', classId: cls.id })
+  const room = await makeTarget(prisma, { name: 'P1', classId: cls.id })
   const ev = await createEvaluation(prisma, {
-    tab: 'DORM',
-    roomId: room.id,
+    targetId: room.id,
     scorerId: scorer.user.id,
     maxScore: 5,
     photoKeys: ['evaluations/2026/12/a.jpg', 'evaluations/2026/12/b.jpg'],
@@ -46,15 +45,17 @@ async function setup() {
 }
 
 describe('toEvaluationRowDto', () => {
-  it('ánh xạ dòng DORM', async () => {
+  it('ánh xạ dòng đối tượng riêng', async () => {
     const s = await setup()
     const dto = toEvaluationRowDto(s.row, await s.viewer(s.scorer.user.id), NOW)
     expect(dto).toMatchObject({
-      tab: 'DORM',
+      categoryName: expect.any(String),
       targetName: 'P1',
       className: '10A1',
       maxScore: 5,
       score: 5,
+      deduction: 0,
+      details: { levels: [], extra: null },
       photoCount: 2,
       mine: true,
       canEdit: true
@@ -107,16 +108,16 @@ describe('toEvaluationRowDto', () => {
     })
   })
 
-  it('dòng CLASS: targetName = tên lớp, className null; lớp gán đã xóa -> null', async () => {
+  it('dòng CLASS: targetName = className = tên lớp; lớp gán đã xóa -> null', async () => {
     const s = await setup()
     const cls = await createClass(prisma, '11B')
-    const ev = await createEvaluation(prisma, { tab: 'CLASS', classId: cls.id })
+    const ev = await createEvaluation(prisma, { classId: cls.id })
     const row = await prisma.evaluation.findUniqueOrThrow({
       where: { id: ev.id },
       include: evaluationInclude
     })
     const dto = toEvaluationRowDto(row, await s.viewer(s.scorer.user.id), NOW)
-    expect(dto).toMatchObject({ targetName: '11B', className: null, mine: false })
+    expect(dto).toMatchObject({ targetName: '11B', className: '11B', mine: false })
     await prisma.class.update({ where: { id: s.cls.id }, data: { deletedAt: new Date() } })
     const again = await prisma.evaluation.findUniqueOrThrow({
       where: { id: s.row.id },

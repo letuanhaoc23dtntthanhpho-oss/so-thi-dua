@@ -23,8 +23,8 @@ const cls: ClassRowDto = {
 }
 const deleted: ClassRowDto = { ...cls, id: 'c9', name: '9A9', deletedAt: '2026-12-01T00:00:00Z' }
 const teachers: TeacherDto[] = [
-  { ...lan, email: 'lan@truong.vn', department: null },
-  { id: 't2', fullName: 'Cô Hoa', email: 'hoa@truong.vn', department: null }
+  { ...lan, email: 'lan@truong.vn' },
+  { id: 't2', fullName: 'Cô Hoa', email: 'hoa@truong.vn' }
 ]
 const students = [
   { id: 's1', fullName: 'Lò Văn An' },
@@ -33,15 +33,21 @@ const students = [
 const admin = makeMe({ user: { role: 'ADMIN' } })
 
 const queries: URLSearchParams[] = []
+const teacherQueries: string[] = []
 
 function base(items: ClassRowDto[] = [cls], total = items.length) {
   queries.length = 0
+  teacherQueries.length = 0
   server.use(
     http.get('*/api/v1/classes/list', ({ request }) => {
       queries.push(new URL(request.url).searchParams)
       return HttpResponse.json({ items, total })
     }),
-    http.get('*/api/v1/teachers', () => HttpResponse.json(teachers)),
+    http.get('*/api/v1/teachers', ({ request }) => {
+      const sp = new URL(request.url).searchParams
+      teacherQueries.push(sp.toString())
+      return HttpResponse.json(sp.get('homeroomOnly') === 'true' ? [teachers[0]] : teachers)
+    }),
     http.get('*/api/v1/classes/c1/students', () => HttpResponse.json(students))
   )
 }
@@ -236,7 +242,10 @@ it('GVCN: chỉ sửa lớp trưởng; không có Thêm mới/Xóa/GVCN và khô
     })
   )
   const { user } = renderWithProviders(<ClassesPage />, {
-    me: makeMe({ user: { role: 'TEACHER' }, homeroomClasses: [{ id: 'c1', name: '10A1' }] }),
+    me: makeMe({
+      user: { role: 'HOMEROOM_TEACHER' },
+      homeroomClasses: [{ id: 'c1', name: '10A1' }]
+    }),
     route: '/lop'
   })
   expect(await screen.findByText('10A1')).toBeInTheDocument()
@@ -258,4 +267,121 @@ it('người không có quyền bị chuyển về /', async () => {
     route: '/lop'
   })
   await waitFor(() => expect(router.state.location.pathname).not.toBe('/lop'))
+})
+
+it('form lớp lấy GVCN từ /teachers?homeroomEligible=true', async () => {
+  setViewport(1440)
+  base()
+  const { user } = renderWithProviders(<ClassesPage />, { me: admin })
+  await screen.findByText('10A1')
+  await user.click(screen.getByRole('button', { name: /Thêm mới/ }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(teacherQueries).toContain('homeroomEligible=true')
+})
+
+const topDialog = () => within(screen.getAllByRole('dialog').at(-1) as HTMLElement)
+const drawer = () => within(screen.getAllByRole('dialog')[0] as HTMLElement)
+
+const profile = {
+  userId: 's1',
+  fullName: 'Lò Văn An',
+  email: 'an@truong.vn',
+  className: '10A1',
+  gender: 'MALE',
+  dateOfBirth: '2012-03-05',
+  ethnicity: 'Thái',
+  nationalId: '022012345678',
+  phone: null,
+  parentPhone: '0912345678'
+}
+
+it('GVCN lớp: bấm tên HS mở hồ sơ, Sửa lưu PUT; có Nhập/Xuất Excel hồ sơ', async () => {
+  setViewport(1440)
+  base()
+  let put: unknown
+  server.use(
+    http.get('*/api/v1/students/s1/profile', () => HttpResponse.json(profile)),
+    http.put('*/api/v1/students/s1/profile', async ({ request }) => {
+      put = await request.json()
+      return HttpResponse.json({ ...profile, parentPhone: '0987654321' })
+    })
+  )
+  const { user } = renderWithProviders(<ClassesPage />, {
+    me: makeMe({
+      user: { role: 'HOMEROOM_TEACHER' },
+      homeroomClasses: [{ id: 'c1', name: '10A1' }]
+    })
+  })
+  await screen.findByText('10A1')
+  await user.click(screen.getByRole('button', { name: 'Học sinh' }))
+  expect(await drawer().findByRole('link', { name: /Xuất Excel/ })).toHaveAttribute(
+    'href',
+    '/api/v1/classes/c1/students/export'
+  )
+  expect(drawer().getByRole('button', { name: /Nhập Excel/ })).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: '1. Lò Văn An' }))
+  expect(await screen.findByText('05/03/2012')).toBeInTheDocument()
+  expect(screen.getByText('Thái')).toBeInTheDocument()
+  await user.click(await topDialog().findByRole('button', { name: 'Sửa' }))
+  const phone = await screen.findByLabelText('SĐT phụ huynh')
+  await user.clear(phone)
+  await user.type(phone, '0987654321')
+  await user.click(topDialog().getByRole('button', { name: 'Lưu' }))
+  await waitFor(() =>
+    expect(put).toEqual({
+      gender: 'MALE',
+      dateOfBirth: '2012-03-05',
+      ethnicity: 'Thái',
+      nationalId: '022012345678',
+      phone: '',
+      parentPhone: '0987654321'
+    })
+  )
+})
+
+it('CCCD trùng (409 national_id_taken) báo ở ô CCCD', async () => {
+  setViewport(1440)
+  base()
+  server.use(
+    http.get('*/api/v1/students/s1/profile', () => HttpResponse.json(profile)),
+    http.put('*/api/v1/students/s1/profile', () =>
+      HttpResponse.json(
+        { error: { code: 'national_id_taken', message: 'CCCD đã dùng' } },
+        { status: 409 }
+      )
+    )
+  )
+  const { user } = renderWithProviders(<ClassesPage />, { me: admin })
+  await screen.findByText('10A1')
+  await user.click(screen.getByRole('button', { name: 'Học sinh' }))
+  await user.click(await screen.findByRole('button', { name: '1. Lò Văn An' }))
+  await user.click(await topDialog().findByRole('button', { name: 'Sửa' }))
+  await user.click(topDialog().getByRole('button', { name: 'Lưu' }))
+  expect(await screen.findByText('Số CCCD đã được dùng cho học sinh khác')).toBeInTheDocument()
+})
+
+it('GVCN lớp khác: tên HS không bấm được, không có Nhập/Xuất hồ sơ', async () => {
+  setViewport(1440)
+  base()
+  const { user } = renderWithProviders(<ClassesPage />, {
+    me: makeMe({
+      user: { role: 'HOMEROOM_TEACHER' },
+      homeroomClasses: [{ id: 'c2', name: '10A2' }]
+    })
+  })
+  await screen.findByText('10A1')
+  await user.click(screen.getByRole('button', { name: 'Học sinh' }))
+  expect(await screen.findByText('1. Lò Văn An')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '1. Lò Văn An' })).toBeNull()
+  expect(drawer().queryByRole('link', { name: /Xuất Excel/ })).toBeNull()
+})
+
+it('ô tìm Giáo viên chủ nhiệm chỉ liệt kê GV đang chủ nhiệm; form lớp vẫn chọn mọi GV (D-100)', async () => {
+  setViewport(1440)
+  base()
+  const { user } = renderWithProviders(<ClassesPage />, { me: admin, route: '/lop' })
+  await screen.findByText('10A1')
+  await user.click(screen.getByRole('combobox', { name: 'Giáo viên chủ nhiệm' }))
+  expect(await screen.findByTitle('Cô Lan')).toBeInTheDocument()
+  expect(screen.queryByTitle('Cô Hoa')).toBeNull()
 })

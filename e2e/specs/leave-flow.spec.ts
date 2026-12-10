@@ -57,7 +57,9 @@ test('Đơn xin ra ngoài đến về muộn', async ({ pageAs, lane, manifest }
   await expect(gateCard(allowed, name)).toBeVisible()
   // D-43: Bảo vệ không thấy lý do.
   await expect(gateCard(allowed, name)).not.toContainText(reason)
-  await gateCard(allowed, name).getByRole('button', { name: 'Đã ra', exact: true }).click()
+  const outButton = gateCard(allowed, name).getByRole('button', { name: 'Đã ra', exact: true })
+  const outBg = await outButton.evaluate((el) => getComputedStyle(el).backgroundColor)
+  await outButton.click()
   await expect(guard.getByRole('button', { name: 'Hoàn tác' })).toBeVisible()
   await expect(gateCard(gateGroup(guard, 'Đang ở ngoài'), name)).toBeVisible()
 
@@ -76,7 +78,20 @@ test('Đơn xin ra ngoài đến về muộn', async ({ pageAs, lane, manifest }
   await expect(leaveRow(gvcn, name)).toContainText('Quá giờ')
 
   // Bảo vệ bấm Đã về.
-  await gateCard(overdue, name).getByRole('button', { name: 'Đã về', exact: true }).click()
+  const backButton = gateCard(overdue, name).getByRole('button', { name: 'Đã về', exact: true })
+  // Nút Đã về màu xanh lá, khác nút Đã ra.
+  const backBg = await backButton.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(backBg).not.toBe(outBg)
+  // Quy về RGB bằng canvas (trình duyệt có thể trả color-mix/oklch thay vì rgb()).
+  const [r, g, b] = await backButton.evaluate((el) => {
+    const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+    ctx.fillStyle = getComputedStyle(el).backgroundColor
+    ctx.fillRect(0, 0, 1, 1)
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data)
+  })
+  expect(g).toBeGreaterThan(r as number)
+  expect(g).toBeGreaterThan(b as number)
+  await backButton.click()
   await expect(gateCard(guard.locator('section'), name)).toHaveCount(0)
 
   // Học sinh thấy "Về muộn X phút".

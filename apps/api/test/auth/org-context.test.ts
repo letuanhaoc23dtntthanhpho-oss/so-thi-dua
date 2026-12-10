@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
-import { createClass, createDepartment, createUser, DEFAULT_PASSWORD } from '../helpers/factories'
+import { sampleProfile, createClass, createUser, DEFAULT_PASSWORD } from '../helpers/factories'
 import { anonApi, createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 
@@ -19,7 +19,7 @@ describe('ngữ cảnh đăng nhập thật', () => {
   })
 
   it('GVCN 2 lớp: homeroomClasses đúng thứ tự và capabilities', async () => {
-    const { user, api } = await createActor(app, prisma, { role: 'TEACHER' })
+    const { user, api } = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     const c2 = await createClass(prisma, '10A2', { homeroomTeacherId: user.id })
     const c1 = await createClass(prisma, '10A1', { homeroomTeacherId: user.id })
     const body = (await api.get('/auth/me')).json()
@@ -31,22 +31,6 @@ describe('ngữ cảnh đăng nhập thật', () => {
       approveUsers: true,
       manageOrg: false
     })
-  })
-
-  it('Tổ trưởng / thành viên / GV chưa vào Tổ', async () => {
-    const dep = await createDepartment(prisma, 'Tổ Toán')
-    const leader = await createActor(app, prisma, { role: 'TEACHER', departmentId: dep.id })
-    await prisma.department.update({ where: { id: dep.id }, data: { leaderId: leader.user.id } })
-    const member = await createActor(app, prisma, { role: 'TEACHER', departmentId: dep.id })
-    const none = await createActor(app, prisma, { role: 'TEACHER' })
-
-    const l = (await leader.api.get('/auth/me')).json()
-    expect(l.department).toEqual({ id: dep.id, name: 'Tổ Toán' })
-    expect(l.capabilities).toMatchObject({ manageDepartment: true })
-    const m = (await member.api.get('/auth/me')).json()
-    expect(m.department).toEqual({ id: dep.id, name: 'Tổ Toán' })
-    expect(m.capabilities.manageDepartment).toBe(false)
-    expect((await none.api.get('/auth/me')).json().department).toBeNull()
   })
 
   it('lớp trưởng có requestLeaveForClassmates, HS thường thì không', async () => {
@@ -76,7 +60,7 @@ describe('ngữ cảnh đăng nhập thật', () => {
   })
 
   it('lớp bị xóa mềm: GVCN và lớp trưởng mất quyền', async () => {
-    const t = await createActor(app, prisma, { role: 'TEACHER' })
+    const t = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     const delClass = await createClass(prisma, '9A', { homeroomTeacherId: t.user.id })
     const mon = await createActor(app, prisma, { classId: delClass.id })
     await prisma.class.update({ where: { id: delClass.id }, data: { monitorId: mon.user.id } })
@@ -139,27 +123,20 @@ describe('ngữ cảnh đăng nhập thật', () => {
       fullName: 'Học Sinh Mới',
       role: 'STUDENT',
       classId: gone.id,
-      acceptPrivacy: true
+      acceptPrivacy: true,
+      profile: sampleProfile()
     })
     expect(res.statusCode).toBe(400)
     expect(res.json().error.code).toBe('class_not_found')
   })
 
-  it('DELETE /account giải phóng GVCN, Tổ trưởng, thành viên Tổ, Lớp trưởng', async () => {
-    const dep = await createDepartment(prisma)
-    const t = await createActor(app, prisma, { role: 'TEACHER', departmentId: dep.id })
-    await prisma.department.update({ where: { id: dep.id }, data: { leaderId: t.user.id } })
+  it('DELETE /account giải phóng GVCN, Lớp trưởng', async () => {
+    const t = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     const cls = await createClass(prisma, '10A1', { homeroomTeacherId: t.user.id })
     const del = await t.api.delete('/account', { password: DEFAULT_PASSWORD })
     expect(del.statusCode).toBe(204)
     expect(
       (await prisma.class.findUniqueOrThrow({ where: { id: cls.id } })).homeroomTeacherId
-    ).toBeNull()
-    expect(
-      (await prisma.department.findUniqueOrThrow({ where: { id: dep.id } })).leaderId
-    ).toBeNull()
-    expect(
-      (await prisma.user.findUniqueOrThrow({ where: { id: t.user.id } })).departmentId
     ).toBeNull()
 
     const cls2 = await createClass(prisma, '10A2')

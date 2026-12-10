@@ -17,8 +17,7 @@ import { errorMessage } from '../../lib/errors'
 const DEFAULTS = { status: 'PENDING', q: '', role: '', classId: '' }
 
 function placement(u: ApprovalUserDto): string {
-  if (u.role === 'STUDENT') return u.className ?? ''
-  return `Tổ: ${u.department?.name ?? 'Chưa có tổ'}`
+  return u.role === 'STUDENT' ? (u.className ?? '') : '—'
 }
 
 export function ApprovalsTab() {
@@ -34,7 +33,7 @@ export function ApprovalsTab() {
     { title: 'Họ tên', dataIndex: 'fullName', key: 'fullName' },
     { title: 'Email', dataIndex: 'email', key: 'email' },
     { title: 'Vai trò', key: 'role', render: (_v, u) => ROLE_LABEL[u.role] },
-    { title: 'Lớp / Tổ', key: 'placement', render: (_v, u) => placement(u) },
+    { title: 'Lớp', key: 'placement', render: (_v, u) => placement(u) },
     {
       title: 'Ngày đăng ký',
       key: 'createdAt',

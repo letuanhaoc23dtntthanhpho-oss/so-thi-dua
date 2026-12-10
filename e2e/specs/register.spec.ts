@@ -21,6 +21,20 @@ test('Đăng ký → mã email → chờ duyệt → GVCN duyệt → vào Kết
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Mật khẩu').fill(E2E_PASSWORD)
 
+  // Hồ sơ học sinh bắt buộc: bỏ trống thì báo lỗi, không sang bước xác nhận email.
+  await page.getByRole('button', { name: 'Đăng ký' }).click()
+  await expect(page.getByText('Vui lòng nhập SĐT phụ huynh')).toBeVisible()
+  await expect(page).toHaveURL(/\/dang-ky/)
+
+  const nationalId = `023${String(stamp).slice(-9)}`
+  await page.getByRole('radio', { name: 'Nam' }).check()
+  await page.getByLabel('Ngày sinh').fill('10/05/2011')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Dân tộc').click()
+  await page.locator('.ant-select-dropdown').getByTitle('Kinh', { exact: true }).click()
+  await page.getByLabel('Số CCCD / mã định danh').fill(nationalId)
+  await page.getByLabel('SĐT phụ huynh').fill('0987654321')
+
   await page.getByRole('button', { name: 'Đăng ký' }).click()
   await expect(page.getByText('Vui lòng đồng ý với Chính sách quyền riêng tư')).toBeVisible()
   await expect(page).toHaveURL(/\/dang-ky/)
@@ -44,5 +58,10 @@ test('Đăng ký → mã email → chờ duyệt → GVCN duyệt → vào Kết
 
   await page.reload()
   await expect(page).toHaveURL(/\/ne-nep\/tong-ket/)
+
+  // Hồ sơ đã lưu từ lúc đăng ký: học sinh thấy ở Thông tin cá nhân.
+  await page.goto('/tai-khoan/thong-tin')
+  await expect(page.getByText(nationalId)).toBeVisible()
+  await expect(page.getByText('0987654321')).toBeVisible()
   await close()
 })

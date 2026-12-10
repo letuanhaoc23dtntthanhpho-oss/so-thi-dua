@@ -155,7 +155,7 @@ export function ManageLeavesPanel() {
 
   return (
     <>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 12, overflowX: 'auto', maxWidth: '100%' }}>
         <Segmented
           aria-label="Nhóm đơn"
           value={group}
@@ -173,7 +173,7 @@ export function ManageLeavesPanel() {
               )
             },
             { value: 'outside', label: 'Đang ở ngoài' },
-            { value: 'gate', label: 'Cổng' },
+            { value: 'gate', label: 'Thực tế ra/vào cổng' },
             { value: 'history', label: 'Lịch sử' }
           ]}
         />

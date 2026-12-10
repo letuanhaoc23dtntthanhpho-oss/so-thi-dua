@@ -29,7 +29,7 @@ describe('PUT /timetable/classes/:classId', () => {
   async function setup() {
     const a = await createClass(prisma, '10A1')
     const b = await createClass(prisma, '10A2')
-    const gvcn = await createActor(app, prisma, { role: 'TEACHER' })
+    const gvcn = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     await prisma.class.update({ where: { id: a.id }, data: { homeroomTeacherId: gvcn.user.id } })
     const gvt = await createActor(app, prisma, { role: 'TEACHER' })
     const gv = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Nguyễn Văn Bình' })

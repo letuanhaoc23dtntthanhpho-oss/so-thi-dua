@@ -1,5 +1,4 @@
-﻿import { App as AntdApp, Button, Form, Input, Space, Switch, Typography } from 'antd'
-import { useUpdatePreferences } from '../../api/account'
+﻿import { App as AntdApp, Button, Form, Input, Space, Typography } from 'antd'
 import { useUpdateName } from '../../api/auth'
 import { PushToggle } from '../../components/PushToggle'
 import { useAuth } from '../../auth/AuthProvider'
@@ -9,9 +8,8 @@ export function EditProfilePage() {
   const { me } = useAuth()
   const { message } = AntdApp.useApp()
   const updateName = useUpdateName()
-  const updatePrefs = useUpdatePreferences()
   if (!me) return null
-  const { user, capabilities } = me
+  const { user } = me
 
   const onRename = (v: { fullName: string }) =>
     updateName.mutate(
@@ -21,9 +19,6 @@ export function EditProfilePage() {
         onError: (err) => void message.error(errorMessage(err))
       }
     )
-
-  const onToggleAutoScore = (autoScore: boolean) =>
-    updatePrefs.mutate({ autoScore }, { onError: (err) => void message.error(errorMessage(err)) })
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%', maxWidth: 480 }}>
@@ -56,17 +51,6 @@ export function EditProfilePage() {
           Cài đặt
         </Typography.Title>
         <Space orientation="vertical" size="middle">
-          {capabilities.score && (
-            <Space>
-              <Switch
-                aria-label="Chấm tự động"
-                checked={user.autoScore}
-                loading={updatePrefs.isPending}
-                onChange={onToggleAutoScore}
-              />
-              <Typography.Text>Chấm tự động</Typography.Text>
-            </Space>
-          )}
           <PushToggle />
         </Space>
       </div>

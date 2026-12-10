@@ -1,5 +1,7 @@
 ﻿import { useState } from 'react'
-import { Alert, Button, Form, Input, Space, Typography } from 'antd'
+import { Alert, Button, Form, Input, Space } from 'antd'
+import { LockOutlined, MailOutlined } from '@ant-design/icons'
+import { AuthTitle } from '../../layouts/AuthLayout'
 import { Link, useNavigate } from 'react-router'
 import { App as AntdApp } from 'antd'
 import { useForgotPassword, useResetPassword } from '../../api/password'
@@ -64,7 +66,7 @@ export function ForgotPasswordPage() {
         requiredMark={false}
         onFinish={(v) => send(v.email.trim().toLowerCase())}
       >
-        <Typography.Title level={4}>Quên mật khẩu</Typography.Title>
+        <AuthTitle>Quên mật khẩu</AuthTitle>
         {forgot.isError && (
           <Alert
             type="error"
@@ -81,7 +83,7 @@ export function ForgotPasswordPage() {
             { type: 'email', message: 'Email không hợp lệ' }
           ]}
         >
-          <Input autoComplete="username" inputMode="email" />
+          <Input prefix={<MailOutlined />} autoComplete="username" inputMode="email" />
         </Form.Item>
         <Button type="primary" htmlType="submit" block loading={forgot.isPending}>
           Gửi mã
@@ -95,7 +97,7 @@ export function ForgotPasswordPage() {
 
   return (
     <Form<ResetValues> name="reset" layout="vertical" requiredMark={false} onFinish={onReset}>
-      <Typography.Title level={4}>Quên mật khẩu</Typography.Title>
+      <AuthTitle>Quên mật khẩu</AuthTitle>
       <Alert
         type="success"
         showIcon
@@ -134,7 +136,7 @@ export function ForgotPasswordPage() {
           { max: 72, message: 'Mật khẩu tối đa 72 ký tự' }
         ]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
       </Form.Item>
       <Form.Item
         label="Nhập lại mật khẩu mới"
@@ -150,7 +152,7 @@ export function ForgotPasswordPage() {
           })
         ]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
       </Form.Item>
       <Space orientation="vertical" size="small" style={{ width: '100%' }}>
         <Button type="primary" htmlType="submit" block loading={reset.isPending}>

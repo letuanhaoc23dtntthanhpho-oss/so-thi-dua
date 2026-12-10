@@ -1,7 +1,7 @@
 ﻿import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { anonApi, createActor } from '../helpers/http'
 import { createTestApp } from '../helpers/app'
-import { createClass, createDepartment, createUser } from '../helpers/factories'
+import { createClass, createUser } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 
 describe('admin users', () => {
@@ -26,11 +26,9 @@ describe('admin users', () => {
     const vp = await createActor(app, prisma, { role: 'VICE_PRINCIPAL' })
     const gv = await createActor(app, prisma, { role: 'TEACHER', fullName: 'Nguyễn Văn A' })
     const s1 = await createActor(app, prisma, { role: 'STUDENT', classId: cls.id })
-    const gvcn = await createActor(app, prisma, { role: 'TEACHER' })
-    const dep = await createDepartment(prisma, 'Tổ A', { leaderId: gvcn.user.id })
-    await prisma.user.update({ where: { id: gvcn.user.id }, data: { departmentId: dep.id } })
+    const gvcn = await createActor(app, prisma, { role: 'HOMEROOM_TEACHER' })
     await prisma.class.update({ where: { id: cls.id }, data: { homeroomTeacherId: gvcn.user.id } })
-    return { cls, ad1, ad2, hp, vp, gv, s1, gvcn, dep }
+    return { cls, ad1, ad2, hp, vp, gv, s1, gvcn }
   }
   const adminCount = () =>
     prisma.user.count({ where: { role: 'ADMIN', deletedAt: null, lockedAt: null } })
@@ -152,12 +150,6 @@ describe('admin users', () => {
       expect(
         (await prisma.class.findUniqueOrThrow({ where: { id: w.cls.id } })).homeroomTeacherId
       ).toBeNull()
-      expect(
-        (await prisma.department.findUniqueOrThrow({ where: { id: w.dep.id } })).leaderId
-      ).toBeNull()
-      expect(
-        (await prisma.user.findUniqueOrThrow({ where: { id: w.gvcn.user.id } })).departmentId
-      ).toBeNull()
       await prisma.class.update({ where: { id: w.cls.id }, data: { monitorId: w.s1.user.id } })
       await prisma.user.update({ where: { id: w.s1.user.id }, data: { isRedFlag: true } })
       expect(
@@ -173,10 +165,12 @@ describe('admin users', () => {
 
     it('cùng vai trò: 200 không đổi', async () => {
       const w = await world()
-      const r = await w.ad1.api.put(`/admin/users/${w.gvcn.user.id}/role`, { role: 'TEACHER' })
+      const r = await w.ad1.api.put(`/admin/users/${w.gvcn.user.id}/role`, {
+        role: 'HOMEROOM_TEACHER'
+      })
       expect(r.statusCode).toBe(200)
       expect(
-        (await prisma.department.findUniqueOrThrow({ where: { id: w.dep.id } })).leaderId
+        (await prisma.class.findUniqueOrThrow({ where: { id: w.cls.id } })).homeroomTeacherId
       ).toBe(w.gvcn.user.id)
     })
   })
@@ -271,14 +265,11 @@ describe('admin users', () => {
       expect(r.statusCode).toBe(204)
       const after = async () => ({
         u: await prisma.user.findUniqueOrThrow({ where: { id: w.gvcn.user.id } }),
-        c: await prisma.class.findUniqueOrThrow({ where: { id: w.cls.id } }),
-        d: await prisma.department.findUniqueOrThrow({ where: { id: w.dep.id } })
+        c: await prisma.class.findUniqueOrThrow({ where: { id: w.cls.id } })
       })
       let s = await after()
       expect(s.u.deletedAt).not.toBeNull()
-      expect(s.u.departmentId).toBeNull()
       expect(s.c.homeroomTeacherId).toBeNull()
-      expect(s.d.leaderId).toBeNull()
       expect((await w.gvcn.api.get('/auth/me')).statusCode).toBe(401)
       const again = await w.ad1.api.delete(`/admin/users/${w.gvcn.user.id}`)
       expect(again.statusCode).toBe(409)
@@ -289,7 +280,6 @@ describe('admin users', () => {
       expect(rs.json().status).toBe('ACTIVE')
       s = await after()
       expect(s.c.homeroomTeacherId).toBeNull()
-      expect(s.d.leaderId).toBeNull()
       expect(
         (
           await anonApi(app).post('/auth/login', {

@@ -1,6 +1,6 @@
-# Chuẩn bị VPS, tên miền, email và khóa AI
+# Chuẩn bị VPS, tên miền và email
 
-Làm **một lần**, trước khi triển khai bản thử lên VPS (D-25).
+Làm **một lần**, trước khi triển khai lên VPS (D-25, D-112). Các bước triển khai và cập nhật sau đó nằm ở [`DEPLOY.md`](DEPLOY.md).
 Cấu hình VPS hiện có: 8 nhân · 16 GB RAM · 120 GB ổ — dư cho hệ thống này.
 
 Ký hiệu: `IP_VPS` = địa chỉ IP của VPS, `tenmien.vn` = tên miền của bạn, `thidua.tenmien.vn` = địa chỉ web sẽ dùng (đổi tùy ý).
@@ -20,7 +20,7 @@ Vào trang quản lý **DNS** của nơi bán tên miền, thêm bản ghi:
 | ---- | ---------- | -------- | --- |
 | A    | `thidua`   | `IP_VPS` | 300 |
 
-(Muốn dùng thẳng `tenmien.vn` thì Tên = `@`.) Chờ vài phút đến vài giờ, rồi kiểm tra trên máy tính:
+(Muốn dùng thẳng `tenmien.vn` thì Tên = `@`, thêm bản ghi `www` cùng giá trị để Caddy chuyển `www` về tên miền chính.) Chờ vài phút đến vài giờ, rồi kiểm tra trên máy tính:
 
 ```bash
 nslookup thidua.tenmien.vn      # phải trả về IP_VPS
@@ -96,30 +96,26 @@ sudo mkdir -p /srv/sotd/files /srv/sotd/backups
 sudo chown -R deploy:deploy /srv/sotd
 ```
 
-- `/srv/sotd/files` — kho file (ảnh chấm điểm, ảnh bằng chứng) — D-23.
-- `/srv/sotd/backups` — bản sao lưu hằng ngày (cài cron sao lưu khi triển khai).
+- `/srv/sotd/files` — kho file (ảnh chấm điểm, ảnh bằng chứng, tệp đính kèm thông báo) — D-23.
+- `/srv/sotd/backups` — bản sao lưu hằng ngày (cron sao lưu do `deploy/install-cron.sh` cài khi triển khai).
 
-## 7. Email gửi mã OTP (Gmail, miễn phí) — D-19
+## 7. Email gửi mã OTP — D-19, D-113
 
-Nên tạo **một Gmail riêng cho hệ thống** (ví dụ `sothidua.<tentruong>@gmail.com`), không dùng Gmail cá nhân.
+Hệ thống gửi mã OTP và thông báo qua SMTP. Cách nên dùng: **hộp thư theo tên miền** (ví dụ `thongbao@tenmien.vn`) do nhà cung cấp tên miền cấp, rồi thêm các bản ghi MX/SPF/DKIM/DMARC theo hướng dẫn của họ để thư không vào mục spam. Khi triển khai, `deploy/setup-env.sh` đặt giá trị giữ chỗ cho SMTP; điền giá trị thật bằng `deploy/set-smtp.sh` (mật khẩu nhập ẩn). Các biến cần có trong `.env` trên VPS:
 
-1. Đăng nhập Gmail đó → **Quản lý Tài khoản Google** → **Bảo mật** → bật **Xác minh 2 bước**.
-2. Mở https://myaccount.google.com/apppasswords → tạo mật khẩu ứng dụng tên `So Thi Dua` → chép **16 ký tự**.
-3. Giữ lại cho file `.env` khi triển khai:
-   ```
-   SMTP_HOST=smtp.gmail.com
-   SMTP_PORT=587
-   SMTP_USER=sothidua.<tentruong>@gmail.com
-   SMTP_PASS=<16 ký tự, bỏ dấu cách>
-   MAIL_FROM="Sổ Thi Đua <sothidua.<tentruong>@gmail.com>"
-   ```
+```
+SMTP_HOST=<máy chủ SMTP của hộp thư>
+SMTP_PORT=465
+SMTP_USER=thongbao@tenmien.vn
+SMTP_PASS=<mật khẩu hộp thư>
+MAIL_FROM="Tên trường <thongbao@tenmien.vn>"
+```
 
-## 8. Khóa AI
+Phương án dự phòng: một Gmail riêng cho hệ thống (không dùng Gmail cá nhân), bật **Xác minh 2 bước** rồi tạo **Mật khẩu ứng dụng** tại https://myaccount.google.com/apppasswords; dùng `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` (hạn mức khoảng 500 thư/ngày).
 
-- **Gemini (dùng trước — D-17):** vào https://aistudio.google.com → **Get API key** → tạo khóa → giữ cho `GEMINI_API_KEY`. Lưu ý điều khoản đã nêu ở D-17: chỉ nên thử với ảnh mẫu không có học sinh.
-- **Claude (từ 15/12/2026):** Claude Console → **API Keys** → tạo khóa → giữ cho `ANTHROPIC_API_KEY`, rồi đổi `AI_PROVIDER=claude`.
+## 8. Giữ bí mật
 
-**Không** gửi các khóa/mật khẩu này qua chat hay commit lên git; chỉ đặt trong file `.env` trên VPS.
+**Không** gửi mật khẩu, khóa hay file `.env` qua chat hoặc đưa lên git; chỉ đặt trong `/srv/sotd/.env` trên VPS (`chmod 600`).
 
 ## 9. Danh sách kiểm tra
 
@@ -128,6 +124,6 @@ Nên tạo **một Gmail riêng cho hệ thống** (ví dụ `sothidua.<tentruon
 - [ ] `sudo ufw status` chỉ mở OpenSSH, 80, 443
 - [ ] `docker run --rm hello-world` chạy được không cần `sudo`
 - [ ] `/srv/sotd/files` và `/srv/sotd/backups` tồn tại, thuộc `deploy`
-- [ ] Có mật khẩu ứng dụng Gmail và khóa Gemini (giữ riêng)
+- [ ] Có tài khoản SMTP của hộp thư gửi đi (giữ riêng)
 
-Xong danh sách này là có thể bắt đầu triển khai (`docker-compose.prod.yml`, `Caddyfile`, script deploy/backup).
+Xong danh sách này là có thể bắt đầu triển khai theo [`DEPLOY.md`](DEPLOY.md) (`docker-compose.prod.yml`, Caddy, script deploy/backup).

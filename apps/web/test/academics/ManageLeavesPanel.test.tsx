@@ -191,7 +191,7 @@ it('lịch sử: lọc trạng thái, không gửi khoảng ngày mặc định;
   await waitFor(() =>
     expect(listUrls.some((u) => u.searchParams.get('state') === 'FINISHED')).toBe(true)
   )
-  await user.click(screen.getByText('Cổng'))
+  await user.click(screen.getByText('Thực tế ra/vào cổng'))
   expect(await screen.findByPlaceholderText('Tìm học sinh hoặc lớp')).toBeInTheDocument()
 })
 

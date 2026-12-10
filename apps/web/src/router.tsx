@@ -154,13 +154,21 @@ export const appRoutes: RouteObject[] = [
             lazy: lazyPage(() => import('./pages/discipline/summary/SummaryPage'), 'SummaryPage')
           },
           {
-            path: '/ne-nep/tieu-chi',
-            lazy: lazyPage(() => import('./pages/discipline/criteria/CriteriaPage'), 'CriteriaPage')
+            path: '/ne-nep/noi-dung',
+            lazy: lazyPage(
+              () => import('./pages/discipline/content/ContentListPage'),
+              'ContentListPage'
+            )
           },
           {
-            path: '/ne-nep/phong-khu-vuc',
-            lazy: lazyPage(() => import('./pages/discipline/places/PlacesPage'), 'PlacesPage')
+            path: '/ne-nep/noi-dung/:id',
+            lazy: lazyPage(
+              () => import('./pages/discipline/content/ContentDetailPage'),
+              'ContentDetailPage'
+            )
           },
+          { path: '/ne-nep/tieu-chi', element: <RedirectKeep to="/ne-nep/noi-dung" /> },
+          { path: '/ne-nep/phong-khu-vuc', element: <RedirectKeep to="/ne-nep/noi-dung" /> },
           {
             path: '/ne-nep/nhan-su/:tab?',
             lazy: lazyPage(() => import('./pages/discipline/staff/StaffPage'), 'StaffPage')
@@ -170,7 +178,7 @@ export const appRoutes: RouteObject[] = [
           { path: '/xem-lai', element: <RedirectKeep to="/ne-nep/xem-lai" /> },
           { path: '/ket-qua', element: <RedirectKeep to="/ne-nep/tong-ket/chi-tiet" /> },
           { path: '/bao-cao', element: <RedirectKeep to="/ne-nep/tong-ket/xep-hang" /> },
-          { path: '/quan-ly/tieu-chi', element: <RedirectKeep to="/ne-nep/tieu-chi" /> },
+          { path: '/quan-ly/tieu-chi', element: <RedirectKeep to="/ne-nep/noi-dung" /> },
           { path: '/quan-ly/co-do', element: <RedirectKeep to="/ne-nep/nhan-su/co-do" /> },
           { path: '/quan-ly/ne-nep', element: <RedirectKeep to="/ne-nep/nhan-su/gv-ne-nep" /> },
           {

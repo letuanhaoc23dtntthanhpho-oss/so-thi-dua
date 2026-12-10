@@ -21,7 +21,6 @@ const base: AdminUserDto = {
   status: 'ACTIVE',
   classId: 'c1',
   className: '10A1',
-  department: null,
   isRedFlag: false,
   lockedAt: null,
   deletedAt: null,
@@ -36,8 +35,7 @@ const rows: AdminUserDto[] = [
     email: 'lan@truong.vn',
     role: 'TEACHER',
     classId: null,
-    className: null,
-    department: { id: 'd1', name: 'Tổ Toán' }
+    className: null
   },
   {
     ...base,
@@ -87,12 +85,11 @@ async function search(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
 }
 
-it('hiện bảng có STT, nhãn vai trò, lớp/tổ; bộ lọc chỉ gửi khi bấm Tìm kiếm', async () => {
+it('hiện bảng có STT, nhãn vai trò, lớp; bộ lọc chỉ gửi khi bấm Tìm kiếm', async () => {
   useList(rows, 45)
   const { user } = renderWithProviders(<AccountsTab />, { me: principal })
   expect(await screen.findByText('Lò Văn An')).toBeInTheDocument()
   expect(screen.getByText('10A1')).toBeInTheDocument()
-  expect(screen.getByText('Tổ Toán')).toBeInTheDocument()
   expect(rowOf('Quản Trị').getByText('Quản trị viên')).toBeInTheDocument()
   expect(screen.getByRole('columnheader', { name: 'STT' })).toBeInTheDocument()
   expect(screen.getByText('Tổng số dòng 45')).toBeInTheDocument()
@@ -208,9 +205,7 @@ it('Xóa hỏi xác nhận rồi gọi DELETE; hủy thì không gọi', async (
   const { user } = renderWithProviders(<AccountsTab />, { me: principal })
   await screen.findByText('Cô Lan')
   await user.click(rowOf('Cô Lan').getByRole('button', { name: 'Xóa' }))
-  expect(
-    await screen.findByText(/Các chức vụ|\(GVCN, Tổ trưởng, thành viên Tổ, Lớp trưởng\) sẽ bị gỡ\./)
-  ).toBeInTheDocument()
+  expect(await screen.findByText(/Các chức vụ|\(GVCN, Lớp trưởng\) sẽ bị gỡ\./)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Hủy' }))
   expect(calls).toBe(0)
   await user.click(rowOf('Cô Lan').getByRole('button', { name: 'Xóa' }))
@@ -233,11 +228,48 @@ it('Sửa: đổi vai trò sang Phó hiệu trưởng gửi { role }', async () 
   await pick(user, 'Vai trò mới', 'Phó hiệu trưởng')
   expect(
     await screen.findByText(
-      'Đổi vai trò của Cô Lan từ Giáo viên sang Phó hiệu trưởng? Các chức vụ hiện có (GVCN, Tổ trưởng, Lớp trưởng) sẽ bị gỡ.'
+      'Đổi vai trò của Cô Lan từ Giáo viên sang Phó hiệu trưởng? Các chức vụ hiện có (GVCN, Lớp trưởng) sẽ bị gỡ.'
     )
   ).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
   await waitFor(() => expect(body).toEqual({ role: 'VICE_PRINCIPAL' }))
+})
+
+it('Hạ vai trò GVCN đang chủ nhiệm 2 lớp: hộp xác nhận nêu tên 2 lớp, gửi role và báo lớp đã gỡ', async () => {
+  useList([
+    {
+      ...base,
+      id: 'h1',
+      fullName: 'Cô Mai',
+      role: 'HOMEROOM_TEACHER',
+      classId: null,
+      className: null
+    }
+  ])
+  server.use(
+    http.get('*/api/v1/classes', () =>
+      HttpResponse.json([
+        { id: 'c1', name: '10A1', homeroomTeacher: { id: 'h1', fullName: 'Cô Mai' } },
+        { id: 'c2', name: '11B2', homeroomTeacher: { id: 'h1', fullName: 'Cô Mai' } },
+        { id: 'c3', name: '12C3', homeroomTeacher: null }
+      ])
+    )
+  )
+  let body: unknown
+  server.use(
+    http.put('*/api/v1/admin/users/h1/role', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ releasedClasses: ['10A1', '11B2'] })
+    })
+  )
+  const { user } = renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Cô Mai')
+  await user.click(rowOf('Cô Mai').getByRole('button', { name: 'Sửa' }))
+  await pick(user, 'Vai trò mới', 'Giáo viên')
+  expect(await screen.findByText(/đang chủ nhiệm lớp 10A1, 11B2/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
+  await waitFor(() => expect(body).toEqual({ role: 'TEACHER' }))
+  expect(await screen.findByText('Đã gỡ khỏi chủ nhiệm lớp 10A1, 11B2')).toBeInTheDocument()
 })
 
 it('Sửa sang Học sinh bắt buộc chọn lớp', async () => {
@@ -335,6 +367,17 @@ it('bộ lọc vai trò có Bảo vệ', async () => {
   await pick(user, 'Vai trò', 'Bảo vệ')
   await search(user)
   await waitFor(() => expect(urls.some((u) => u.searchParams.get('role') === 'GUARD')).toBe(true))
+})
+
+it('bộ lọc vai trò có Giáo viên chủ nhiệm', async () => {
+  useList()
+  const { user } = renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Cô Lan')
+  await pick(user, 'Vai trò', 'Giáo viên chủ nhiệm')
+  await search(user)
+  await waitFor(() =>
+    expect(urls.some((u) => u.searchParams.get('role') === 'HOMEROOM_TEACHER')).toBe(true)
+  )
 })
 
 it('Phó hiệu trưởng sửa vai trò GV: có lựa chọn Bảo vệ', async () => {

@@ -1,14 +1,16 @@
-import { Form, Input, InputNumber } from 'antd'
+import { Form, Input } from 'antd'
 import { EvaluationSource, type ScoreRowDto } from '@sotd/shared'
 import { useEditScore } from '../../../api/discipline'
 import { FormModal } from '../../../components/table'
+import { valueFromDetails, type CriterionValue } from '../scoring/drawer/CriterionBlock'
+import { DetailsField, detailsValidator, patchOf } from '../scoring/drawer/DetailsEditor'
 
 interface Values {
-  score?: number
+  value: CriterionValue
   note?: string | null
 }
 
-/** GV nề nếp / Admin sửa điểm, ghi chú một dòng đã chấm (D-83). */
+/** GV nề nếp / Admin sửa mức trừ, phát sinh và ghi chú một dòng đã chấm (D-83, D-93). */
 export function ScoreEditModal({ row, onClose }: { row: ScoreRowDto | null; onClose(): void }) {
   const edit = useEditScore()
   const reminder = row?.source === EvaluationSource.REMINDER
@@ -16,14 +18,14 @@ export function ScoreEditModal({ row, onClose }: { row: ScoreRowDto | null; onCl
     <FormModal<Values>
       open={row !== null}
       title="Sửa điểm"
-      initialValues={row ? { score: row.score, note: row.note ?? '' } : {}}
+      initialValues={row ? { value: valueFromDetails(row.details), note: row.note ?? '' } : {}}
       onCancel={onClose}
       onSubmit={async (v) => {
         if (!row) return
         const note = v.note?.trim() ? v.note.trim() : null
         await edit.mutateAsync({
           id: row.id,
-          ...(reminder ? {} : { score: v.score }),
+          ...(reminder ? {} : patchOf(row, v.value)),
           note
         })
         onClose()
@@ -31,18 +33,8 @@ export function ScoreEditModal({ row, onClose }: { row: ScoreRowDto | null; onCl
     >
       {row && <p>{`${row.targetName} — ${row.criterionName}`}</p>}
       {!reminder && row && (
-        <Form.Item
-          name="score"
-          label={`Điểm (tối đa ${row.maxScore})`}
-          rules={[{ required: true, message: 'Vui lòng nhập điểm' }]}
-        >
-          <InputNumber
-            aria-label="Điểm"
-            min={0}
-            max={row.maxScore}
-            step={0.5}
-            style={{ width: '100%' }}
-          />
+        <Form.Item name="value" rules={[{ validator: detailsValidator }]}>
+          <DetailsField row={row} />
         </Form.Item>
       )}
       <Form.Item name="note" label="Ghi chú">

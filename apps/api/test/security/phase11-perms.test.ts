@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import { createTestApp, type TestClock } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import { createAppeal, createClass, createEvaluation, createRoom } from '../helpers/factories'
+import { createAppeal, createClass, createEvaluation, makeTarget } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 
 let app: FastifyInstance
@@ -31,10 +31,10 @@ async function setup() {
   const principal = await createActor(app, prisma, { role: 'PRINCIPAL' })
   const guard = await createActor(app, prisma, { role: 'GUARD' })
   const student = await createActor(app, prisma, { classId: A.id })
-  const room = await createRoom(prisma, { classId: A.id })
+  const room = await makeTarget(prisma, { classId: A.id })
   // Dòng của Cờ đỏ tạo 3 ngày trước, đang có đề nghị OPEN.
   const ev = await createEvaluation(prisma, {
-    roomId: room.id,
+    targetId: room.id,
     maxScore: 5,
     score: 2,
     scorerId: redFlag.user.id,
@@ -57,12 +57,14 @@ describe('Quyền Quản lý nề nếp (D-78..D-83)', () => {
       const r = await who.api.post('/scoring/batches', {
         batchId: randomUUID(),
         mode: 'SKIP',
-        tab: 'DORM',
+        categoryId: s.room.categoryId,
         targetId: s.room.id
       })
       expect(r.statusCode).toBe(403)
     }
-    expect((await s.gv.api.get('/scoring/targets?tab=DORM')).statusCode).toBe(403)
+    expect(
+      (await s.gv.api.get(`/scoring/targets?categoryId=${s.room.categoryId}`)).statusCode
+    ).toBe(403)
   })
 
   it('Cờ đỏ xem đề nghị nhưng không xử lý', async () => {
@@ -74,15 +76,19 @@ describe('Quyền Quản lý nề nếp (D-78..D-83)', () => {
 
   it('ADMIN sửa dòng người khác quá 24 giờ dù có đề nghị OPEN; Hiệu trưởng thì không', async () => {
     const s = await setup()
-    expect((await s.admin.api.patch(`/evaluations/${s.ev.id}`, { score: 3 })).statusCode).toBe(200)
-    expect((await s.principal.api.patch(`/evaluations/${s.ev.id}`, { score: 1 })).statusCode).toBe(
+    expect((await s.admin.api.patch(`/evaluations/${s.ev.id}`, { note: 'x' })).statusCode).toBe(200)
+    expect((await s.principal.api.patch(`/evaluations/${s.ev.id}`, { note: 'y' })).statusCode).toBe(
       403
     )
   })
 
   it('GV nề nếp xóa dòng điểm, thêm tiêu chí, đặt Cờ đỏ; không đặt GV nề nếp', async () => {
     const s = await setup()
-    const c = await s.nn.api.post('/criteria', { tab: 'DORM', name: 'TC mới', maxScore: 5 })
+    const c = await s.nn.api.post('/criteria', {
+      categoryId: s.room.categoryId,
+      name: 'TC mới',
+      maxScore: 5
+    })
     expect(c.statusCode).toBe(201)
     const flag = await s.nn.api.put(`/admin/students/${s.student.user.id}/red-flag`, {
       value: true

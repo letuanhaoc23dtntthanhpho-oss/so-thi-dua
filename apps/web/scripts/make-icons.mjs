@@ -1,5 +1,7 @@
-/* global URL, Buffer */
-// Sinh icon PWA (PNG RGBA) chỉ bằng node:zlib. Chạy: node apps/web/scripts/make-icons.mjs
+/* global URL, Buffer, process */
+// Sinh icon PWA PLACEHOLDER (nền đỏ + chấm trắng) chỉ bằng node:zlib. Chạy: node apps/web/scripts/make-icons.mjs
+// CẢNH BÁO: icon thật là logo trường (D-111) nằm ở public/icons/icon-*.png; script này KHÔNG được ghi đè chúng.
+// Đầu ra là public/icons/placeholder-*.png; muốn ghi đè icon thật phải truyền --force-overwrite-logo.
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -45,10 +47,11 @@ function png(size) {
 }
 
 mkdirSync(outDir, { recursive: true })
+const force = process.argv.includes('--force-overwrite-logo')
 for (const [name, size] of [
-  ['icon-192.png', 192],
-  ['icon-512.png', 512],
-  ['apple-touch-icon.png', 180]
+  [force ? 'icon-192.png' : 'placeholder-192.png', 192],
+  [force ? 'icon-512.png' : 'placeholder-512.png', 512],
+  [force ? 'apple-touch-icon.png' : 'placeholder-apple-touch-icon.png', 180]
 ]) {
   writeFileSync(outDir + name, png(size))
 }
