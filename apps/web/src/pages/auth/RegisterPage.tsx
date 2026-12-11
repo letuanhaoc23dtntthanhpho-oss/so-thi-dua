@@ -106,12 +106,6 @@ export function RegisterPage() {
           style={{ marginBottom: 16 }}
         />
       )}
-      {providers?.google && !ticket && (
-        <>
-          <GoogleButton intent="signin" next="/" />
-          <Divider plain>hoặc đăng ký bằng email</Divider>
-        </>
-      )}
       {register.isError && (
         <Alert
           type="error"
@@ -195,6 +189,12 @@ export function RegisterPage() {
       >
         Đăng ký
       </Button>
+      {providers?.google && !ticket && (
+        <>
+          <Divider plain>hoặc</Divider>
+          <GoogleButton intent="signin" next="/" />
+        </>
+      )}
       <div style={{ marginTop: 16, textAlign: 'center' }}>
         Đã có tài khoản? <Link to="/dang-nhap">Đăng nhập</Link>
       </div>

@@ -48,12 +48,6 @@ export function LoginPage() {
       {redirectError && (
         <Alert type="error" showIcon title={redirectError} style={{ marginBottom: 16 }} />
       )}
-      {providers?.google && (
-        <>
-          <GoogleButton intent="signin" next={next} />
-          <Divider plain>hoặc đăng nhập bằng email</Divider>
-        </>
-      )}
       {lostMessage && (
         <Alert type="warning" showIcon title={lostMessage} style={{ marginBottom: 16 }} />
       )}
@@ -94,6 +88,12 @@ export function LoginPage() {
       <Button type="primary" htmlType="submit" block loading={login.isPending}>
         Đăng nhập
       </Button>
+      {providers?.google && (
+        <>
+          <Divider plain>hoặc</Divider>
+          <GoogleButton intent="signin" next={next} />
+        </>
+      )}
       <div style={{ marginTop: 16, textAlign: 'center' }}>
         Chưa có tài khoản? <Link to="/dang-ky">Đăng ký</Link>
       </div>

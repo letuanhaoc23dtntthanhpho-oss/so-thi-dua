@@ -134,3 +134,11 @@ it('UA Zalo: bấm nút Google mở hướng dẫn, không đổi location', asy
   expect(await screen.findByText('Mở bằng trình duyệt để đăng nhập Google')).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/dang-nhap')
 })
+
+it('nút Google nằm dưới nút Đăng nhập', async () => {
+  server.use(http.get('*/api/v1/auth/providers', () => HttpResponse.json({ google: true })))
+  renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  const google = await screen.findByRole('link', { name: /Tiếp tục với Google/ })
+  const submit = screen.getByRole('button', { name: 'Đăng nhập' })
+  expect(submit.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

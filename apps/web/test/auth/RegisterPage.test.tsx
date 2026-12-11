@@ -164,6 +164,8 @@ it('nút Tiếp tục với Google: hiện khi providers.google, ẩn khi false'
   const { unmount } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
   const link = await screen.findByRole('link', { name: 'Tiếp tục với Google' })
   expect(link).toHaveAttribute('href', '/api/v1/auth/google/start?intent=signin&next=%2F')
+  const submit = screen.getByRole('button', { name: 'Đăng ký' })
+  expect(submit.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   unmount()
   providers = { google: false }
   providersHits = 0
