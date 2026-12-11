@@ -21,16 +21,20 @@ export async function loadAuthUser(prisma: PrismaClient, userId: string): Promis
       emailVerifiedAt: true,
       deletedAt: true,
       lockedAt: true,
+      googleSub: true,
+      passwordHash: true,
       class: { select: { name: true, deletedAt: true } },
       monitorOf: { select: { id: true, deletedAt: true } },
       homeroomClasses: { where: { deletedAt: null }, select: { id: true, name: true } }
     }
   })
   if (!u) return null
-  const { class: cls, monitorOf, homeroomClasses, ...base } = u
+  const { class: cls, monitorOf, homeroomClasses, googleSub, passwordHash, ...base } = u
   const homeroom = sortByNameNumeric(homeroomClasses)
   return {
     ...base,
+    hasPassword: passwordHash !== null,
+    googleLinked: googleSub !== null,
     className: cls?.name ?? null,
     classDeleted: cls?.deletedAt != null,
     homeroomClasses: homeroom,

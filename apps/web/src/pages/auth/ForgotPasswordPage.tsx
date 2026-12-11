@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Form, Input, Space } from 'antd'
+import { Alert, Button, Form, Input, Space, Typography } from 'antd'
 import { LockOutlined, MailOutlined } from '@ant-design/icons'
 import { AuthTitle } from '../../layouts/AuthLayout'
 import { Link, useNavigate } from 'react-router'
@@ -75,6 +75,10 @@ export function ForgotPasswordPage() {
             style={{ marginBottom: 16 }}
           />
         )}
+        <Typography.Paragraph type="secondary">
+          Tài khoản đăng nhập bằng Google không dùng mật khẩu — hãy bấm Tiếp tục với Google ở trang
+          Đăng nhập.
+        </Typography.Paragraph>
         <Form.Item
           label="Email"
           name="email"
@@ -127,7 +131,13 @@ export function ForgotPasswordPage() {
         validateStatus={codeError ? 'error' : undefined}
         help={codeError ? 'Mã gồm 6 chữ số' : undefined}
       >
-        <Input.OTP length={6} autoFocus inputMode="numeric" value={code} onChange={(v) => setCode(stripSpaces(v) ?? '')} />
+        <Input.OTP
+          length={6}
+          autoFocus
+          inputMode="numeric"
+          value={code}
+          onChange={(v) => setCode(stripSpaces(v) ?? '')}
+        />
       </Form.Item>
       <Form.Item
         label="Mật khẩu mới"

@@ -57,6 +57,7 @@ export function adminUserRoutes(deps: {
             { header: 'Vai trò', value: (u) => ROLE_LABEL[u.role], width: 18 },
             { header: 'Lớp', value: (u) => u.className ?? '', width: 12 },
             { header: 'Trạng thái', value: (u) => accountStatusText(u), width: 18 },
+            { header: 'Đăng nhập Google', value: (u) => (u.googleLinked ? 'Có' : ''), width: 18 },
             { header: 'Ngày tạo', value: (u) => vnDateTimeText(new Date(u.createdAt)), width: 20 }
           ]
         })
@@ -74,6 +75,9 @@ export function adminUserRoutes(deps: {
     )
     app.post('/admin/users/:id/reset-password', { schema: { params }, ...pre }, async (request) =>
       adminUsers.resetPassword(request.user!, request.params.id)
+    )
+    app.post('/admin/users/:id/unlink-google', { schema: { params }, ...pre }, async (request) =>
+      adminUsers.unlinkGoogle(request.user!, request.params.id)
     )
     app.post('/admin/users/:id/restore', { schema: { params }, ...pre }, async (request) =>
       adminUsers.restore(request.user!, request.params.id)

@@ -11,7 +11,13 @@ export interface SessionService {
   revokeAll(userId: string): Promise<void>
   /** Hủy mọi phiên của người dùng trừ phiên có token keepToken. */
   revokeOthers(userId: string, keepToken: string): Promise<void>
+  /** Đặt dấu xác nhận Google (xóa tài khoản) cho phiên. */
+  markReauth(token: string): Promise<void>
+  /** true nếu phiên có dấu còn trong 5 phút; xóa dấu nguyên tử (một lần). */
+  consumeReauth(token: string, now: Date): Promise<boolean>
 }
+
+export const REAUTH_TTL_MS = 5 * 60_000
 
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex')
 
@@ -52,6 +58,24 @@ export function createSessionService(deps: { prisma: PrismaClient; clock: Clock 
 
     async revokeAll(userId) {
       await prisma.authSession.deleteMany({ where: { userId } })
+    },
+
+    async markReauth(token) {
+      await prisma.authSession.updateMany({
+        where: { tokenHash: hashToken(token) },
+        data: { reauthAt: clock.now() }
+      })
+    },
+
+    async consumeReauth(token, now) {
+      const res = await prisma.authSession.updateMany({
+        where: {
+          tokenHash: hashToken(token),
+          reauthAt: { gt: new Date(now.getTime() - REAUTH_TTL_MS) }
+        },
+        data: { reauthAt: null }
+      })
+      return res.count === 1
     },
 
     async revokeOthers(userId, keepToken) {

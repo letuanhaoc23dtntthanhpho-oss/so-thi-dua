@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { loadEnv } from '../../src/config/env'
 import { REGISTER_LIMIT } from '../../src/lib/rate-limits'
-import { registerAndLogin } from '../helpers/auth'
 import { createTestApp } from '../helpers/app'
 import { createUser, DEFAULT_PASSWORD, sampleProfile } from '../helpers/factories'
 
@@ -22,10 +21,18 @@ function register(app: FastifyInstance, xff: string) {
       role: 'STUDENT',
       acceptPrivacy: true,
       classId: randomUUID(),
-      email: `r-${randomUUID()}@test.vn`,
       password: DEFAULT_PASSWORD,
       profile: sampleProfile()
     }
+  })
+}
+
+function sendCode(app: FastifyInstance, email: string) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/signup/send-code',
+    headers: { 'x-app': 'sotd' },
+    payload: { email }
   })
 }
 
@@ -117,48 +124,23 @@ describe('rate limit', () => {
     }
   })
 
-  it('xác nhận email / gửi lại mã: 20 lượt/15 phút', async () => {
-    const { app } = await createTestApp()
-    apps.push(app)
-    const cookie = await registerAndLogin(app)
-    const post = (url: string, payload?: object) =>
-      app.inject({
-        method: 'POST',
-        url,
-        headers: { 'x-app': 'sotd', cookie },
-        ...(payload ? { payload } : {})
-      })
-    for (let i = 0; i < 20; i++) {
-      expect((await post('/api/v1/auth/verify-email', { code: '000000' })).statusCode).toBe(400)
-    }
-    const v = await post('/api/v1/auth/verify-email', { code: '000000' })
-    expect(v.statusCode).toBe(429)
-    expect(v.json().error.code).toBe('rate_limited')
-    for (let i = 0; i < 20; i++) await post('/api/v1/auth/resend-otp')
-    const r = await post('/api/v1/auth/resend-otp')
-    expect(r.statusCode).toBe(429)
-    expect(r.json().error.code).toBe('rate_limited')
-  })
-
-  it('trần OTP theo ngày tính theo IP + email: nhiều email khác nhau không bị chặn', async () => {
+  it('trần mã xác minh theo ngày tính theo IP + email: nhiều email khác nhau không bị chặn', async () => {
     const { app } = await createTestApp({ env: { ...loadEnv(), OTP_DAILY_LIMIT: 2 } })
     apps.push(app)
-    for (let i = 0; i < 6; i++) expect((await register(app, '9.9.9.9')).statusCode).not.toBe(429)
+    for (let i = 0; i < 6; i++) {
+      const res = await sendCode(app, `s${i}-${randomUUID()}@test.vn`)
+      expect(res.statusCode).toBe(204)
+    }
   })
 
-  it('đăng ký + gửi lại mã dùng chung trần OTP theo ngày cho cùng IP + email', async () => {
+  it('gửi mã (kể cả bị chặn chờ 60 giây) dùng chung trần theo ngày cho cùng IP + email', async () => {
     const { app } = await createTestApp({ env: { ...loadEnv(), OTP_DAILY_LIMIT: 3 } })
     apps.push(app)
-    const cookie = await registerAndLogin(app) // lượt 1
-    const resend = () =>
-      app.inject({
-        method: 'POST',
-        url: '/api/v1/auth/resend-otp',
-        headers: { 'x-app': 'sotd', cookie }
-      })
-    await resend() // lượt 2 (429 otp_cooldown)
-    await resend() // lượt 3
-    const res = await resend()
+    const email = `same-${randomUUID()}@test.vn`
+    expect((await sendCode(app, email)).statusCode).toBe(204) // lượt 1
+    expect((await sendCode(app, email)).json().error.code).toBe('otp_cooldown') // lượt 2
+    expect((await sendCode(app, email)).json().error.code).toBe('otp_cooldown') // lượt 3
+    const res = await sendCode(app, email)
     expect(res.statusCode).toBe(429)
     expect(res.json().error.code).toBe('rate_limited')
   })

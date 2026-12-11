@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
 import { sampleProfile, createClass, createUser, DEFAULT_PASSWORD } from '../helpers/factories'
 import { anonApi, createActor } from '../helpers/http'
+import { signupTicket } from '../helpers/auth'
 import { resetDb } from '../helpers/db'
 
 describe('ngữ cảnh đăng nhập thật', () => {
@@ -117,14 +118,18 @@ describe('ngữ cảnh đăng nhập thật', () => {
     const anon = anonApi(app)
     const list = (await anon.get('/public/classes')).json() as { name: string }[]
     expect(list.map((c) => c.name)).toEqual(['6A', '10A', '11A'])
-    const res = await anon.post('/auth/register', {
-      email: 'hs-moi@test.vn',
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      headers: { 'x-app': 'sotd', cookie: await signupTicket(app, 'hs-moi@test.vn') },
+      payload: {
       password: 'matkhau123',
       fullName: 'Học Sinh Mới',
       role: 'STUDENT',
       classId: gone.id,
       acceptPrivacy: true,
       profile: sampleProfile()
+      }
     })
     expect(res.statusCode).toBe(400)
     expect(res.json().error.code).toBe('class_not_found')

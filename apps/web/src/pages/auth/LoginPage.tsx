@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import { Alert, Button, Form, Input } from 'antd'
+import { Alert, Button, Divider, Form, Input } from 'antd'
 import { LockOutlined, MailOutlined } from '@ant-design/icons'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { useLogin } from '../../api/auth'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { AUTH_REDIRECT_ERRORS } from '@sotd/shared'
+import { useAuthProviders, useLogin } from '../../api/auth'
 import { consumeAuthLostMessage } from '../../lib/auth-lost'
 import { ApiError, errorMessage } from '../../lib/errors'
 import { intendedPath, routeForUser } from '../../auth/route-for-user'
 import { stripSpaces } from '../../lib/form-normalize'
 import { AuthTitle } from '../../layouts/AuthLayout'
+import { GoogleButton } from './GoogleButton'
 
 interface LoginValues {
   email: string
@@ -19,6 +21,14 @@ export function LoginPage() {
   const location = useLocation()
   const login = useLogin()
   const [lostMessage] = useState(consumeAuthLostMessage)
+  const [params] = useSearchParams()
+  const providers = useAuthProviders().data
+  const code = params.get('loi')
+  const redirectError =
+    code && Object.hasOwn(AUTH_REDIRECT_ERRORS, code)
+      ? AUTH_REDIRECT_ERRORS[code as keyof typeof AUTH_REDIRECT_ERRORS]
+      : null
+  const next = intendedPath(location.state) ?? '/'
 
   const onFinish = (v: LoginValues) =>
     login.mutate(
@@ -35,6 +45,15 @@ export function LoginPage() {
   return (
     <Form<LoginValues> name="login" layout="vertical" onFinish={onFinish}>
       <AuthTitle>Thông tin đăng nhập</AuthTitle>
+      {redirectError && (
+        <Alert type="error" showIcon title={redirectError} style={{ marginBottom: 16 }} />
+      )}
+      {providers?.google && (
+        <>
+          <GoogleButton intent="signin" next={next} />
+          <Divider plain>hoặc đăng nhập bằng email</Divider>
+        </>
+      )}
       {lostMessage && (
         <Alert type="warning" showIcon title={lostMessage} style={{ marginBottom: 16 }} />
       )}

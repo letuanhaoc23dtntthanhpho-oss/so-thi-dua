@@ -50,3 +50,40 @@ describe('session service', () => {
     expect(await svc.resolveUserId('khong-co')).toBeNull()
   })
 })
+
+describe('session reauth (dấu xác nhận Google xóa tài khoản)', () => {
+  beforeEach(() => resetDb(prisma))
+
+  it('markReauth rồi consumeReauth: true một lần, lần hai false', async () => {
+    const clock = fixedClock('2026-12-09T00:00:00Z')
+    const svc = createSessionService({ prisma, clock })
+    const token = await svc.create((await createUser(prisma)).id)
+    expect(await svc.consumeReauth(token, clock.now())).toBe(false)
+    await svc.markReauth(token)
+    clock.advance(4 * 60_000)
+    expect(await svc.consumeReauth(token, clock.now())).toBe(true)
+    expect(await svc.consumeReauth(token, clock.now())).toBe(false)
+    expect((await prisma.authSession.findFirstOrThrow()).reauthAt).toBeNull()
+  })
+
+  it('quá 5 phút thì false', async () => {
+    const clock = fixedClock('2026-12-09T00:00:00Z')
+    const svc = createSessionService({ prisma, clock })
+    const token = await svc.create((await createUser(prisma)).id)
+    await svc.markReauth(token)
+    clock.advance(5 * 60_000 + 1)
+    expect(await svc.consumeReauth(token, clock.now())).toBe(false)
+  })
+
+  it('dấu của phiên này không dùng được cho phiên khác; consume song song chỉ một thắng', async () => {
+    const clock = fixedClock('2026-12-09T00:00:00Z')
+    const svc = createSessionService({ prisma, clock })
+    const u = await createUser(prisma)
+    const a = await svc.create(u.id)
+    const b = await svc.create(u.id)
+    await svc.markReauth(a)
+    expect(await svc.consumeReauth(b, clock.now())).toBe(false)
+    const r = await Promise.all([svc.consumeReauth(a, clock.now()), svc.consumeReauth(a, clock.now())])
+    expect(r.filter(Boolean)).toHaveLength(1)
+  })
+})

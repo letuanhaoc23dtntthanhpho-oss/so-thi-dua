@@ -18,8 +18,12 @@ import { filesRoutes } from './modules/files/files.routes'
 import { authPlugin } from './plugins/auth'
 import { createSessionService } from './modules/auth/session.service'
 import { createOtpService } from './modules/auth/otp.service'
+import { createSignupService } from './modules/auth/signup.service'
 import { createAuthService } from './modules/auth/auth.service'
 import { authRoutes } from './modules/auth/auth.routes'
+import type { GoogleOAuth } from './lib/google-oauth'
+import { googleRoutes } from './modules/auth/google.routes'
+import { requestLogSerializer } from './lib/log-serializers'
 import { createAccountService } from './modules/account/account.service'
 import { accountRoutes } from './modules/account/account.routes'
 import { publicRoutes } from './modules/public/public.routes'
@@ -68,16 +72,22 @@ export type AppDeps = {
   clock: Clock
   storage: ObjectStorage
   push: PushSender
+  /** null/undefined = đăng nhập Google tắt. */
+  google?: GoogleOAuth | null
+  /** Chỉ test: bắt log (bật log mức info khi NODE_ENV=test). */
+  logStream?: NodeJS.WritableStream
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: deps.env.TRUST_PROXY,
-    logger:
-      deps.env.NODE_ENV === 'test'
+    logger: deps.logStream
+      ? { level: 'info', stream: deps.logStream, serializers: { req: requestLogSerializer } }
+      : deps.env.NODE_ENV === 'test'
         ? false
         : {
-            redact: ['req.headers.authorization', 'req.headers.cookie']
+            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            serializers: { req: requestLogSerializer }
           }
   }).withTypeProvider<ZodTypeProvider>()
 
@@ -108,7 +118,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     clock: deps.clock,
     secret: deps.env.OTP_SECRET
   })
-  const auth = createAuthService({ prisma: deps.prisma, clock: deps.clock, sessions, otp })
+  const signup = createSignupService({
+    prisma: deps.prisma,
+    mailer: deps.mailer,
+    clock: deps.clock,
+    secret: deps.env.OTP_SECRET
+  })
+  const auth = createAuthService({
+    prisma: deps.prisma,
+    clock: deps.clock,
+    sessions,
+    otp,
+    signup,
+    mailer: deps.mailer
+  })
   const account = createAccountService({ prisma: deps.prisma, clock: deps.clock, sessions })
   authPlugin(app, { prisma: deps.prisma, sessions })
   // Dùng bởi các module gửi thông báo.
@@ -126,7 +149,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(pushRoutes({ prisma: deps.prisma, push: deps.push, clock: deps.clock }), {
     prefix: '/api/v1'
   })
-  await app.register(authRoutes({ env: deps.env, auth, clock: deps.clock }), { prefix: '/api/v1' })
+  await app.register(authRoutes({ env: deps.env, auth, signup, clock: deps.clock }), { prefix: '/api/v1' })
+  await app.register(
+    googleRoutes({
+      env: deps.env,
+      prisma: deps.prisma,
+      clock: deps.clock,
+      sessions,
+      signup,
+      google: deps.google ?? null
+    }),
+    { prefix: '/api/v1' }
+  )
   await app.register(accountRoutes({ auth, account }), { prefix: '/api/v1' })
   await app.register(publicRoutes(deps), { prefix: '/api/v1' })
   await app.register(

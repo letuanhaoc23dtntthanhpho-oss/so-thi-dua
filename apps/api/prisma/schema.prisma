@@ -37,10 +37,11 @@ enum UserStatus {
 model User {
   id                  String     @id @default(uuid()) @db.Uuid
   email               String     @unique // luôn lưu lowercase + trim
-  passwordHash        String
+  passwordHash        String? // null = tài khoản chỉ đăng nhập bằng Google
+  googleSub           String?    @unique
   fullName            String
   role                Role       @default(STUDENT)
-  status              UserStatus @default(UNVERIFIED)
+  status              UserStatus @default(PENDING)
   isRedFlag           Boolean    @default(false)
   isDisciplineTeacher Boolean    @default(false) // GV phụ trách nề nếp — chỉ TEACHER/HOMEROOM_TEACHER (CHECK user_discipline_teacher, D-49)
   classId             String?    @db.Uuid
@@ -111,9 +112,34 @@ model AuthSession {
   expiresAt  DateTime // createdAt + 30 ngày
   createdAt  DateTime @default(now())
   lastUsedAt DateTime @default(now())
+  reauthAt   DateTime? // dấu xác nhận Google cho xóa tài khoản
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+enum SignupVia {
+  EMAIL
+  GOOGLE
+}
+
+model SignupVerification {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String
+  codeHash        String?
+  attempts        Int       @default(0)
+  expiresAt       DateTime
+  verifiedAt      DateTime?
+  via             SignupVia @default(EMAIL)
+  googleSub       String?
+  googleName      String?
+  ticketHash      String?   @unique
+  ticketExpiresAt DateTime?
+  consumedAt      DateTime?
+  ip              String?
+  createdAt       DateTime  @default(now())
+
+  @@index([email, createdAt])
 }
 
 model Class {

@@ -1,10 +1,15 @@
 import { http, HttpResponse } from 'msw'
-import { screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import { AUTH_REDIRECT_ERRORS } from '@sotd/shared'
+import { afterEach, expect, it, vi } from 'vitest'
 import { LoginPage } from '../../src/pages/auth/LoginPage'
 import { server } from '../msw'
 import { renderWithProviders } from '../utils/render'
 import { setViewport } from '../utils/viewport'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 async function submit(code: string, message: string, status = 403) {
   setViewport(1440)
@@ -61,7 +66,10 @@ it('cắt khoảng trắng quanh email trước khi gửi', async () => {
   server.use(
     http.post('*/api/v1/auth/login', async ({ request }) => {
       body = (await request.json()) as { email?: string }
-      return HttpResponse.json({ error: { code: 'invalid_credentials', message: 'Sai' } }, { status: 401 })
+      return HttpResponse.json(
+        { error: { code: 'invalid_credentials', message: 'Sai' } },
+        { status: 401 }
+      )
     })
   )
   const { user } = renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
@@ -78,4 +86,51 @@ it('đánh dấu * các trường bắt buộc', () => {
   renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
   expect(screen.getByText('Email').closest('label')).toHaveClass('ant-form-item-required')
   expect(screen.getByText('Mật khẩu').closest('label')).toHaveClass('ant-form-item-required')
+})
+
+const providersHandler = (google: boolean, seen?: { done: boolean }) =>
+  http.get('*/api/v1/auth/providers', () => {
+    if (seen) seen.done = true
+    return HttpResponse.json({ google })
+  })
+
+it('hiện nút Google khi providers.google, link intent=signin', async () => {
+  setViewport(1440)
+  server.use(providersHandler(true))
+  renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  expect(await screen.findByRole('link', { name: 'Tiếp tục với Google' })).toHaveAttribute(
+    'href',
+    '/api/v1/auth/google/start?intent=signin&next=%2F'
+  )
+})
+
+it('ẩn nút Google khi providers.google=false', async () => {
+  setViewport(1440)
+  const seen = { done: false }
+  server.use(providersHandler(false, seen))
+  renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  await waitFor(() => expect(seen.done).toBe(true))
+  await screen.findByRole('button', { name: 'Đăng nhập' })
+  expect(screen.queryByRole('link', { name: 'Tiếp tục với Google' })).not.toBeInTheDocument()
+})
+
+it('?loi=google_linked_other hiện Alert đúng câu; mã lạ bị bỏ qua', async () => {
+  setViewport(1440)
+  server.use(providersHandler(true))
+  const first = renderWithProviders(<LoginPage />, { route: '/dang-nhap?loi=google_linked_other' })
+  expect(await screen.findByText(AUTH_REDIRECT_ERRORS.google_linked_other)).toBeInTheDocument()
+  first.unmount()
+  renderWithProviders(<LoginPage />, { route: '/dang-nhap?loi=khong_biet' })
+  await screen.findByRole('button', { name: 'Đăng nhập' })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('UA Zalo: bấm nút Google mở hướng dẫn, không đổi location', async () => {
+  setViewport(1440)
+  server.use(providersHandler(true))
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 13) Zalo/1.0')
+  const { user, router } = renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  await user.click(await screen.findByRole('link', { name: 'Tiếp tục với Google' }))
+  expect(await screen.findByText('Mở bằng trình duyệt để đăng nhập Google')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/dang-nhap')
 })

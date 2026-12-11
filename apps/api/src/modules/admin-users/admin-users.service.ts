@@ -25,7 +25,7 @@ import type { SessionService } from '../auth/session.service'
 
 export type AdminUserService = ReturnType<typeof createAdminUserService>
 
-type Action = 'role' | 'lock' | 'unlock' | 'remove' | 'restore' | 'reset_password'
+type Action = 'role' | 'lock' | 'unlock' | 'remove' | 'restore' | 'reset_password' | 'unlink_google'
 
 const userInclude = {
   class: { select: { name: true } }
@@ -45,7 +45,9 @@ function toDto(u: Row): AdminUserDto {
     isRedFlag: u.isRedFlag,
     lockedAt: u.lockedAt?.toISOString() ?? null,
     deletedAt: u.deletedAt?.toISOString() ?? null,
-    createdAt: u.createdAt.toISOString()
+    createdAt: u.createdAt.toISOString(),
+    googleLinked: u.googleSub !== null,
+    hasPassword: u.passwordHash !== null
   }
 }
 
@@ -61,6 +63,7 @@ function listWhere(q: AdminUsersExportQuery): Prisma.UserWhereInput {
   }
   if (q.role) where.role = q.role
   if (q.classId) where.classId = q.classId
+  if (q.google) where.googleSub = { not: null }
   if (q.status === 'LOCKED') where.lockedAt = { not: null }
   else if (q.status === 'DELETED') where.deletedAt = { not: null }
   else if (q.status) {
@@ -210,11 +213,30 @@ export function createAdminUserService(deps: {
     async resetPassword(actor: AuthUser, id: string): Promise<TemporaryPasswordDto> {
       const temporaryPassword = generateTemporaryPassword()
       const passwordHash = await hashPassword(temporaryPassword)
-      await act(actor, id, 'reset_password', null, async (tx) => {
+      await act(actor, id, 'reset_password', null, async (tx, target) => {
+        if (target.googleSub !== null && target.passwordHash === null) {
+          throw new HttpError(
+            400,
+            'google_account',
+            'Tài khoản đăng nhập bằng Google. Hãy gỡ liên kết Google trước khi đặt mật khẩu.'
+          )
+        }
         await tx.user.update({ where: { id }, data: { passwordHash } })
       })
       await sessions.revokeAll(id)
       return { temporaryPassword }
+    },
+
+    /** Gỡ liên kết Google (đặt googleSub = null) và thu hồi mọi phiên; bước tiếp theo là đặt mật khẩu tạm. */
+    async unlinkGoogle(actor: AuthUser, id: string): Promise<AdminUserDto> {
+      const dto = await act(actor, id, 'unlink_google', null, async (tx, target) => {
+        if (target.googleSub === null) {
+          throw new HttpError(400, 'not_google_linked', 'Tài khoản chưa liên kết Google')
+        }
+        await tx.user.update({ where: { id }, data: { googleSub: null } })
+      })
+      await sessions.revokeAll(id)
+      return dto
     },
 
     restore(actor: AuthUser, id: string): Promise<AdminUserDto> {

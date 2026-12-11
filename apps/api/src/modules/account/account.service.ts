@@ -54,6 +54,13 @@ export function createAccountService(deps: {
         where: { id: user.id },
         select: { passwordHash: true }
       })
+      if (row.passwordHash === null) {
+        throw new HttpError(
+          400,
+          'password_not_set',
+          'Tài khoản đăng nhập bằng Google không dùng mật khẩu.'
+        )
+      }
       if (!(await verifyPassword(row.passwordHash, i.currentPassword))) {
         throw new HttpError(400, 'invalid_password', 'Mật khẩu không đúng')
       }
@@ -64,13 +71,31 @@ export function createAccountService(deps: {
       await sessions.revokeOthers(user.id, currentToken)
     },
 
-    async deleteAccount(user: AuthUser, password: string): Promise<void> {
+    async deleteAccount(
+      user: AuthUser,
+      currentToken: string,
+      password: string | undefined
+    ): Promise<void> {
       const row = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
         select: { passwordHash: true }
       })
-      if (!(await verifyPassword(row.passwordHash, password))) {
-        throw new HttpError(400, 'invalid_password', 'Mật khẩu không đúng')
+      if (row.passwordHash === null) {
+        // Tài khoản Google không mật khẩu: cần dấu xác nhận lại bằng Google (5 phút, dùng một lần).
+        if (!(await sessions.consumeReauth(currentToken, clock.now()))) {
+          throw new HttpError(
+            400,
+            'reauth_required',
+            'Vui lòng xác nhận lại bằng Google trước khi xóa tài khoản.'
+          )
+        }
+      } else {
+        if (password === undefined) {
+          throw new HttpError(400, 'password_required', 'Vui lòng nhập mật khẩu')
+        }
+        if (!(await verifyPassword(row.passwordHash, password))) {
+          throw new HttpError(400, 'invalid_password', 'Mật khẩu không đúng')
+        }
       }
       await prisma.$transaction(async (tx) => {
         await lockAdmins(tx)

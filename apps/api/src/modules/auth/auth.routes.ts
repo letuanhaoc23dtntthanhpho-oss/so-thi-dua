@@ -6,7 +6,8 @@ import {
   normalizeEmail,
   registerSchema,
   resetPasswordSchema,
-  verifyEmailSchema
+  signupSendCodeSchema,
+  signupVerifyCodeSchema
 } from '@sotd/shared'
 import {
   FORGOT_PASSWORD_LIMIT,
@@ -15,8 +16,9 @@ import {
   LOGIN_IP_LIMIT,
   NATIONAL_ID_PROBE_LIMIT,
   OTP_DAILY_WINDOW_MS,
-  RESEND_OTP_LIMIT,
   RESET_PASSWORD_LIMIT,
+  SIGNUP_SEND_CODE_IP_LIMIT,
+  SIGNUP_SEND_CODE_LIMIT,
   VERIFY_EMAIL_LIMIT,
   ipUserKey,
   ipEmailKey
@@ -25,17 +27,25 @@ import type { Env } from '../../config/env'
 import type { Clock } from '../../lib/clock'
 import { HttpError } from '../../lib/http-error'
 import { createWindowLimiter } from '../../lib/window-limiter'
-import { requireAuth, requireUnverified, SESSION_COOKIE } from '../../plugins/auth'
+import { requireAuth, SESSION_COOKIE } from '../../plugins/auth'
 import type { AuthService } from './auth.service'
 import { toMe } from './me'
 import { SESSION_TTL_MS } from './session.service'
+import {
+  SIGNUP_COOKIE,
+  SIGNUP_COOKIE_PATH,
+  signupCookieOptions,
+  signupTicketMissing,
+  type SignupService
+} from './signup.service'
 
 export function authRoutes(deps: {
   env: Env
   auth: AuthService
+  signup: SignupService
   clock: Clock
 }): FastifyPluginAsync {
-  const { env, auth, clock } = deps
+  const { env, auth, signup, clock } = deps
   const limiter = createWindowLimiter(clock)
   // Theo IP + email để cả trường dùng chung một IP (NAT) không chặn lẫn nhau.
   const otpDaily = async (request: {
@@ -57,6 +67,9 @@ export function authRoutes(deps: {
   // Chống dò CCCD: đếm số lần 'số CCCD đã dùng' theo IP; quá trần thì lần trùng CCCD tiếp theo nhận 429
   // thay vì 409. Đăng ký hợp lệ không bị chặn (cả trường dùng chung một IP qua Wi-Fi).
   const nationalIdProbeKey = (request: { ip: string }) => `nid|${request.ip}`
+  // Trần gửi mã theo IP (mọi email), chạy TRƯỚC kiểm tra email_taken.
+  const sendCodeIp = async (request: { ip: string }) =>
+    limiter.hit(`sendcode|${request.ip}`, SIGNUP_SEND_CODE_IP_LIMIT)
   const me = async (userId: string) => toMe(await auth.loadAuthUser(userId))
 
   return async (instance) => {
@@ -74,19 +87,62 @@ export function authRoutes(deps: {
       })
 
     app.post(
+      '/auth/signup/send-code',
+      {
+        schema: { body: signupSendCodeSchema },
+        config: {
+          rateLimit: { ...SIGNUP_SEND_CODE_LIMIT, hook: 'preHandler', keyGenerator: ipEmailKey }
+        },
+        preHandler: [sendCodeIp, otpDaily]
+      },
+      async (request, reply) => {
+        await signup.sendCode(request.body.email, request.ip)
+        return reply.code(204).send()
+      }
+    )
+
+    app.post(
+      '/auth/signup/verify-code',
+      {
+        schema: { body: signupVerifyCodeSchema },
+        config: {
+          rateLimit: { ...VERIFY_EMAIL_LIMIT, hook: 'preHandler', keyGenerator: ipEmailKey }
+        }
+      },
+      async (request, reply) => {
+        const { ticket, info } = await signup.verifyCode(request.body.email, request.body.code)
+        reply.setCookie(SIGNUP_COOKIE, ticket, signupCookieOptions(env))
+        return info
+      }
+    )
+
+    app.get('/auth/signup/ticket', async (request) => {
+      const ticket = request.cookies[SIGNUP_COOKIE]
+      const info = ticket ? await signup.peek(ticket) : null
+      if (!info) {
+        throw new HttpError(404, 'signup_ticket_missing', signupTicketMissing().message)
+      }
+      return info
+    })
+
+    app.delete('/auth/signup/ticket', async (request, reply) => {
+      const ticket = request.cookies[SIGNUP_COOKIE]
+      if (ticket) await signup.discard(ticket)
+      reply.clearCookie(SIGNUP_COOKIE, { path: SIGNUP_COOKIE_PATH })
+      return reply.code(204).send()
+    })
+
+    app.post(
       '/auth/register',
       {
         schema: { body: registerSchema },
         // Đếm theo IP; hook preHandler để body đã được xác thực.
-        config: { rateLimit: { ...REGISTER_LIMIT, hook: 'preHandler' } },
-        preHandler: [otpDaily]
+        config: { rateLimit: { ...REGISTER_LIMIT, hook: 'preHandler' } }
       },
       async (request, reply) => {
-        let result: { userId: string; token: string; mailSent: boolean }
+        let result: { userId: string; token: string }
         try {
-          result = await auth.register(request.body, (err) =>
-            request.log.error({ err: (err as { cause?: unknown }).cause ?? err }, 'register_mail_failed')
-          )
+          result = await auth.register(request.body, request.cookies[SIGNUP_COOKIE])
         } catch (err) {
           if (err instanceof HttpError && err.code === 'national_id_taken') {
             // Ném 429 khi đã chạm trần; nếu chưa thì tính một lượt rồi trả 409 như cũ.
@@ -94,39 +150,10 @@ export function authRoutes(deps: {
           }
           throw err
         }
-        const { userId, token, mailSent } = result
-        setSession(reply, token)
+        setSession(reply, result.token)
+        reply.clearCookie(SIGNUP_COOKIE, { path: SIGNUP_COOKIE_PATH })
         reply.code(201)
-        return { ...(await me(userId)), mailSent }
-      }
-    )
-
-    app.post(
-      '/auth/verify-email',
-      {
-        schema: { body: verifyEmailSchema },
-        config: {
-          rateLimit: { ...VERIFY_EMAIL_LIMIT, hook: 'preHandler', keyGenerator: ipUserKey }
-        },
-        preHandler: [requireUnverified]
-      },
-      async (request) => {
-        await auth.verifyEmail(request.user!, request.body.code)
-        return me(request.user!.id)
-      }
-    )
-
-    app.post(
-      '/auth/resend-otp',
-      {
-        config: {
-          rateLimit: { ...RESEND_OTP_LIMIT, hook: 'preHandler', keyGenerator: ipUserKey }
-        },
-        preHandler: [requireUnverified, otpDaily]
-      },
-      async (request, reply) => {
-        await auth.resendOtp(request.user!)
-        return reply.code(204).send()
+        return me(result.userId)
       }
     )
 

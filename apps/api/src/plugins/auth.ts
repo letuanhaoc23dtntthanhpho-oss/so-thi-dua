@@ -25,6 +25,8 @@ export type AuthUser = Pick<
   | 'deletedAt'
   | 'lockedAt'
 > & {
+  hasPassword: boolean
+  googleLinked: boolean
   className: string | null
   classDeleted: boolean
   homeroomClasses: { id: string; name: string }[]
@@ -97,17 +99,6 @@ export function requireAnyCap(...caps: (keyof Capabilities)[]) {
     if (!caps.some((k) => c[k])) {
       throw new HttpError(403, 'forbidden', 'Bạn không có quyền thực hiện thao tác này')
     }
-  }
-}
-
-/** Chỉ cho người dùng chưa xác nhận email. */
-export async function requireUnverified(
-  request: FastifyRequest,
-  reply: FastifyReply
-): Promise<void> {
-  await requireAuth(request, reply)
-  if (request.user!.emailVerifiedAt !== null) {
-    throw new HttpError(409, 'already_verified', 'Email đã được xác nhận')
   }
 }
 

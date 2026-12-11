@@ -34,21 +34,17 @@ export const deletedAccountsStep: RetentionStep = {
   }
 }
 
-export const UNVERIFIED_TTL_MS = 24 * 3_600_000
+export const SIGNUP_VERIFICATION_TTL_MS = 24 * 3_600_000
 
 /**
- * Xóa hẳn tài khoản đăng ký quá 24 giờ mà chưa xác minh email (trả chỗ email/CCCD đã giữ).
- * Hồ sơ học sinh, OTP, phiên xóa theo Cascade.
+ * Xóa dòng SignupVerification (mã xác minh email/vé đăng ký) tạo quá 24 giờ.
+ * Mã hiệu lực 10 phút, vé 30 phút nên mọi dòng quá hạn này đều đã vô dụng.
  */
-export const unverifiedAccountsStep: RetentionStep = {
-  name: 'unverifiedAccounts',
+export const signupVerificationsStep: RetentionStep = {
+  name: 'signupVerifications',
   async run(deps, now) {
-    const r = await deps.prisma.user.deleteMany({
-      where: {
-        status: 'UNVERIFIED',
-        emailVerifiedAt: null,
-        createdAt: { lt: new Date(now.getTime() - UNVERIFIED_TTL_MS) }
-      }
+    const r = await deps.prisma.signupVerification.deleteMany({
+      where: { createdAt: { lt: new Date(now.getTime() - SIGNUP_VERIFICATION_TTL_MS) } }
     })
     return r.count
   }

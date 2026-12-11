@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loginSchema, registerSchema, verifyEmailSchema } from '../src/schemas/auth'
+import { loginSchema, registerSchema } from '../src/schemas/auth'
 
 describe('auth schemas', () => {
   it('HS thiếu lớp bị lỗi ở classId', () => {
@@ -22,7 +22,6 @@ describe('auth schemas', () => {
       acceptPrivacy: true
     })
     expect(r.classId).toBeUndefined()
-    expect(r.email).toBe('h@b.vn')
   })
   it('mật khẩu 5 ký tự và họ tên toàn khoảng trắng bị từ chối', () => {
     expect(
@@ -55,10 +54,6 @@ describe('auth schemas', () => {
     }
     const ok = registerSchema.parse({ ...base, acceptPrivacy: true })
     expect('acceptPrivacy' in ok).toBe(false)
-  })
-  it('mã OTP phải đúng 6 chữ số', () => {
-    expect(verifyEmailSchema.safeParse({ code: '12345a' }).success).toBe(false)
-    expect(verifyEmailSchema.safeParse({ code: '012345' }).success).toBe(true)
   })
   it('loginSchema chuẩn hóa email', () => {
     expect(loginSchema.parse({ email: ' A@B.vn ', password: 'x' }).email).toBe('a@b.vn')

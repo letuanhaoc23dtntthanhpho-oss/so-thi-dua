@@ -197,7 +197,7 @@ describe('runRetention', () => {
       'emailOtps',
       'leaveRequests',
       'announcements',
-      'unverifiedAccounts',
+      'signupVerifications',
       'deletedAccounts'
     ])
   })

@@ -76,3 +76,13 @@ it('mobile: mở bằng Drawer dưới', async () => {
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText('Đổi mật khẩu')).toBeInTheDocument()
 })
+
+it('tài khoản Google không dùng mật khẩu: ẩn mục Đổi mật khẩu', async () => {
+  setViewport(1440)
+  const { user } = renderWithProviders(<UserMenu />, {
+    me: makeMe({ user: { hasPassword: false, googleLinked: true } })
+  })
+  await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
+  await screen.findByText('Xóa tài khoản')
+  expect(screen.queryByText('Đổi mật khẩu')).toBeNull()
+})

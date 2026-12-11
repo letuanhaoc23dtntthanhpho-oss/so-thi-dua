@@ -35,6 +35,14 @@ ask PRINCIPAL_EMAIL "Email tài khoản Hiệu trưởng"
 ask_secret PRINCIPAL_PASS "Mật khẩu Hiệu trưởng"
 ask_secret DEMO_PASS "Mật khẩu chung cho tài khoản mẫu (demo)"
 
+echo "Đăng nhập bằng Google (tùy chọn, hướng dẫn: docs/DEPLOY.md 'Bật đăng nhập bằng Google'). Để trống = tắt nút Google."
+ask GOOGLE_CLIENT_ID "GOOGLE_CLIENT_ID (để trống nếu chưa có)" ""
+GOOGLE_CLIENT_SECRET=""
+if [ -n "$GOOGLE_CLIENT_ID" ]; then
+  read -r -s -p "GOOGLE_CLIENT_SECRET: " GOOGLE_CLIENT_SECRET; echo
+  case "$GOOGLE_CLIENT_SECRET" in *"'"*|*'"'*|*'#'*|*'\'*|*' '*) die "GOOGLE_CLIENT_SECRET không được chứa khoảng trắng hoặc ký tự nháy, # hay gạch ngược";; esac
+fi
+
 PGPASS="$(openssl rand -hex 24)"
 umask 077
 mkdir -p "$SOTD_HOME"
@@ -67,6 +75,10 @@ MAIL_FROM="PTDT nội trú THCS và THPT TP Quảng Ninh <thongbao@$DOMAIN>"
 # VAPID_PRIVATE_KEY=
 # VAPID_SUBJECT=mailto:thongbao@$DOMAIN
 
+# Đăng nhập bằng Google: để trống = ẩn nút Google (docs/DEPLOY.md)
+GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
+
 SEED_ADMIN_EMAIL='$ADMIN_EMAIL'
 SEED_ADMIN_PASSWORD='$ADMIN_PASS'
 SEED_PRINCIPAL_EMAIL='$PRINCIPAL_EMAIL'
@@ -76,4 +88,4 @@ SEED_DEMO_PASSWORD='$DEMO_PASS'
 ALLOW_DEMO_IN_PRODUCTION=true
 ENVEOF
 chmod 600 "$SOTD_ENV"
-echo "Đã tạo $SOTD_ENV (chmod 600). Bước tiếp theo: điền SMTP_* và VAPID_*, rồi chạy deploy.ps1; sau lần deploy đầu chạy bash $SOTD_HOME/app/deploy/seed.sh [demo] (tạo tài khoản rồi tự xóa mật khẩu SEED_* khỏi .env)."
+echo "Đã tạo $SOTD_ENV (chmod 600). Bước tiếp theo: điền SMTP_* và VAPID_* (và GOOGLE_* nếu chưa nhập), rồi chạy deploy.ps1; sau lần deploy đầu chạy bash $SOTD_HOME/app/deploy/seed.sh [demo] (tạo tài khoản rồi tự xóa mật khẩu SEED_* khỏi .env)."

@@ -179,7 +179,9 @@ const adminUsersFilter = {
   q: q.optional(),
   role: z.enum(Role).optional(),
   status: z.union([z.enum(UserStatus), z.literal('LOCKED'), z.literal('DELETED')]).optional(),
-  classId: uuid.optional()
+  classId: uuid.optional(),
+  /** Chỉ tài khoản đã liên kết Google (D-122). */
+  google: z.literal('true').optional()
 }
 export const adminUsersQuerySchema = z.object({ ...adminUsersFilter, page, pageSize })
 export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>

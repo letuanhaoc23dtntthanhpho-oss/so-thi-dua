@@ -41,3 +41,5 @@ export const useDeleteUser = () =>
   useUserAction((id: string) => apiFetch(`/admin/users/${id}`, { method: 'DELETE' }))
 export const useRestoreUser = () =>
   useUserAction((id: string) => apiFetch(`/admin/users/${id}/restore`, { method: 'POST' }))
+export const useUnlinkGoogle = () =>
+  useUserAction((id: string) => apiFetch(`/admin/users/${id}/unlink-google`, { method: 'POST' }))

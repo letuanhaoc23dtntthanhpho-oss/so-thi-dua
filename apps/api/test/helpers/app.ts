@@ -8,6 +8,14 @@ import { FakePush } from '../../src/lib/push'
 import { FakeMailer } from './fakes'
 
 const prismaByApp = new WeakMap<FastifyInstance, AppDeps['prisma']>()
+const mailerByApp = new WeakMap<FastifyInstance, FakeMailer>()
+
+/** FakeMailer của app thử nghiệm (cho helper chỉ nhận `app`). */
+export function mailerOf(app: FastifyInstance): FakeMailer {
+  const mailer = mailerByApp.get(app)
+  if (!mailer) throw new Error('App không được tạo bởi createTestApp')
+  return mailer
+}
 
 /** Prisma client của app thử nghiệm (cho helper chỉ nhận `app`). */
 export function prismaOf(app: FastifyInstance): AppDeps['prisma'] {
@@ -43,7 +51,16 @@ export async function createTestApp(
 
   const push = overrides?.push ?? new FakePush()
 
-  const app = await buildApp({ env, prisma, mailer, clock, storage, push })
+  const app = await buildApp({
+    env,
+    prisma,
+    mailer,
+    clock,
+    storage,
+    push,
+    google: overrides?.google,
+    logStream: overrides?.logStream
+  })
 
   if (overrides?.routes) {
     await app.register(overrides.routes, { prefix: '/api/v1/_t' })
@@ -51,6 +68,7 @@ export async function createTestApp(
 
   await app.ready()
   prismaByApp.set(app, prisma)
+  mailerByApp.set(app, mailer)
 
   return { app, prisma, mailer, clock, storage, push }
 }

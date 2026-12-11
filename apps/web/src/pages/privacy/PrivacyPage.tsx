@@ -32,6 +32,10 @@ export function PrivacyPage() {
         thông báo mà bạn tạo hoặc được giao trong ứng dụng.
       </Typography.Paragraph>
 
+      <Typography.Paragraph>
+        Khi bạn dùng nút Tiếp tục với Google, hệ thống chỉ nhận họ tên, địa chỉ email và mã định danh tài khoản Google của bạn để đăng nhập; hệ thống không nhận và không lưu mật khẩu Google.
+      </Typography.Paragraph>
+
       <Typography.Title level={3}>Ai xem được dữ liệu</Typography.Title>
       <Typography.Paragraph>
         Giáo viên, ban cán sự và quản lý nhà trường xem dữ liệu theo vai trò được phân quyền.

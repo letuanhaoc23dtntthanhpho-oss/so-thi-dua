@@ -17,6 +17,8 @@ export type MeResponse = {
     lastRejectedAt: string | null
     emailVerifiedAt: string | null
     deletedAt: string | null
+    hasPassword: boolean
+    googleLinked: boolean
   }
   capabilities: Capabilities
   homeroomClasses: { id: string; name: string }[]
@@ -37,7 +39,9 @@ export function toMe(user: AuthUser): MeResponse {
       rejectCount: user.rejectCount,
       lastRejectedAt: user.lastRejectedAt?.toISOString() ?? null,
       emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
-      deletedAt: user.deletedAt?.toISOString() ?? null
+      deletedAt: user.deletedAt?.toISOString() ?? null,
+      hasPassword: user.hasPassword,
+      googleLinked: user.googleLinked
     },
     capabilities: capabilitiesOf(user),
     homeroomClasses: user.homeroomClasses

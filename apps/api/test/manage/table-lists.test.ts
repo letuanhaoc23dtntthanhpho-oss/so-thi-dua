@@ -113,7 +113,7 @@ describe('Danh sách dạng bảng (Duyệt, Tài khoản, Đổi lớp)', () =>
       expect(res.statusCode).toBe(200)
       expect(String(res.headers['content-disposition'])).toContain('tai-khoan_')
       const { header, rows } = dataRows(await sheetRows(res))
-      expect(header).toEqual(['STT', 'Họ tên', 'Email', 'Vai trò', 'Lớp', 'Trạng thái', 'Ngày tạo'])
+      expect(header).toEqual(['STT', 'Họ tên', 'Email', 'Vai trò', 'Lớp', 'Trạng thái', 'Đăng nhập Google', 'Ngày tạo'])
       expect(rows).toHaveLength(2)
       expect(rows.map((r) => r[5]).sort()).toEqual(['Bị khóa', 'Đang hoạt động'])
       const gv = await createActor(app, prisma, { role: 'TEACHER' })

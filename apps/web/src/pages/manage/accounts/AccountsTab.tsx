@@ -4,6 +4,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   KeyOutlined,
+  DisconnectOutlined,
   LockOutlined,
   UndoOutlined,
   UnlockOutlined
@@ -14,6 +15,7 @@ import {
   useDeleteUser,
   useLockUser,
   useRestoreUser,
+  useUnlinkGoogle,
   useUnlockUser
 } from '../../../api/admin-users'
 import { useClasses } from '../../../api/classes'
@@ -32,10 +34,9 @@ import { formatVnDate } from '../../../lib/format'
 import { ResetPasswordModal } from './ResetPasswordModal'
 import { RoleModal } from './RoleModal'
 
-const DEFAULTS = { q: '', role: '', status: '', classId: '' }
+const DEFAULTS = { q: '', role: '', status: '', classId: '', google: '' }
 
 const STATUS_OPTIONS = [
-  { value: 'UNVERIFIED', label: 'Chưa xác minh email' },
   { value: 'PENDING', label: 'Chờ duyệt' },
   { value: 'ACTIVE', label: 'Đang hoạt động' },
   { value: 'REJECTED', label: 'Bị từ chối' },
@@ -62,6 +63,7 @@ export function AccountsTab() {
   const unlock = useUnlockUser()
   const del = useDeleteUser()
   const restore = useRestoreUser()
+  const unlink = useUnlinkGoogle()
 
   if (!me || !isAdminRole(me.user.role)) return null
   const myId = me.user.id
@@ -75,7 +77,20 @@ export function AccountsTab() {
 
   const columns: DataColumn<AdminUserDto>[] = [
     { title: 'Họ tên', dataIndex: 'fullName', key: 'fullName' },
-    { title: 'Email', dataIndex: 'email', key: 'email' },
+    {
+      title: 'Email',
+      key: 'email',
+      render: (_v, u) => (
+        <>
+          {u.email}
+          {u.googleLinked && (
+            <Tag color="blue" style={{ marginInlineStart: 8 }}>
+              Google
+            </Tag>
+          )}
+        </>
+      )
+    },
     { title: 'Vai trò', key: 'role', render: (_v, u) => ROLE_LABEL[u.role] },
     {
       title: 'Lớp',
@@ -134,8 +149,18 @@ export function AccountsTab() {
       key: 'reset',
       label: 'Đặt lại mật khẩu',
       icon: <KeyOutlined />,
-      hidden: (u) => live(u) || adminOnly(u),
+      hidden: (u) => live(u) || adminOnly(u) || (u.googleLinked && !u.hasPassword),
       onClick: setResetTarget
+    },
+    {
+      key: 'unlink-google',
+      label: 'Gỡ liên kết Google',
+      icon: <DisconnectOutlined />,
+      confirm:
+        'Bỏ liên kết với tài khoản Google hiện tại? Lần đăng nhập Google tiếp theo bằng email này sẽ tự liên kết lại. Muốn chặn truy cập, hãy Khóa tài khoản.',
+      hidden: (u) => live(u) || !u.googleLinked,
+      disabled: adminOnly,
+      onClick: (u) => run(unlink.mutateAsync(u.id))
     },
     {
       key: 'delete',
@@ -188,6 +213,13 @@ export function AccountsTab() {
             showSearch
             optionFilterProp="label"
             options={classes.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        </Form.Item>
+        <Form.Item name="google" label="Đăng nhập Google">
+          <Select
+            aria-label="Đăng nhập Google"
+            allowClear
+            options={[{ value: 'true', label: 'Chỉ tài khoản Google' }]}
           />
         </Form.Item>
       </SearchPanel>

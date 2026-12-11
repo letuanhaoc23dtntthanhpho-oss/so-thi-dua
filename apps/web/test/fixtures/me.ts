@@ -21,6 +21,8 @@ export function makeMe(overrides: DeepPartial<MeResponse> = {}): MeResponse {
     lastRejectedAt: null,
     emailVerifiedAt: '2026-12-09T01:00:00Z',
     deletedAt: null,
+    hasPassword: true,
+    googleLinked: false,
     ...overrides.user
   }
   const homeroomClasses =

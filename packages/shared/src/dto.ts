@@ -122,6 +122,10 @@ export type AdminUserDto = {
   lockedAt: string | null
   deletedAt: string | null
   createdAt: string
+  /** Đã liên kết tài khoản Google (D-122). */
+  googleLinked: boolean
+  /** Có mật khẩu; tài khoản tạo bằng Google thì không (D-122). */
+  hasPassword: boolean
 }
 
 // Chấm điểm

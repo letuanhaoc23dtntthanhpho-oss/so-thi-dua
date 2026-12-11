@@ -91,3 +91,12 @@ it('Gửi lại mã mờ 60 giây sau khi gửi', async () => {
   })
   expect(await screen.findByRole('button', { name: 'Gửi lại mã' })).toBeEnabled()
 })
+
+it('có gợi ý tài khoản Google không dùng mật khẩu', () => {
+  renderWithProviders(<ForgotPasswordPage />)
+  expect(
+    screen.getByText(
+      'Tài khoản đăng nhập bằng Google không dùng mật khẩu — hãy bấm Tiếp tục với Google ở trang Đăng nhập.'
+    )
+  ).toBeInTheDocument()
+})

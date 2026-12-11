@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { PrismaClient } from '../../src/lib/prisma'
 import { createTestApp } from '../helpers/app'
+import { signupTicket } from '../helpers/auth'
 import { resetDb } from '../helpers/db'
 import { createClass, createUser, sampleProfile } from '../helpers/factories'
 import { anonApi, createActor } from '../helpers/http'
@@ -106,17 +107,22 @@ describe('đăng ký học sinh với hồ sơ', () => {
       fullName: 'Lò Văn An',
       role: 'STUDENT',
       classId: cls.id,
-      email: 'an@truong.vn',
       password: '123456',
       acceptPrivacy: true
     }
   }
+  const register = async (email: string, payload: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      headers: { 'x-app': 'sotd', cookie: await signupTicket(app, email) },
+      payload
+    })
 
   it('thiếu hồ sơ ⇒ 400; có hồ sơ ⇒ 201 và lưu hồ sơ', async () => {
     const b = await base()
-    const anon = anonApi(app)
-    expect((await anon.post('/auth/register', b)).statusCode).toBe(400)
-    const res = await anon.post('/auth/register', {
+    expect((await register('thieu@truong.vn', b)).statusCode).toBe(400)
+    const res = await register('an@truong.vn', {
       ...b,
       profile: sampleProfile({ nationalId: '022012000881' })
     })
@@ -134,24 +140,17 @@ describe('đăng ký học sinh với hồ sơ', () => {
 
   it('CCCD trùng ⇒ 409 national_id_taken và không tạo tài khoản', async () => {
     const b = await base()
-    const anon = anonApi(app)
     const profile = sampleProfile({ nationalId: '022012000882' })
-    expect((await anon.post('/auth/register', { ...b, profile })).statusCode).toBe(201)
-    // Tài khoản chưa xác minh không giữ chỗ CCCD (D-117): chỉ tài khoản đã xác minh mới chặn.
-    await prisma.user.update({
-      where: { email: 'an@truong.vn' },
-      data: { status: 'PENDING', emailVerifiedAt: new Date() }
-    })
-    const dup = await anon.post('/auth/register', { ...b, email: 'b@truong.vn', profile })
+    expect((await register('an@truong.vn', { ...b, profile })).statusCode).toBe(201)
+    const dup = await register('b@truong.vn', { ...b, profile })
     expect([dup.statusCode, dup.json().error.code]).toEqual([409, 'national_id_taken'])
     expect(await prisma.user.findUnique({ where: { email: 'b@truong.vn' } })).toBeNull()
   })
 
   it('GV đăng ký không cần hồ sơ', async () => {
-    const res = await anonApi(app).post('/auth/register', {
+    const res = await register('hoa@truong.vn', {
       fullName: 'Cô Hoa',
       role: 'TEACHER',
-      email: 'hoa@truong.vn',
       password: '123456',
       acceptPrivacy: true
     })

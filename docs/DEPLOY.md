@@ -101,3 +101,24 @@ tail -n 50 /srv/sotd/backups/backup.log
 ## 9. Tiêu đề bảo mật HTTP
 
 Caddy (`docker/web/Caddyfile`) đặt `Strict-Transport-Security`, `X-Content-Type-Options`, `Permissions-Policy` cho mọi phản hồi và bỏ `Server`. `Content-Security-Policy`, `Referrer-Policy`, `X-Frame-Options` dùng tiền tố `?` (chỉ đặt khi chưa có) nên `/api/*` giữ giá trị chặt do API (helmet) đặt (`default-src 'none'`, `no-referrer`), còn web tĩnh nhận CSP của SPA (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; …; frame-ancestors 'none'`). SPA build ra không có script nội tuyến (`dist/index.html` chỉ có `<script type="module" src>`); service worker `/sw.js` cùng nguồn; nén ảnh phía trình duyệt đặt `useWebWorker: false`. Thêm script/CDN bên ngoài thì phải nới CSP tương ứng. Kiểm tra sau deploy: `curl -sI https://<tên miền>/ | grep -i content-security` và `curl -sI https://<tên miền>/api/v1/health`.
+
+## 10. Bật đăng nhập bằng Google
+
+Tùy chọn. Chưa cấu hình thì nút "Tiếp tục với Google" tự ẩn, đăng ký/đăng nhập bằng email vẫn chạy bình thường.
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), tạo một dự án mới.
+2. **APIs & Services → OAuth consent screen**: loại **External**; tên ứng dụng "Sổ Thi Đua & Học Vụ"; email hỗ trợ; tên miền ứng dụng `quangninhedu.com`; scope `openid`, `email`, `profile`. Bấm **Publish app** để chuyển sang Production (scope cơ bản không cần Google duyệt; để chế độ Testing thì chỉ tài khoản được thêm tay đăng nhập được).
+3. **Credentials → Create credentials → OAuth client ID**, loại **Web application**. Ở **Authorized redirect URIs** thêm:
+   - `https://quangninhedu.com/api/v1/auth/google/callback`
+   - (máy dev, tùy chọn) `http://localhost:5173/api/v1/auth/google/callback`
+4. Sao chép **Client ID** và **Client secret** vào `/srv/sotd/.env` (hoặc nhập khi chạy `setup-env.sh`):
+   ```
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+   Để trống một trong hai = tắt Google. Không commit hay dán hai giá trị này vào tài liệu/chat.
+5. Chạy `sotd up -d api` để API nạp biến mới.
+
+Google có thể mất từ 5 phút đến vài giờ để cấu hình mới có hiệu lực; trong lúc đó nút Google có thể báo lỗi `redirect_uri_mismatch` hoặc `invalid_client` — chờ rồi thử lại, kiểm tra URI khớp từng ký tự.
+
+Lưu ý vận hành: Quản trị `Gỡ liên kết Google` chỉ bỏ liên kết hiện tại; lần đăng nhập Google tiếp theo bằng cùng email sẽ tự liên kết lại. Muốn chặn truy cập hãy `Khóa tài khoản`.

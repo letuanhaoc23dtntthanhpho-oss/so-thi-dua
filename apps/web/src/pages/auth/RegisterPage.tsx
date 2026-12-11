@@ -1,11 +1,20 @@
-import { Alert, Button, Checkbox, Form, Input, Radio, Select } from 'antd'
-import { LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons'
+import { Alert, Button, Checkbox, Divider, Form, Input, Radio, Select } from 'antd'
+import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { AuthTitle } from '../../layouts/AuthLayout'
-import { Link, useNavigate } from 'react-router'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PRIVACY_PATH, registerSchema } from '@sotd/shared'
-import { usePublicClasses, useRegister } from '../../api/auth'
-import { stripSpaces } from '../../lib/form-normalize'
-import { errorMessage } from '../../lib/errors'
+import {
+  SIGNUP_TICKET_KEY,
+  useAuthProviders,
+  usePublicClasses,
+  useRegister,
+  useSignupTicket
+} from '../../api/auth'
+import { EmailVerifyField } from './EmailVerifyField'
+import { GoogleButton } from './GoogleButton'
+import { ApiError, errorMessage } from '../../lib/errors'
 import { routeForUser } from '../../auth/route-for-user'
 import {
   StudentProfileFields,
@@ -17,8 +26,7 @@ interface RegisterValues {
   fullName: string
   role: 'STUDENT' | 'TEACHER'
   classId?: string
-  email: string
-  password: string
+  password?: string
   acceptPrivacy?: boolean
   profile?: ProfileFormValues
 }
@@ -29,8 +37,20 @@ export function RegisterPage() {
   const role = Form.useWatch('role', form) ?? 'STUDENT'
   const classes = usePublicClasses()
   const register = useRegister()
+  const qc = useQueryClient()
+  const [params] = useSearchParams()
+  const ticket = useSignupTicket().data
+  const providers = useAuthProviders().data
+  const needsPassword = ticket?.via !== 'GOOGLE'
+
+  useEffect(() => {
+    if (ticket?.fullName && !form.getFieldValue('fullName')) {
+      form.setFieldValue('fullName', ticket.fullName)
+    }
+  }, [ticket, form])
 
   const onFinish = (v: RegisterValues) => {
+    if (!ticket) return
     let profile
     if (v.role === 'STUDENT') {
       const p = parseProfileForm(v.profile ?? {})
@@ -40,7 +60,12 @@ export function RegisterPage() {
       }
       profile = p.data
     }
-    const parsed = registerSchema.safeParse({ ...v, fullName: v.fullName.trim(), profile })
+    const parsed = registerSchema.safeParse({
+      ...v,
+      password: needsPassword ? v.password : undefined,
+      fullName: v.fullName.trim(),
+      profile
+    })
     if (!parsed.success) {
       form.setFields(
         parsed.error.issues.map((i) => ({
@@ -53,12 +78,13 @@ export function RegisterPage() {
     register.mutate(
       { ...parsed.data, acceptPrivacy: true },
       {
-        onSuccess: (me) =>
-          navigate(routeForUser(me) ?? '/', {
-            replace: true,
-            // Máy chủ thư lỗi: trang xác nhận báo rõ thay vì nói "đã gửi mã".
-            state: me.mailSent === false ? { mailFailed: true } : undefined
-          })
+        onSuccess: (me) => navigate(routeForUser(me) ?? '/', { replace: true }),
+        onError: (err) => {
+          // Vé hết hạn/đã dùng: bỏ vé trong bộ nhớ để người dùng xác minh lại.
+          if (err instanceof ApiError && err.code === 'signup_ticket_missing') {
+            qc.setQueryData(SIGNUP_TICKET_KEY, null)
+          }
+        }
       }
     )
   }
@@ -72,6 +98,20 @@ export function RegisterPage() {
       onFinish={onFinish}
     >
       <AuthTitle>Đăng ký tài khoản</AuthTitle>
+      {params.get('moi') === '1' && ticket?.via === 'GOOGLE' && (
+        <Alert
+          type="info"
+          showIcon
+          title="Chưa có tài khoản với Google này — hoàn tất đăng ký bên dưới"
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {providers?.google && !ticket && (
+        <>
+          <GoogleButton intent="signin" next="/" />
+          <Divider plain>hoặc đăng ký bằng email</Divider>
+        </>
+      )}
       {register.isError && (
         <Alert
           type="error"
@@ -112,28 +152,20 @@ export function RegisterPage() {
         </Form.Item>
       )}
       {role === 'STUDENT' && <StudentProfileFields prefix={['profile']} />}
-      <Form.Item
-        label="Email"
-        name="email"
-        normalize={stripSpaces}
-        rules={[
-          { required: true, message: 'Vui lòng nhập email' },
-          { type: 'email', message: 'Email không hợp lệ' }
-        ]}
-      >
-        <Input prefix={<MailOutlined />} autoComplete="username" inputMode="email" />
-      </Form.Item>
-      <Form.Item
-        label="Mật khẩu"
-        name="password"
-        rules={[
-          { required: true, message: 'Vui lòng nhập mật khẩu' },
-          { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự' },
-          { max: 72, message: 'Mật khẩu tối đa 72 ký tự' }
-        ]}
-      >
-        <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
-      </Form.Item>
+      <EmailVerifyField ticket={ticket} />
+      {needsPassword && (
+        <Form.Item
+          label="Mật khẩu"
+          name="password"
+          rules={[
+            { required: true, message: 'Vui lòng nhập mật khẩu' },
+            { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự' },
+            { max: 72, message: 'Mật khẩu tối đa 72 ký tự' }
+          ]}
+        >
+          <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
+        </Form.Item>
+      )}
       <Form.Item
         name="acceptPrivacy"
         valuePropName="checked"
@@ -154,7 +186,13 @@ export function RegisterPage() {
           </Link>
         </Checkbox>
       </Form.Item>
-      <Button type="primary" htmlType="submit" block loading={register.isPending}>
+      <Button
+        type="primary"
+        htmlType="submit"
+        block
+        disabled={!ticket}
+        loading={register.isPending}
+      >
         Đăng ký
       </Button>
       <div style={{ marginTop: 16, textAlign: 'center' }}>

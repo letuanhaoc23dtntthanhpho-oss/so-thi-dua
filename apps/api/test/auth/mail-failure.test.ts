@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
-import { createClass, sampleProfile } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 import { FakeMailer } from '../helpers/fakes'
 import type { MailMessage } from '../../src/lib/mailer'
@@ -18,7 +17,7 @@ class FlakyMailer extends FakeMailer {
   }
 }
 
-describe('máy chủ thư lỗi khi đăng ký / gửi lại mã', () => {
+describe('máy chủ thư lỗi khi gửi mã xác minh', () => {
   let ctx: Awaited<ReturnType<typeof createTestApp>>
   let mailer: FlakyMailer
 
@@ -31,71 +30,41 @@ describe('máy chủ thư lỗi khi đăng ký / gửi lại mã', () => {
     await ctx.app.close()
   })
 
-  async function register(email: string) {
-    const cls = await createClass(ctx.prisma, '10A1')
-    return ctx.app.inject({
+  const sendCode = (email: string) =>
+    ctx.app.inject({
       method: 'POST',
-      url: '/api/v1/auth/register',
+      url: '/api/v1/auth/signup/send-code',
       headers: H,
-      payload: {
-        fullName: 'Lò Văn An',
-        classId: cls.id,
-        email,
-        password: '123456',
-        acceptPrivacy: true,
-        profile: sampleProfile()
-      }
+      payload: { email }
     })
-  }
 
-  it('thư lỗi vẫn tạo tài khoản + phiên (201) để người dùng tới trang xác nhận và bấm gửi lại', async () => {
+  it('thư lỗi → 503 mail_send_failed, không tạo tài khoản, không giữ mã, gửi lại ngay được', async () => {
     mailer.down = true
-    const res = await register('an@truong.vn')
-    expect(res.statusCode).toBe(201)
-    expect(res.headers['set-cookie']).toMatch(/sid=/)
-    expect(res.json().user.status).toBe('UNVERIFIED')
-    expect(res.json().mailSent).toBe(false)
-    // Mã chưa tới tay ai ⇒ không giữ mã, không tính thời gian chờ gửi lại.
-    expect(await ctx.prisma.emailOtp.count({ where: { consumedAt: null } })).toBe(0)
-
+    const res = await sendCode('an@truong.vn')
+    expect(res.statusCode).toBe(503)
+    expect(res.json().error.code).toBe('mail_send_failed')
+    expect(await ctx.prisma.user.count()).toBe(0)
+    expect(await ctx.prisma.signupVerification.count()).toBe(0)
     mailer.down = false
-    const cookie = String(res.headers['set-cookie']).split(';')[0]!
-    const resend = await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/resend-otp',
-      headers: { ...H, cookie }
-    })
-    expect(resend.statusCode).toBe(204)
+    expect((await sendCode('an@truong.vn')).statusCode).toBe(204)
     expect(mailer.lastCodeFor('an@truong.vn')).toMatch(/^\d{6}$/)
   })
 
-  it('thư gửi được thì mailSent = true', async () => {
-    const res = await register('binh@truong.vn')
-    expect(res.statusCode).toBe(201)
-    expect(res.json().mailSent).toBe(true)
-  })
-
-  it('gửi lại mã khi thư lỗi → 503 mail_send_failed, mã cũ vẫn dùng được', async () => {
-    const res = await register('cuong@truong.vn')
+  it('gửi lại mã khi thư lỗi → 503, mã cũ vẫn dùng được', async () => {
+    expect((await sendCode('cuong@truong.vn')).statusCode).toBe(204)
     const oldCode = mailer.lastCodeFor('cuong@truong.vn')!
-    const cookie = String(res.headers['set-cookie']).split(';')[0]!
     ctx.clock.advance(61_000)
     mailer.down = true
-    const resend = await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/resend-otp',
-      headers: { ...H, cookie }
-    })
+    const resend = await sendCode('cuong@truong.vn')
     expect(resend.statusCode).toBe(503)
     expect(resend.json().error.code).toBe('mail_send_failed')
     const verify = await ctx.app.inject({
       method: 'POST',
-      url: '/api/v1/auth/verify-email',
-      headers: { ...H, cookie },
-      payload: { code: oldCode }
+      url: '/api/v1/auth/signup/verify-code',
+      headers: H,
+      payload: { email: 'cuong@truong.vn', code: oldCode }
     })
     expect(verify.statusCode).toBe(200)
-    expect(verify.json().user.status).toBe('PENDING')
   })
 })
 

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
+  AuthProviders,
   Capabilities,
   LoginInput,
   RegisterRequest,
   Role,
-  UserStatus,
-  VerifyEmailInput
+  SignupTicket,
+  UserStatus
 } from '@sotd/shared'
 import { apiFetch } from './client'
 import { ApiError } from '../lib/errors'
@@ -27,6 +28,8 @@ export interface MeResponse {
     lastRejectedAt: string | null
     emailVerifiedAt: string | null
     deletedAt: string | null
+    hasPassword: boolean
+    googleLinked: boolean
   }
   capabilities: Capabilities
   homeroomClasses: { id: string; name: string }[]
@@ -62,12 +65,16 @@ export function usePublicClasses() {
 }
 
 function useMeMutation<TVars, TRes extends MeResponse = MeResponse>(
-  request: (vars: TVars) => Promise<TRes>
+  request: (vars: TVars) => Promise<TRes>,
+  extra?: { onSuccess?: () => void }
 ) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: request,
-    onSuccess: (me) => qc.setQueryData(ME_KEY, me)
+    onSuccess: (me) => {
+      qc.setQueryData(ME_KEY, me)
+      extra?.onSuccess?.()
+    }
   })
 }
 
@@ -77,21 +84,61 @@ export function useLogin() {
   )
 }
 
+export const SIGNUP_TICKET_KEY = ['signup-ticket'] as const
+
 export function useRegister() {
-  return useMeMutation((body: RegisterRequest) =>
-    apiFetch<MeResponse & { mailSent?: boolean }>('/auth/register', { method: 'POST', body })
+  const qc = useQueryClient()
+  return useMeMutation(
+    (body: RegisterRequest) => apiFetch<MeResponse>('/auth/register', { method: 'POST', body }),
+    { onSuccess: () => qc.setQueryData(SIGNUP_TICKET_KEY, null) }
   )
 }
 
-export function useVerifyEmail() {
-  return useMeMutation((body: VerifyEmailInput) =>
-    apiFetch<MeResponse>('/auth/verify-email', { method: 'POST', body })
-  )
-}
-
-export function useResendOtp() {
+export function useSignupSendCode() {
   return useMutation({
-    mutationFn: () => apiFetch<void>('/auth/resend-otp', { method: 'POST' })
+    mutationFn: (body: { email: string }) =>
+      apiFetch<void>('/auth/signup/send-code', { method: 'POST', body })
+  })
+}
+
+export function useSignupVerifyCode() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { email: string; code: string }) =>
+      apiFetch<SignupTicket>('/auth/signup/verify-code', { method: 'POST', body }),
+    onSuccess: (ticket) => qc.setQueryData(SIGNUP_TICKET_KEY, ticket)
+  })
+}
+
+/** `null` khi chưa có vé (404 signup_ticket_missing). */
+export function useSignupTicket() {
+  return useQuery({
+    queryKey: SIGNUP_TICKET_KEY,
+    queryFn: async (): Promise<SignupTicket | null> => {
+      try {
+        return await apiFetch<SignupTicket>('/auth/signup/ticket')
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null
+        throw err
+      }
+    },
+    retry: shouldRetry
+  })
+}
+
+export function useDiscardSignupTicket() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<void>('/auth/signup/ticket', { method: 'DELETE' }),
+    onSuccess: () => qc.setQueryData(SIGNUP_TICKET_KEY, null)
+  })
+}
+
+export function useAuthProviders() {
+  return useQuery({
+    queryKey: ['auth-providers'],
+    queryFn: () => apiFetch<AuthProviders>('/auth/providers'),
+    staleTime: 5 * 60_000
   })
 }
 

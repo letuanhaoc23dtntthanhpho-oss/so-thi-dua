@@ -43,12 +43,16 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    GOOGLE_CLIENT_ID: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+    GOOGLE_CLIENT_SECRET: z.preprocess(blankToUndefined, z.string().min(1).optional()),
     MAIL_OUTBOX_DIR: z.string().min(1).optional(),
     PRIVACY_CONTACT: z.string().trim().min(1).max(200).optional(),
     /** Trần gửi OTP (đăng ký + gửi lại) mỗi IP + email mỗi 24 giờ — bảo vệ hạn mức hộp thư miễn phí. */
     OTP_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
     /** Trần đăng nhập THẤT BẠI mỗi IP mỗi 15 phút (mọi email). Test nới ra vì dùng chung một app/IP. */
-    LOGIN_IP_LIMIT_MAX: z.coerce.number().int().positive().default(300)
+    LOGIN_IP_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+    /** Trần lượt start/callback Google mỗi IP mỗi 15 phút (cả trường có thể dùng chung một IP). */
+    GOOGLE_OAUTH_LIMIT_MAX: z.coerce.number().int().positive().default(300)
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
@@ -109,6 +113,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 }
 
 /** Cảnh báo khi khởi động ở production (không chặn). */
+/** Cảnh báo khi chỉ đặt một trong hai biến Google (Google vẫn tắt). */
+export function googleConfigWarnings(
+  env: Pick<Env, 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>
+): string[] {
+  if (Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET)) return []
+  return [
+    'Chỉ đặt một trong GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET: đăng nhập Google vẫn TẮT, hãy đặt đủ cả hai'
+  ]
+}
+
 export function productionWarnings(env: Env): string[] {
   if (env.NODE_ENV !== 'production') return []
   return []

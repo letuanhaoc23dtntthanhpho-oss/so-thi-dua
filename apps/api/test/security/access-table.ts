@@ -44,16 +44,19 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/public/app-info`]: 'public',
   [`GET ${P}/public/classes`]: 'public',
   [`GET ${P}/files/*`]: 'signed',
+  [`POST ${P}/auth/signup/send-code`]: 'public',
+  [`POST ${P}/auth/signup/verify-code`]: 'public',
+  [`GET ${P}/auth/signup/ticket`]: 'public',
+  [`DELETE ${P}/auth/signup/ticket`]: 'public',
+  [`GET ${P}/auth/providers`]: 'public',
+  [`GET ${P}/auth/google/start`]: 'public',
+  [`GET ${P}/auth/google/callback`]: 'public',
   [`POST ${P}/auth/register`]: 'public',
   [`POST ${P}/auth/login`]: 'public',
   [`POST ${P}/auth/password/forgot`]: 'public',
   [`POST ${P}/auth/password/reset`]: 'public',
   [`POST ${P}/auth/logout`]: 'public',
   [`GET ${P}/push/vapid-public-key`]: 'auth',
-
-  // Xác nhận email (chỉ người chưa xác nhận)
-  [`POST ${P}/auth/verify-email`]: 'unverified',
-  [`POST ${P}/auth/resend-otp`]: 'unverified',
 
   // Đã đăng nhập (mọi trạng thái trừ khóa)
   [`GET ${P}/auth/me`]: 'auth',
@@ -97,6 +100,7 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/admin/users/:id/lock`]: ADMINS,
   [`POST ${P}/admin/users/:id/unlock`]: ADMINS,
   [`POST ${P}/admin/users/:id/reset-password`]: ADMINS,
+  [`POST ${P}/admin/users/:id/unlink-google`]: ADMINS,
   [`POST ${P}/admin/users/:id/restore`]: ADMINS,
   [`DELETE ${P}/admin/users/:id`]: ADMINS,
   [`GET ${P}/admin/students`]: DISCIPLINE_ADMIN,

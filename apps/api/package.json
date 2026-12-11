@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@sotd/api",
   "private": true,
   "version": "0.0.1",
@@ -36,6 +36,7 @@
     "exceljs": "^4.4.0",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",
+    "jose": "^6.3.1",
     "nodemailer": "^10.6.5",
     "pg": "^8.23.1",
     "web-push": "^4.0.0",

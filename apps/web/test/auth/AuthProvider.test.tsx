@@ -36,7 +36,9 @@ it('đăng xuất gỡ subscription trước khi gọi /auth/logout (D-57)', asy
 
 it('đăng xuất lỗi máy chủ vẫn xóa phiên cục bộ và báo cảnh báo', async () => {
   server.use(
-    http.post('*/api/v1/auth/logout', () => HttpResponse.json({ code: 'internal_error' }, { status: 500 }))
+    http.post('*/api/v1/auth/logout', () =>
+      HttpResponse.json({ code: 'internal_error' }, { status: 500 })
+    )
   )
   const { user, queryClient } = renderWithProviders(<PendingPage />, {
     me: makeMe({ user: { status: 'PENDING' } })

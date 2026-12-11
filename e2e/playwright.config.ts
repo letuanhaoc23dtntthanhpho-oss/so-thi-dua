@@ -79,7 +79,8 @@ export default defineConfig({
         SESSION_COOKIE_SECURE: 'false',
         TRUST_PROXY: 'false',
         LOGIN_IP_LIMIT_MAX: '100000',
-        APP_ORIGIN: BASE_URL
+        APP_ORIGIN: BASE_URL,
+        E2E_FAKE_GOOGLE: '1'
       }
     },
     {

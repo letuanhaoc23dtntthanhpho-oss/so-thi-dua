@@ -15,6 +15,7 @@ const FIXED = [
   'Dữ liệu ra/vào trường được giữ 12 tháng.',
   'Thông báo được giữ 3 tháng rồi tự động bị xóa.',
   'Tài khoản đã xóa được xóa hẳn sau 12 tháng.',
+  'Khi bạn dùng nút Tiếp tục với Google, hệ thống chỉ nhận họ tên, địa chỉ email và mã định danh tài khoản Google của bạn để đăng nhập; hệ thống không nhận và không lưu mật khẩu Google.',
   'Nhà trường xử lý dữ liệu cá nhân theo quy định về bảo vệ dữ liệu cá nhân của Việt Nam.'
 ]
 

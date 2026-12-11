@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { createTestApp } from '../helpers/app'
+import { signupTicket } from '../helpers/auth'
 import { resetDb } from '../helpers/db'
 import { sampleProfile } from '../helpers/factories'
 import { ACCESS } from './access-table'
@@ -18,6 +19,9 @@ import {
 const NEVER_KEYS = new Set([
   'passwordHash',
   'codeHash',
+  'googleSub',
+  'ticketHash',
+  'reauthAt',
   'tokenHash',
   'p256dh',
   'otp',
@@ -193,18 +197,23 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
 
   it('đăng ký/đăng nhập/quên mật khẩu không trả mã OTP, token phiên hay hash trong body', async () => {
     const email = 'sensitive-scan@test.vn'
-    const reg = await fx.anon.post('/auth/register', {
-      fullName: 'Quét Nhạy Cảm',
-      role: 'STUDENT',
-      classId: fx.ids.classA,
-      email,
-      password: 'matkhau123',
-      acceptPrivacy: true,
-      profile: sampleProfile()
-    })
-    expect(reg.statusCode).toBe(201)
+    const ticket = await signupTicket(app, email)
     const code = mailer.lastCodeFor(email)
     expect(code).toMatch(/^\d{6}$/)
+    const reg = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      headers: { 'x-app': 'sotd', cookie: ticket },
+      payload: {
+        fullName: 'Quét Nhạy Cảm',
+        role: 'STUDENT',
+        classId: fx.ids.classA,
+        password: 'matkhau123',
+        acceptPrivacy: true,
+        profile: sampleProfile()
+      }
+    })
+    expect(reg.statusCode).toBe(201)
     const sid = reg.cookies.find((c) => c.name === 'sid')!.value
     const responses: LightMyRequestResponse[] = [reg]
     responses.push(
@@ -215,8 +224,9 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
       }),
       await app.inject({
         method: 'POST',
-        url: '/api/v1/auth/resend-otp',
-        headers: { 'x-app': 'sotd', cookie: `sid=${sid}` }
+        url: '/api/v1/auth/signup/send-code',
+        headers: { 'x-app': 'sotd' },
+        payload: { email }
       }),
       await fx.anon.post('/auth/password/forgot', { email }),
       await fx.anon.post('/auth/login', { email, password: 'matkhau123' }),
@@ -233,7 +243,9 @@ describe('quét dữ liệu nhạy cảm trong phản hồi API', () => {
       })
     }
     // `sid` chỉ nằm trong Set-Cookie.
-    expect(reg.cookies.map((c) => c.name)).toEqual(['sid'])
+    // Ngoài `sid`, chỉ có lệnh xóa cookie vé (giá trị rỗng).
+    expect(reg.cookies.map((c) => c.name).sort()).toEqual(['sid', 'sotd_signup'])
+    expect(reg.cookies.find((c) => c.name === 'sotd_signup')!.value).toBe('')
   })
 
   it('đặt lại mật khẩu tạm của Quản lý: chỉ trả mật khẩu tạm một lần, không trả hash', async () => {

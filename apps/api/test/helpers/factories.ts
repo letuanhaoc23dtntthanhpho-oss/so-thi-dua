@@ -30,7 +30,7 @@ export const DEFAULT_PASSWORD = 'matkhau123'
 
 export async function createUser(
   prisma: PrismaClient,
-  overrides: Partial<UserCreate> & { password?: string } = {}
+  overrides: Partial<UserCreate> & { password?: string | null } = {}
 ): Promise<User> {
   const { password = DEFAULT_PASSWORD, ...rest } = overrides
   return prisma.user.create({
@@ -41,7 +41,7 @@ export async function createUser(
       status: 'ACTIVE',
       emailVerifiedAt: new Date(),
       ...rest,
-      passwordHash: await hashPassword(password)
+      passwordHash: password === null ? null : await hashPassword(password)
     }
   })
 }

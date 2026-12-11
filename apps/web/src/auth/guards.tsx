@@ -40,7 +40,7 @@ export function RequireGuest() {
   return <Outlet />
 }
 
-const STAGE_ROUTE = { verify: '/xac-nhan-email', pending: '/cho-duyet', app: null } as const
+const STAGE_ROUTE = { pending: '/cho-duyet', app: null } as const
 
 export function RequireStage({ stage }: { stage: keyof typeof STAGE_ROUTE }) {
   const { me, loading, error, retry } = useAuth()

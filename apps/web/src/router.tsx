@@ -74,23 +74,7 @@ export const appRoutes: RouteObject[] = [
       }
     ]
   },
-  {
-    errorElement: <RouteError />,
-    hydrateFallbackElement,
-    element: <RequireStage stage="verify" />,
-    children: [
-      {
-        element: <AuthLayout />,
-        children: [
-          {
-            path: '/xac-nhan-email',
-            lazy: () =>
-              import('./pages/auth/VerifyEmailPage').then((m) => ({ Component: m.VerifyEmailPage }))
-          }
-        ]
-      }
-    ]
-  },
+  { path: '/xac-nhan-email', element: <Navigate to="/dang-nhap" replace /> },
   {
     errorElement: <RouteError />,
     hydrateFallbackElement,

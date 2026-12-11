@@ -6,7 +6,7 @@ import { unsubscribeLocal } from '../lib/push'
 export function useDeleteAccount() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { password: string }) =>
+    mutationFn: (body: { password?: string }) =>
       apiFetch<void>('/account', { method: 'DELETE', body }),
     onSuccess: () => {
       void unsubscribeLocal()

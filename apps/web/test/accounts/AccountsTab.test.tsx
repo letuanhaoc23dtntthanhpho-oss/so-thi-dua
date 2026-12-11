@@ -24,7 +24,9 @@ const base: AdminUserDto = {
   isRedFlag: false,
   lockedAt: null,
   deletedAt: null,
-  createdAt: '2026-12-01T00:00:00Z'
+  createdAt: '2026-12-01T00:00:00Z',
+  googleLinked: false,
+  hasPassword: true
 }
 const rows: AdminUserDto[] = [
   base,
@@ -426,4 +428,84 @@ it('PRINCIPAL không thấy nút Đặt lại mật khẩu ở dòng ADMIN', asy
   await screen.findByText('Quản Trị')
   expect(rowOf('Quản Trị').queryByRole('button', { name: 'Đặt lại mật khẩu' })).toBeNull()
   expect(rowOf('Cô Lan').getByRole('button', { name: 'Đặt lại mật khẩu' })).toBeInTheDocument()
+})
+
+const gOnly = {
+  ...base,
+  id: 'g1',
+  fullName: 'Gờ Gồ',
+  email: 'go@truong.vn',
+  googleLinked: true,
+  hasPassword: false
+}
+const gBoth = {
+  ...base,
+  id: 'g2',
+  fullName: 'Cả Hai',
+  email: 'hai@truong.vn',
+  googleLinked: true,
+  hasPassword: true
+}
+
+it('bộ lọc Trạng thái không có lựa chọn "Chưa xác minh email"', async () => {
+  useList([])
+  const { user } = renderWithProviders(<AccountsTab />, { me: principal })
+  await user.click(await screen.findByRole('combobox', { name: 'Trạng thái' }))
+  await waitFor(() =>
+    expect(document.querySelector('.ant-select-item-option[title="Bị khóa"]')).not.toBeNull()
+  )
+  expect(document.querySelector('.ant-select-item-option[title="Chưa xác minh email"]')).toBeNull()
+})
+
+it('Tag Google khi googleLinked; Gỡ liên kết chỉ hiện ở tài khoản liên kết', async () => {
+  useList([base, gOnly])
+  renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Gờ Gồ')
+  expect(rowOf('Gờ Gồ').getByText('Google')).toBeInTheDocument()
+  expect(rowOf('Gờ Gồ').getByRole('button', { name: 'Gỡ liên kết Google' })).toBeInTheDocument()
+  expect(rowOf('Lò Văn An').queryByText('Google')).toBeNull()
+  expect(rowOf('Lò Văn An').queryByRole('button', { name: 'Gỡ liên kết Google' })).toBeNull()
+})
+
+it('ẩn Đặt lại mật khẩu khi googleLinked && !hasPassword; vẫn hiện khi có mật khẩu', async () => {
+  useList([gOnly, gBoth])
+  renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Gờ Gồ')
+  expect(rowOf('Gờ Gồ').queryByRole('button', { name: 'Đặt lại mật khẩu' })).toBeNull()
+  expect(rowOf('Cả Hai').getByRole('button', { name: 'Đặt lại mật khẩu' })).toBeInTheDocument()
+})
+
+it('Gỡ liên kết Google: hỏi xác nhận, hủy thì không gọi, đồng ý gọi POST và tải lại danh sách', async () => {
+  useList([gOnly])
+  let calls = 0
+  server.use(
+    http.post('*/api/v1/admin/users/g1/unlink-google', () => {
+      calls++
+      return HttpResponse.json({})
+    })
+  )
+  const { user } = renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Gờ Gồ')
+  const before = urls.length
+  await user.click(rowOf('Gờ Gồ').getByRole('button', { name: 'Gỡ liên kết Google' }))
+  expect(
+    await screen.findByText(
+      'Bỏ liên kết với tài khoản Google hiện tại? Lần đăng nhập Google tiếp theo bằng email này sẽ tự liên kết lại. Muốn chặn truy cập, hãy Khóa tài khoản.'
+    )
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Hủy' }))
+  expect(calls).toBe(0)
+  await user.click(rowOf('Gờ Gồ').getByRole('button', { name: 'Gỡ liên kết Google' }))
+  await user.click(await screen.findByRole('button', { name: 'Đồng ý' }))
+  await waitFor(() => expect(calls).toBe(1))
+  await waitFor(() => expect(urls.length).toBeGreaterThan(before))
+})
+
+it('bộ lọc Chỉ tài khoản Google gửi google=true', async () => {
+  useList()
+  const { user } = renderWithProviders(<AccountsTab />, { me: principal })
+  await screen.findByText('Cô Lan')
+  await pick(user, 'Đăng nhập Google', 'Chỉ tài khoản Google')
+  await search(user)
+  await waitFor(() => expect(urls.some((u) => u.searchParams.get('google') === 'true')).toBe(true))
 })

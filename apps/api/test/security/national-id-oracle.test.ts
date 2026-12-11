@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createTestApp } from '../helpers/app'
-import { registerAndLogin } from '../helpers/auth'
+import { registerAndLogin, signupTicket } from '../helpers/auth'
 import { DEFAULT_PASSWORD, sampleProfile } from '../helpers/factories'
 
 describe('đăng ký: chống dò số CCCD', () => {
@@ -16,16 +16,15 @@ describe('đăng ký: chống dò số CCCD', () => {
     const profile = sampleProfile()
     await registerAndLogin(app, { profile })
     const cls = await prisma.class.findFirstOrThrow({ where: { name: 'TEST-LOP' } })
-    const attempt = () =>
+    const attempt = async () =>
       app.inject({
         method: 'POST',
         url: '/api/v1/auth/register',
-        headers: { 'x-app': 'sotd' },
+        headers: { 'x-app': 'sotd', cookie: await signupTicket(app, `d-${randomUUID()}@test.vn`) },
         payload: {
           fullName: 'Người Dò',
           role: 'STUDENT',
           classId: cls.id,
-          email: `d-${randomUUID()}@test.vn`,
           password: DEFAULT_PASSWORD,
           acceptPrivacy: true,
           profile
@@ -43,12 +42,11 @@ describe('đăng ký: chống dò số CCCD', () => {
     const ok = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/register',
-      headers: { 'x-app': 'sotd' },
+      headers: { 'x-app': 'sotd', cookie: await signupTicket(app, `ok-${randomUUID()}@test.vn`) },
       payload: {
         fullName: 'Học Sinh Mới',
         role: 'STUDENT',
         classId: cls.id,
-        email: `ok-${randomUUID()}@test.vn`,
         password: DEFAULT_PASSWORD,
         acceptPrivacy: true,
         profile: sampleProfile({ nationalId: '079200999123' })

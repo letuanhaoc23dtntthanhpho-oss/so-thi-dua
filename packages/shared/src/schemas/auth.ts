@@ -1,4 +1,4 @@
-import { z } from 'zod'
+﻿import { z } from 'zod'
 
 import { studentProfileSchema } from '../student-profile'
 
@@ -15,8 +15,7 @@ export const registerSchema = z
     fullName,
     role: z.enum(['STUDENT', 'TEACHER']).default('STUDENT'),
     classId: z.string().uuid().optional(),
-    email,
-    password,
+    password: password.optional(),
     profile: studentProfileSchema.optional(),
     acceptPrivacy: z.literal(true, { error: 'Vui lòng đồng ý với Chính sách quyền riêng tư' })
   })
@@ -33,12 +32,27 @@ export const registerSchema = z
     role: v.role,
     classId: v.role === 'STUDENT' ? v.classId : undefined,
     profile: v.role === 'STUDENT' ? v.profile : undefined,
-    email: v.email,
     password: v.password
   }))
 export type RegisterInput = z.infer<typeof registerSchema>
 /** Kiểu body client gửi (có cceptPrivacy). */
 export type RegisterRequest = z.input<typeof registerSchema>
+
+export const signupSendCodeSchema = z.object({ email })
+export type SignupSendCodeInput = z.infer<typeof signupSendCodeSchema>
+
+export const signupVerifyCodeSchema = z.object({
+  email,
+  code: z.string().regex(/^\d{6}$/, 'Mã gồm 6 chữ số')
+})
+export type SignupVerifyCodeInput = z.infer<typeof signupVerifyCodeSchema>
+
+/** Vé đăng ký sau khi xác minh email (mã hoặc Google). */
+export type SignupTicket = { email: string; via: 'EMAIL' | 'GOOGLE'; fullName: string | null }
+export type AuthProviders = { google: boolean }
+
+export const GOOGLE_INTENTS = ['signin', 'reauth_delete'] as const
+export type GoogleIntent = (typeof GOOGLE_INTENTS)[number]
 
 export const loginSchema = z.object({
   email,
@@ -46,14 +60,11 @@ export const loginSchema = z.object({
 })
 export type LoginInput = z.infer<typeof loginSchema>
 
-export const verifyEmailSchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Mã gồm 6 chữ số') })
-export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>
-
 export const updateNameSchema = z.object({ fullName })
 export type UpdateNameInput = z.infer<typeof updateNameSchema>
 
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu')
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu').optional()
 })
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>
 

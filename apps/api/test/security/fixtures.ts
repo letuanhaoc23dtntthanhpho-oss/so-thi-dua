@@ -349,6 +349,8 @@ export function sampleBody(
   const k = `${method} ${url}`
   const bodies: Record<string, unknown> = {
     'POST /api/v1/auth/register': {},
+    'POST /api/v1/auth/signup/send-code': { email: 'sec-signup@test.vn' },
+    'POST /api/v1/auth/signup/verify-code': { email: 'sec-signup@test.vn', code: '000000' },
     'PATCH /api/v1/account': { fullName: 'Tên Mới' },
     'POST /api/v1/account/password': {
       currentPassword: 'sai-mat-khau',
@@ -380,7 +382,6 @@ export function sampleBody(
       code: '123456',
       newPassword: 'matkhaumoi1'
     },
-    'POST /api/v1/auth/verify-email': { code: '000000' },
     'POST /api/v1/classes': { name: `SEC-NEW-${randomUUID().slice(0, 6)}` },
     'PATCH /api/v1/classes/:id': { name: 'SEC-A' },
     'PUT /api/v1/classes/:id/homeroom': { teacherId: ids.homeroomId },

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { ConfigProvider, App as AntdApp } from 'antd'
 import viVN from 'antd/locale/vi_VN'
@@ -72,4 +72,22 @@ it('route tải theo lazy: trang tải được và có route lazy', async () =>
   expect(
     await screen.findByRole('heading', { name: 'Thông tin cá nhân' }, { timeout: 10_000 })
   ).toBeInTheDocument()
+})
+
+it('/xac-nhan-email chuyển hẳn sang trang khách (người PENDING đã đăng nhập tới /cho-duyet)', async () => {
+  const router = createMemoryRouter(appRoutes, { initialEntries: ['/xac-nhan-email'] })
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(ME_KEY, makeMe({ user: { status: 'PENDING' } }))
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ConfigProvider locale={viVN} theme={appTheme}>
+        <AntdApp>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </AntdApp>
+      </ConfigProvider>
+    </QueryClientProvider>
+  )
+  await waitFor(() => expect(router.state.location.pathname).toBe('/cho-duyet'))
 })

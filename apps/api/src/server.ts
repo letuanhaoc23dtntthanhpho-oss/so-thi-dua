@@ -1,11 +1,13 @@
 ﻿import 'dotenv/config'
 import { Role, ROLE_LABEL } from '@sotd/shared'
-import { loadEnv, productionWarnings } from './config/env'
+import { googleConfigWarnings, loadEnv, productionWarnings } from './config/env'
 import { createPrisma } from './lib/prisma'
 import { createMailer } from './lib/mailer'
 import { systemClock } from './lib/clock'
 import { LocalDiskStorage } from './lib/storage'
 import { createPushSender } from './lib/push'
+import { createGoogleOAuth } from './lib/google-oauth'
+import { fakeGoogleFromEnv } from './lib/fake-google'
 import { createNotifier } from './modules/push/notifier'
 import { startJobs } from './jobs'
 import { buildApp } from './app'
@@ -19,15 +21,19 @@ async function main() {
     clock: systemClock
   })
   const push = createPushSender(env)
+  const google = fakeGoogleFromEnv() ?? createGoogleOAuth(env)
   const app = await buildApp({
     env,
     prisma,
     mailer: createMailer(env),
     clock: systemClock,
     storage,
-    push
+    push,
+    google
   })
   for (const w of productionWarnings(env)) app.log.warn(w)
+  for (const w of googleConfigWarnings(env)) app.log.warn(w)
+  if (!google) app.log.info('Đăng nhập Google: tắt (chưa đặt GOOGLE_CLIENT_ID/SECRET)')
   if (!push.enabled) app.log.info('Web Push: tắt (chưa đặt VAPID_*)')
 
   const roleNames = Object.values(Role)

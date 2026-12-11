@@ -52,3 +52,15 @@ it('GV không hiện dòng Tổ; GVCN và nề nếp hiện chức vụ', () => 
   expect(screen.getByText(/GVCN lớp 10A1/)).toBeInTheDocument()
   expect(screen.getByText(/GV phụ trách nề nếp/)).toBeInTheDocument()
 })
+
+it('hiện Tag Đăng nhập bằng Google khi googleLinked', () => {
+  renderWithProviders(<ProfilePage />, {
+    me: makeMe({ user: { role: 'TEACHER', googleLinked: true } })
+  })
+  expect(screen.getByText('Đăng nhập bằng Google')).toBeInTheDocument()
+})
+
+it('không hiện Tag Google khi chưa liên kết', () => {
+  renderWithProviders(<ProfilePage />, { me: makeMe({ user: { role: 'TEACHER' } }) })
+  expect(screen.queryByText('Đăng nhập bằng Google')).toBeNull()
+})

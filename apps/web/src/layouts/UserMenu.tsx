@@ -96,12 +96,14 @@ export function UserMenu() {
           </RowIcon>
           <span>Thay đổi thông tin cá nhân</span>
         </Link>
-        <Link to="/tai-khoan/doi-mat-khau" onClick={close} style={rowStyle}>
-          <RowIcon>
-            <KeyOutlined />
-          </RowIcon>
-          <span>Đổi mật khẩu</span>
-        </Link>
+        {user.hasPassword && (
+          <Link to="/tai-khoan/doi-mat-khau" onClick={close} style={rowStyle}>
+            <RowIcon>
+              <KeyOutlined />
+            </RowIcon>
+            <span>Đổi mật khẩu</span>
+          </Link>
+        )}
         <button
           type="button"
           style={{ ...rowStyle, color: '#cf1322' }}

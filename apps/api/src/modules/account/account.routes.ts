@@ -56,7 +56,7 @@ export function accountRoutes(deps: {
         preHandler: [requireActive]
       },
       async (request, reply) => {
-        await account.deleteAccount(request.user!, request.body.password)
+        await account.deleteAccount(request.user!, request.sessionToken!, request.body.password)
         reply.clearCookie(SESSION_COOKIE, { path: '/' })
         return reply.code(204).send()
       }
