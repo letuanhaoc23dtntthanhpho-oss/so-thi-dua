@@ -53,7 +53,12 @@ export function RegisterPage() {
     register.mutate(
       { ...parsed.data, acceptPrivacy: true },
       {
-        onSuccess: (me) => navigate(routeForUser(me) ?? '/', { replace: true })
+        onSuccess: (me) =>
+          navigate(routeForUser(me) ?? '/', {
+            replace: true,
+            // Máy chủ thư lỗi: trang xác nhận báo rõ thay vì nói "đã gửi mã".
+            state: me.mailSent === false ? { mailFailed: true } : undefined
+          })
       }
     )
   }

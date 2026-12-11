@@ -61,7 +61,9 @@ export function usePublicClasses() {
   })
 }
 
-function useMeMutation<TVars>(request: (vars: TVars) => Promise<MeResponse>) {
+function useMeMutation<TVars, TRes extends MeResponse = MeResponse>(
+  request: (vars: TVars) => Promise<TRes>
+) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: request,
@@ -77,7 +79,7 @@ export function useLogin() {
 
 export function useRegister() {
   return useMeMutation((body: RegisterRequest) =>
-    apiFetch<MeResponse>('/auth/register', { method: 'POST', body })
+    apiFetch<MeResponse & { mailSent?: boolean }>('/auth/register', { method: 'POST', body })
   )
 }
 

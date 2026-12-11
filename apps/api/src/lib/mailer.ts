@@ -38,16 +38,38 @@ export function createMailer(env: Env): Mailer {
   return env.SMTP_HOST ? createSmtpMailer(env) : createConsoleMailer()
 }
 
-export function createSmtpMailer(env: Env): Mailer {
-  const transport = nodemailer.createTransport({
-    host: env.SMTP_HOST ?? 'localhost',
-    port: env.SMTP_PORT,
-    secure: env.SMTP_PORT === 465,
-    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS ?? '' } : undefined
-  })
+/** Thời gian chờ SMTP: mặc định nodemailer là 2 phút ⇒ yêu cầu đăng ký treo lâu khi máy chủ thư chập chờn. */
+export const SMTP_TIMEOUTS = {
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 30_000
+} as const
+
+/** Lỗi mạng/kết nối thoáng qua ⇒ đáng thử lại; lỗi đăng nhập, địa chỉ nhận sai… thì không. */
+const RETRYABLE = new Set(['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ECONNRESET', 'EDNS', 'ECONNREFUSED'])
+
+type SmtpTransport = { sendMail(o: { from: string; to: string; subject: string; text: string }): Promise<unknown> }
+
+export function createSmtpMailer(env: Env, transport?: SmtpTransport): Mailer {
+  const t: SmtpTransport =
+    transport ??
+    nodemailer.createTransport({
+      host: env.SMTP_HOST ?? 'localhost',
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS ?? '' } : undefined,
+      ...SMTP_TIMEOUTS
+    })
   return {
     async send(m) {
-      await transport.sendMail({ from: env.MAIL_FROM, to: m.to, subject: m.subject, text: m.text })
+      const mail = { from: env.MAIL_FROM, to: m.to, subject: m.subject, text: m.text }
+      try {
+        await t.sendMail(mail)
+      } catch (e) {
+        const code = (e as { code?: unknown }).code
+        if (typeof code !== 'string' || !RETRYABLE.has(code)) throw e
+        await t.sendMail(mail)
+      }
     }
   }
 }

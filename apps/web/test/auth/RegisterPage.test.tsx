@@ -152,3 +152,23 @@ it('CCCD và SĐT có khoảng trắng vẫn hợp lệ', async () => {
   expect(screen.queryByText('Số CCCD gồm đúng 12 chữ số')).toBeNull()
   expect(screen.queryByText('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0')).toBeNull()
 })
+it('máy chủ thư lỗi (mailSent: false): sang /xac-nhan-email kèm cảnh báo chưa gửi được thư', async () => {
+  server.use(
+    http.post('*/api/v1/auth/register', () =>
+      HttpResponse.json(
+        { ...makeMe({ user: { status: 'UNVERIFIED', emailVerifiedAt: null } }), mailSent: false },
+        { status: 201 }
+      )
+    )
+  )
+  const { router, user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  await fillForm(user)
+  await fillProfile(user)
+  await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
+  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/xac-nhan-email'))
+  expect(router.state.location.state).toEqual({ mailFailed: true })
+  expect(
+    await screen.findByText('Tài khoản đã được tạo nhưng chưa gửi được thư xác nhận')
+  ).toBeInTheDocument()
+})

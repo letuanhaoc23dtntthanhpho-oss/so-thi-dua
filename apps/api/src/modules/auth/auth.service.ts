@@ -45,7 +45,10 @@ export function createAuthService(deps: {
 
   return {
     /** Tạo tài khoản + gửi OTP + mở phiên. `input` đã được schema chuẩn hóa (email lowercase/trim). */
-    async register(input: RegisterInput): Promise<{ userId: string; token: string }> {
+    async register(
+      input: RegisterInput,
+      onMailError: (err: unknown) => void = () => {}
+    ): Promise<{ userId: string; token: string; mailSent: boolean }> {
       if (input.role === 'STUDENT') {
         const cls = input.classId
           ? await prisma.class.findFirst({
@@ -112,8 +115,15 @@ export function createAuthService(deps: {
         }
         throw e
       }
-      await otp.issue(user)
-      return { userId: user.id, token: await sessions.create(user.id) }
+      // Máy chủ thư lỗi không được làm hỏng đăng ký: vẫn mở phiên, người dùng bấm "Gửi lại mã" ở trang xác nhận.
+      let mailSent = true
+      try {
+        await otp.issue(user)
+      } catch (err) {
+        mailSent = false
+        onMailError(err)
+      }
+      return { userId: user.id, token: await sessions.create(user.id), mailSent }
     },
 
     async verifyEmail(user: AuthUser, code: string): Promise<void> {

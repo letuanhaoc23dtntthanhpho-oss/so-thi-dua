@@ -9,8 +9,10 @@ export function errorsPlugin(app: FastifyInstance): void {
     })
   })
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (error instanceof HttpError) {
+      // 5xx có chủ đích (vd. máy chủ thư lỗi): vẫn ghi log nguyên nhân gốc để vận hành tra.
+      if (error.status >= 500) request.log.error({ err: error.cause ?? error }, error.code)
       reply.code(error.status).send({
         error: {
           code: error.code,

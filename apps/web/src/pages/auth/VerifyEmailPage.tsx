@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AuthTitle } from '../../layouts/AuthLayout'
 import { Alert, Button, Input, Space, Typography } from 'antd'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../../lib/errors'
 import { useResendOtp, useVerifyEmail } from '../../api/auth'
 import { useAuth } from '../../auth/AuthProvider'
@@ -13,12 +13,15 @@ const RESEND_COOLDOWN_MS = 60_000
 
 export function VerifyEmailPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const mailFailed = (location.state as { mailFailed?: boolean } | null)?.mailFailed === true
   const { me, logout } = useAuth()
   const verify = useVerifyEmail()
   const resend = useResendOtp()
   const [code, setCode] = useState('')
   const [resendUntil, setResendUntil] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
 
   const now = useNow(resendUntil !== null)
   const remaining =
@@ -41,6 +44,7 @@ export function VerifyEmailPage() {
     resend.mutate(undefined, {
       onSuccess: () => {
         setResendUntil(Date.now() + RESEND_COOLDOWN_MS)
+        setResent(true)
         setNotice('Đã gửi lại mã xác nhận, vui lòng kiểm tra email')
       },
       onError: (err) => {
@@ -54,10 +58,24 @@ export function VerifyEmailPage() {
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <AuthTitle>Xác nhận email</AuthTitle>
-      <Typography.Paragraph style={{ margin: 0 }}>
-        Chúng tôi đã gửi mã gồm 6 chữ số tới <strong>{me?.user.email}</strong>. Mã có hiệu lực 10
-        phút.
-      </Typography.Paragraph>
+      {mailFailed && !resent ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Tài khoản đã được tạo nhưng chưa gửi được thư xác nhận"
+          description={
+            <>
+              Bấm <strong>Gửi lại mã</strong> để gửi mã tới <strong>{me?.user.email}</strong>. Nếu
+              vẫn lỗi, vui lòng thử lại sau ít phút.
+            </>
+          }
+        />
+      ) : (
+        <Typography.Paragraph style={{ margin: 0 }}>
+          Chúng tôi đã gửi mã gồm 6 chữ số tới <strong>{me?.user.email}</strong>. Mã có hiệu lực 10
+          phút. Không thấy thư? Hãy xem cả mục Thư rác (Spam).
+        </Typography.Paragraph>
+      )}
       {verify.isError && <Alert type="error" showIcon title={errorMessage(verify.error)} />}
       {resend.isError && <Alert type="error" showIcon title={errorMessage(resend.error)} />}
       {notice && !resend.isError && <Alert type="success" showIcon title={notice} />}

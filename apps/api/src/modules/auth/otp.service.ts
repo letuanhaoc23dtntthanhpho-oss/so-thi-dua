@@ -55,34 +55,40 @@ export function createOtpService(deps: {
         }
       }
       const code = randomInt(0, 1_000_000).toString().padStart(6, '0')
-      await prisma.$transaction([
-        prisma.emailOtp.updateMany({
-          where: { userId: user.id, purpose, consumedAt: null },
-          data: { consumedAt: now }
-        }),
-        prisma.emailOtp.create({
-          data: {
-            userId: user.id,
-            purpose,
-            codeHash: hmac(code).toString('hex'),
-            expiresAt: new Date(now.getTime() + OTP_TTL_MS),
-            createdAt: now
-          }
-        })
-      ])
-      await mailer.send(
-        purpose === 'RESET_PASSWORD'
-          ? {
-              to: user.email,
-              subject: `Mã đặt lại mật khẩu ${APP_NAME}`,
-              text: `Xin chào ${user.fullName},\n\nMã đặt lại mật khẩu của bạn là: ${code}\n\nMã có hiệu lực trong 10 phút.\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua thư này.`
-            }
-          : {
-              to: user.email,
-              subject: `Mã xác nhận ${APP_NAME}`,
-              text: `Xin chào ${user.fullName},\n\nMã xác nhận email của bạn là: ${code}\n\nMã có hiệu lực trong 10 phút.\nNếu bạn không đăng ký tài khoản, hãy bỏ qua thư này.`
-            }
-      )
+      const created = await prisma.emailOtp.create({
+        data: {
+          userId: user.id,
+          purpose,
+          codeHash: hmac(code).toString('hex'),
+          expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+          createdAt: now
+        },
+        select: { id: true }
+      })
+      try {
+        await mailer.send(
+          purpose === 'RESET_PASSWORD'
+            ? {
+                to: user.email,
+                subject: `Mã đặt lại mật khẩu ${APP_NAME}`,
+                text: `Xin chào ${user.fullName},\n\nMã đặt lại mật khẩu của bạn là: ${code}\n\nMã có hiệu lực trong 10 phút.\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua thư này.`
+              }
+            : {
+                to: user.email,
+                subject: `Mã xác nhận ${APP_NAME}`,
+                text: `Xin chào ${user.fullName},\n\nMã xác nhận email của bạn là: ${code}\n\nMã có hiệu lực trong 10 phút.\nNếu bạn không đăng ký tài khoản, hãy bỏ qua thư này.`
+              }
+        )
+      } catch (err) {
+        // Thư không tới ⇒ bỏ mã này (không tính thời gian chờ gửi lại / trần ngày); mã cũ vẫn dùng được.
+        await prisma.emailOtp.delete({ where: { id: created.id } })
+        throw Object.assign(new HttpError(503, 'mail_send_failed', 'Chưa gửi được thư, vui lòng bấm "Gửi lại mã" sau ít phút'), { cause: err })
+      }
+      // Thư đã đi ⇒ mã mới thay mọi mã cũ còn hiệu lực.
+      await prisma.emailOtp.updateMany({
+        where: { userId: user.id, purpose, consumedAt: null, id: { not: created.id } },
+        data: { consumedAt: now }
+      })
     },
 
     async verify(userId, code, purpose = 'VERIFY_EMAIL') {

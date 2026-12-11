@@ -36,3 +36,30 @@ it('mã sai hiện thông điệp của máy chủ', async () => {
   await user.keyboard('123456') // Input.OTP tự focus ô đầu; đủ 6 số thì tự gửi
   expect(await screen.findByText('Mã xác nhận không đúng')).toBeInTheDocument()
 })
+
+it('không gửi được thư: cảnh báo; gửi lại lỗi 503 hiện thông điệp máy chủ', async () => {
+  server.use(
+    http.post('*/api/v1/auth/resend-otp', () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: 'mail_send_failed',
+            message: 'Chưa gửi được thư, vui lòng bấm "Gửi lại mã" sau ít phút'
+          }
+        },
+        { status: 503 }
+      )
+    )
+  )
+  const { router, user } = renderWithProviders(<VerifyEmailPage />, { me: unverified() })
+  await act(async () => {
+    await router.navigate('/__test__', { state: { mailFailed: true } })
+  })
+  expect(
+    await screen.findByText('Tài khoản đã được tạo nhưng chưa gửi được thư xác nhận')
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Gửi lại mã' }))
+  expect(
+    await screen.findByText('Chưa gửi được thư, vui lòng bấm "Gửi lại mã" sau ít phút')
+  ).toBeInTheDocument()
+})
