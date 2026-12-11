@@ -71,11 +71,15 @@ export function AuthLayout() {
         overflow: 'hidden',
         display: 'flex',
         flexDirection: mobile ? 'column' : 'row',
-        // Nền ngoài đỏ – trắng theo màu chủ đạo của app (theme.ts colorPrimary).
-        background: 'linear-gradient(135deg, #c8102e 0%, #a30d26 55%, #7f0a1d 100%)'
+        backgroundImage: "url('/images/login-bg.jpg')",
+        backgroundSize: 'cover',
+        backgroundPosition: mobile ? 'center top' : 'center',
+        backgroundRepeat: 'no-repeat',
+        // Màu nền khi ảnh chưa tải: đỏ theo màu chủ đạo (theme.ts colorPrimary).
+        backgroundColor: '#c8102e'
       }}
     >
-      {mobile && <div aria-hidden="true" style={{ height: '16vh', flexShrink: 0 }} />}
+      {mobile && <div aria-hidden="true" style={{ height: '30vh', flexShrink: 0 }} />}
       <main
         style={{
           background: '#fff',
