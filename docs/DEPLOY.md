@@ -77,7 +77,7 @@ Deploy chạy tách khỏi phiên ssh (`remote-run.sh`): rớt mạng giữa ch�
 - Trước khi sao lưu, script kiểm tra đĩa trống: cần ≥ 2 × (bản DB hằng đêm gần nhất + thư mục files), tối thiểu 1 GB; không đủ thì dừng và báo.
 - Sao lưu lỗi (mã thoát khác 0): ghi `/srv/sotd/backups/LAST_FAILED` (thời điểm + vài dòng log cuối; tự xóa khi lần sau thành công) và gửi thư cho mọi Quản trị viên đang hoạt động qua `notify:admins` (cố gắng hết sức: cần DB + SMTP chạy; image phải đã chứa CLI này).
 - Khôi phục thật bị lỗi giữa chừng: script in đường dẫn bản `-pre` vừa tạo và lệnh để quay lại trạng thái trước khi khôi phục.
-- Tải về máy mỗi tuần: `.\deploy\pull-backup.ps1` (lưu vào thư mục chỉ định bằng `-Dest`; nên để ngoài thư mục mã nguồn).
+- Tải về máy mỗi tuần: `.\deploy\pull-backup.ps1` (lưu vào `-Dest`, hoặc `$BackupDest` trong `deploy/.deploy.local.ps1`, mặc định `$HOME\sao-luu-vps`; nên để ngoài thư mục mã nguồn).
 - Thử khôi phục không đụng dữ liệu thật: `bash /srv/sotd/app/deploy/restore.sh --test /srv/sotd/backups/sotd-db-<ts>.dump` (lấy khóa chung như deploy; **dừng với lỗi** nếu thiếu hoặc hỏng gói files đi kèm — nên chỉ dùng được cho 3 bản hằng đêm mới nhất).
 - Khôi phục thật: `bash /srv/sotd/app/deploy/restore.sh <file.dump>` — phải gõ `KHOI PHUC`; script tự sao lưu trạng thái hiện tại trước, giữ thư mục files cũ dưới tên `files.before-restore-<ts>`. Sau khi nạp DB, script chạy `db:deploy` bằng image đang chạy để đưa bản sao lưu cũ lên đúng schema hiện tại rồi mới bật api/web.
 

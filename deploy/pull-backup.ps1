@@ -1,11 +1,13 @@
-# Tai ban sao luu moi nhat tu VPS ve may. Dung:  .\deploy\pull-backup.ps1 [-Dest D:\KHKT_Project\sao-luu-vps]
+# Tai ban sao luu moi nhat tu VPS ve may. Dung:  .\deploy\pull-backup.ps1 [-Dest <thu-muc>]
 # Luu y: ban sao luu chua du lieu ca nhan cua hoc sinh - giu thu muc dich an toan, khong chia se.
-param([string]$Dest = 'D:\KHKT_Project\sao-luu-vps')
+param([string]$Dest = '')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $conf = Join-Path $here '.deploy.local.ps1'
 if (-not (Test-Path $conf)) { throw "Thieu $conf" }
 . $conf
+# Thu muc dich: -Dest > $BackupDest trong .deploy.local.ps1 > $HOME\sao-luu-vps
+if (-not $Dest) { if ($BackupDest) { $Dest = $BackupDest } else { $Dest = Join-Path $HOME 'sao-luu-vps' } }
 $target = "$DeployUser@$DeployHost"
 $sshOpts = @('-i', $DeployKey, '-p', "$DeployPort", '-o', 'ServerAliveInterval=30')
 $scpOpts = @('-i', $DeployKey, '-P', "$DeployPort", '-o', 'ServerAliveInterval=30')
