@@ -1,6 +1,12 @@
 ﻿import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { disablePush, enablePush, pushEnvironment, urlBase64ToUint8Array } from '../../src/lib/push'
+import {
+  disablePush,
+  enablePush,
+  pushEnvironment,
+  unsubscribeLocal,
+  urlBase64ToUint8Array
+} from '../../src/lib/push'
 import { server } from '../msw'
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'
@@ -144,5 +150,20 @@ describe('enablePush / disablePush', () => {
       )
     )
     await expect(disablePush()).resolves.toBeUndefined()
+  })
+
+  it('unsubscribeLocal chỉ hủy cục bộ, không gọi máy chủ, không ném lỗi', async () => {
+    let called = false
+    server.use(
+      http.delete('*/api/v1/push/subscriptions', () => {
+        called = true
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    await unsubscribeLocal()
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    expect(called).toBe(false)
+    unsubscribe.mockRejectedValueOnce(new Error('x'))
+    await expect(unsubscribeLocal()).resolves.toBeUndefined()
   })
 })

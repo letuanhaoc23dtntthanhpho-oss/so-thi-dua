@@ -76,4 +76,4 @@ SEED_DEMO_PASSWORD='$DEMO_PASS'
 ALLOW_DEMO_IN_PRODUCTION=true
 ENVEOF
 chmod 600 "$SOTD_ENV"
-echo "Đã tạo $SOTD_ENV (chmod 600). Bước tiếp theo: điền SMTP_* và VAPID_*, rồi chạy deploy.ps1."
+echo "Đã tạo $SOTD_ENV (chmod 600). Bước tiếp theo: điền SMTP_* và VAPID_*, rồi chạy deploy.ps1; sau lần deploy đầu chạy bash $SOTD_HOME/app/deploy/seed.sh [demo] (tạo tài khoản rồi tự xóa mật khẩu SEED_* khỏi .env)."

@@ -148,7 +148,8 @@ export type EvaluationRowDto = {
   targetId: string
   targetName: string
   className: string | null
-  scorerName: string
+  /** `null` với HS không phải người chấm (D-53). */
+  scorerName: string | null
   mine: boolean
   canEdit: boolean
   canDelete: boolean
@@ -234,7 +235,7 @@ export type AppealEvaluationDto = {
   score: number
   note: string | null
   targetName: string
-  scorerName: string
+  scorerName: string | null
   createdAt: string
 }
 
@@ -251,7 +252,7 @@ export type AppealDto = {
   resolvedAt: string | null
   createdAt: string
   className: string | null
-  submitter: { id: string | null; fullName: string; kind: AppealSubmitterKind }
+  submitter: { id: string | null; fullName: string | null; kind: AppealSubmitterKind }
   evaluation: AppealEvaluationDto
   canResolve: boolean
 }

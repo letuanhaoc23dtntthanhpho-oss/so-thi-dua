@@ -79,3 +79,17 @@ it('mutation không tạm dừng khi mất mạng (Q3, không xếp hàng ghi)',
   const qc = createQueryClient(() => undefined)
   expect(qc.getDefaultOptions().mutations?.networkMode).toBe('always')
 })
+
+it('forbidden làm mới me (quyền có thể đã đổi) thay vì onAuthLost', async () => {
+  const spy = vi.fn()
+  const qc = createQueryClient(spy)
+  qc.setQueryData(ME_KEY, { user: {} })
+  const inv = vi.spyOn(qc, 'invalidateQueries')
+  await qc
+    .getMutationCache()
+    .build(qc, { mutationFn: () => Promise.reject(new ApiError(403, 'forbidden', 'x')) })
+    .execute(undefined)
+    .catch(() => undefined)
+  expect(spy).not.toHaveBeenCalled()
+  expect(inv).toHaveBeenCalledWith({ queryKey: ME_KEY })
+})

@@ -28,7 +28,7 @@ test('@perf màn cổng tải ≤ 5 s trên Slow 4G', async ({ browser, manifest
     uploadThroughput: (750 * 1024) / 8
   })
   const t0 = Date.now()
-  await page.goto('/hoc-vu/ra-ngoai')
+  await page.goto('/hoc-vu/ra-vao-truong')
   await expect(page.getByLabel('Tìm học sinh hoặc lớp')).toBeVisible({ timeout: 15_000 })
   const elapsed = Date.now() - t0
   testInfo.annotations.push({ type: 'gate-load-ms', description: String(elapsed) })

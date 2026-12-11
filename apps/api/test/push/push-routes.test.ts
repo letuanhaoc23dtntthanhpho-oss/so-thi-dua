@@ -5,7 +5,10 @@ import { anonApi, createActor } from '../helpers/http'
 import { createPushSubscription } from '../helpers/factories'
 import { FakePush } from '../../src/lib/push'
 
-const body = { endpoint: 'https://push.example.test/e1', keys: { p256dh: 'BNcRd', auth: 'tBHI' } }
+const body = {
+  endpoint: 'https://fcm.googleapis.com/fcm/send/e1',
+  keys: { p256dh: 'BNcRd', auth: 'tBHI' }
+}
 
 describe('push routes', () => {
   let ctx: Awaited<ReturnType<typeof createTestApp>>
@@ -91,14 +94,14 @@ describe('push routes', () => {
       const a = await createActor(ctx.app, ctx.prisma)
       for (let i = 0; i < 10; i++) {
         await createPushSubscription(ctx.prisma, a.user.id, {
-          endpoint: `https://push.example.test/old${i}`,
+          endpoint: `https://fcm.googleapis.com/fcm/send/old${i}`,
           createdAt: new Date(Date.UTC(2026, 11, 1 + i))
         })
       }
       expect((await a.api.post('/push/subscriptions', body)).statusCode).toBe(204)
       const eps = (await ctx.prisma.pushSubscription.findMany()).map((r) => r.endpoint)
       expect(eps).toHaveLength(10)
-      expect(eps).not.toContain('https://push.example.test/old0')
+      expect(eps).not.toContain('https://fcm.googleapis.com/fcm/send/old0')
       expect(eps).toContain(body.endpoint)
     })
 
@@ -106,21 +109,45 @@ describe('push routes', () => {
       const a = await createActor(ctx.app, ctx.prisma)
       const b = await createActor(ctx.app, ctx.prisma)
       await createPushSubscription(ctx.prisma, a.user.id, {
-        endpoint: 'https://push.example.test/a'
+        endpoint: 'https://fcm.googleapis.com/fcm/send/a'
       })
       await createPushSubscription(ctx.prisma, b.user.id, {
-        endpoint: 'https://push.example.test/b'
+        endpoint: 'https://fcm.googleapis.com/fcm/send/b'
       })
       expect(
-        (await a.api.delete('/push/subscriptions', { endpoint: 'https://push.example.test/a' }))
-          .statusCode
+        (
+          await a.api.delete('/push/subscriptions', {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/a'
+          })
+        ).statusCode
       ).toBe(204)
       expect(
-        (await a.api.delete('/push/subscriptions', { endpoint: 'https://push.example.test/b' }))
-          .statusCode
+        (
+          await a.api.delete('/push/subscriptions', {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/b'
+          })
+        ).statusCode
       ).toBe(204)
       const eps = (await ctx.prisma.pushSubscription.findMany()).map((r) => r.endpoint)
-      expect(eps).toEqual(['https://push.example.test/b'])
+      expect(eps).toEqual(['https://fcm.googleapis.com/fcm/send/b'])
     })
+  })
+})
+
+describe('POST /push/subscriptions: máy chủ lạ', () => {
+  it('endpoint ngoài danh sách push service ⇒ 400 validation_failed, không lưu', async () => {
+    const ctx = await createTestApp()
+    try {
+      await resetDb(ctx.prisma)
+      const a = await createActor(ctx.app, ctx.prisma)
+      for (const endpoint of ['https://127.0.0.1/x', 'https://internal.example.test/e1']) {
+        const r = await a.api.post('/push/subscriptions', { ...body, endpoint })
+        expect(r.statusCode).toBe(400)
+        expect(r.json().error.code).toBe('validation_failed')
+      }
+      expect(await ctx.prisma.pushSubscription.count()).toBe(0)
+    } finally {
+      await ctx.app.close()
+    }
   })
 })

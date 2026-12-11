@@ -60,7 +60,20 @@ export function TargetList({ categoryId, onPick }: TargetListProps) {
                 )
               ]}
             >
-              <List.Item.Meta title={t.name} description={t.className ?? undefined} />
+              {/* <li> giữ vai trò listitem (axe); phần bấm được bằng bàn phím nằm bên trong. Chuột: onClick của <li>. */}
+              <div
+                role="button"
+                tabIndex={0}
+                style={{ flex: 1, minWidth: 0 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onPick(t)
+                  }
+                }}
+              >
+                <List.Item.Meta title={t.name} description={t.className ?? undefined} />
+              </div>
             </List.Item>
           )}
         />

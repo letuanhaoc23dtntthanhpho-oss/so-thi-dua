@@ -1,4 +1,4 @@
-import { Button, Form, Input, InputNumber, Space } from 'antd'
+import { Button, Form, Input, Space } from 'antd'
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import {
   isValidLevelPoints,
@@ -7,6 +7,7 @@ import {
   type LevelInput
 } from '@sotd/shared'
 import { FormModal } from '../../../components/table'
+import { ScoreInput } from '../../../components/ScoreInput'
 
 export interface CriterionFormValues {
   name: string
@@ -96,7 +97,7 @@ export function CriterionFormModal({
         label="Điểm tối đa"
         rules={[{ required: true, message: 'Nhập điểm tối đa' }, quarter(MAX_MSG, isValidMaxScore)]}
       >
-        <InputNumber
+        <ScoreInput
           aria-label="Điểm tối đa"
           step={0.25}
           min={0.25}
@@ -135,7 +136,7 @@ export function CriterionFormModal({
                     quarter(POINTS_MSG, isValidLevelPoints)
                   ]}
                 >
-                  <InputNumber
+                  <ScoreInput
                     aria-label={`Điểm trừ ${i + 1}`}
                     placeholder="Điểm trừ"
                     step={0.25}

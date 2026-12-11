@@ -126,3 +126,15 @@ describe('toEvaluationRowDto', () => {
     expect(toEvaluationRowDto(again, await s.viewer(s.scorer.user.id), NOW).className).toBeNull()
   })
 })
+
+describe('toEvaluationRowDto: tên người chấm (D-53)', () => {
+  it('HS khác người chấm không thấy tên; chính người chấm và quản lý thì thấy', async () => {
+    const s = await setup()
+    const name = s.row.scorerName
+    expect(toEvaluationRowDto(s.row, await s.viewer(s.other.user.id), NOW).scorerName).toBeNull()
+    expect(toEvaluationRowDto(s.row, await s.viewer(s.scorer.user.id), NOW).scorerName).toBe(name)
+    expect(toEvaluationRowDto(s.row, await s.viewer(s.principal.user.id), NOW).scorerName).toBe(
+      name
+    )
+  })
+})

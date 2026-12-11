@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+﻿import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import ExcelJS from 'exceljs'
 import { createTestApp, type TestClock } from '../helpers/app'
@@ -6,6 +6,7 @@ import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
 import { createClass, createLeave } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
+import { leaveListLimits } from '../../src/modules/leave/requests'
 
 let app: FastifyInstance
 let prisma: PrismaClient
@@ -214,5 +215,47 @@ describe('GET /leave-requests: tìm kiếm, phân trang, xuất Excel', () => {
       w.getRows(1, w.rowCount)!.filter((r) => typeof r.getCell(1).value === 'number').length
     expect(count(ws)).toBe(1)
     expect(count(wb2.worksheets[0]!)).toBe(3)
+  })
+
+  describe('giới hạn số dòng', () => {
+    afterEach(() => {
+      leaveListLimits.max = 2000
+    })
+
+    it('state=FINISHED lọc ở SQL: đơn cũ không bị đơn mới đẩy ra', async () => {
+      const s = await setup()
+      leaveListLimits.max = 3
+      const old = await createLeave(prisma, {
+        studentId: s.an.user.id,
+        classId: s.A.id,
+        status: 'REJECTED',
+        createdAt: new Date('2026-12-01T01:00:00Z')
+      })
+      for (let k = 0; k < 5; k++) {
+        await createLeave(prisma, {
+          studentId: s.an.user.id,
+          classId: s.A.id,
+          plannedOutAt: new Date('2026-12-09T08:00:00Z'),
+          plannedReturnAt: new Date('2026-12-09T10:00:00Z'),
+          createdAt: new Date(`2026-12-09T01:0${k}:00Z`)
+        })
+      }
+      const r = await s.gv.api.get('/leave-requests?view=class&state=FINISHED')
+      expect(r.statusCode).toBe(200)
+      expect(ids(r)).toEqual([old.id])
+    })
+
+    it('vượt giới hạn: báo lỗi thay vì cắt bớt (danh sách và xuất Excel)', async () => {
+      const s = await setup()
+      leaveListLimits.max = 3
+      for (let k = 0; k < 4; k++) {
+        await createLeave(prisma, { studentId: s.an.user.id, classId: s.A.id })
+      }
+      for (const url of ['/leave-requests?view=class', '/leave-requests/export?view=class']) {
+        const r = await s.gv.api.get(url)
+        expect(r.statusCode).toBe(400)
+        expect(r.json().error.code).toBe('too_many_results')
+      }
+    })
   })
 })

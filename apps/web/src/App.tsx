@@ -9,6 +9,7 @@ import { createAppRouter } from './router'
 import { ME_KEY } from './api/auth'
 import { rememberAuthLost } from './lib/auth-lost'
 import { createQueryClient } from './lib/query-client'
+import { unsubscribeLocal } from './lib/push'
 
 export function App() {
   const [queryClient] = useState(() => {
@@ -16,6 +17,7 @@ export function App() {
     const qc = createQueryClient((e) => {
       if (qc.getQueryData(ME_KEY)) {
         rememberAuthLost(e.message)
+        void unsubscribeLocal()
         qc.setQueryData(ME_KEY, null)
         qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
       }

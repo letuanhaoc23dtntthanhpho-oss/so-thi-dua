@@ -410,10 +410,10 @@ export function sampleBody(
       plannedReturnAt: '2026-12-10T10:00:00Z'
     },
     'POST /api/v1/push/subscriptions': {
-      endpoint: 'https://push.example.test/sec',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sec',
       keys: { p256dh: 'abc', auth: 'def' }
     },
-    'DELETE /api/v1/push/subscriptions': { endpoint: 'https://push.example.test/sec' },
+    'DELETE /api/v1/push/subscriptions': { endpoint: 'https://fcm.googleapis.com/fcm/send/sec' },
     'POST /api/v1/scoring/batches': {
       batchId: randomUUID(),
       categoryId: ids.categoryClass,

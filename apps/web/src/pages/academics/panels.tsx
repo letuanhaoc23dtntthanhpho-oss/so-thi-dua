@@ -9,6 +9,6 @@ import { TimetableTab } from './timetable/TimetableTab'
  */
 export const ACADEMICS_TAB_PANELS: Record<AcademicsTabKey, ComponentType> = {
   'thoi-khoa-bieu': TimetableTab,
-  'ra-ngoai': LeaveTab,
+  'ra-vao-truong': LeaveTab,
   'thong-bao': AnnouncementsTab
 }

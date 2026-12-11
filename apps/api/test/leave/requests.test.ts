@@ -78,7 +78,7 @@ describe('POST /leave-requests', () => {
     expect(push.sent[0]!.message).toMatchObject({
       title: 'Đơn xin ra ngoài mới',
       body: 'Lò Văn An · 10A1 xin ra ngoài',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: `leave-${b.id}`
     })
   })

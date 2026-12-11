@@ -91,7 +91,10 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
     {
       title: 'Người gửi',
       key: 'sub',
-      render: (_v, a) => `${a.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[a.submitter.kind]})`
+      render: (_v, a) =>
+        a.submitter.fullName === null
+          ? APPEAL_SUBMITTER_LABEL[a.submitter.kind]
+          : `${a.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[a.submitter.kind]})`
     },
     { title: 'Lý do', dataIndex: 'reason', key: 'reason', ellipsis: true },
     { title: 'Trạng thái', key: 'status', render: (_v, a) => APPEAL_STATUS_LABEL[a.status] }

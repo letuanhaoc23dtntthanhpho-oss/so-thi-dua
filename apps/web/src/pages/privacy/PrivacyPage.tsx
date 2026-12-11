@@ -45,7 +45,7 @@ export function PrivacyPage() {
         Điểm thi đua và ảnh chấm điểm được giữ từ Thứ Hai của tuần chứa ngày 1 của tháng hiện tại;
         dữ liệu cũ hơn tự động bị xóa.
       </Typography.Paragraph>
-      <Typography.Paragraph>{`Dữ liệu Ra ngoài được giữ ${LEAVE_RETENTION_MONTHS} tháng.`}</Typography.Paragraph>
+      <Typography.Paragraph>{`Dữ liệu ra/vào trường được giữ ${LEAVE_RETENTION_MONTHS} tháng.`}</Typography.Paragraph>
       <Typography.Paragraph>{`Thông báo được giữ ${ANNOUNCEMENT_RETENTION_MONTHS} tháng rồi tự động bị xóa.`}</Typography.Paragraph>
       <Typography.Paragraph>{`Tài khoản đã xóa được xóa hẳn sau ${DELETED_ACCOUNT_RETENTION_MONTHS} tháng.`}</Typography.Paragraph>
 

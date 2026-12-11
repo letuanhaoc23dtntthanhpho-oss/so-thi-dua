@@ -360,11 +360,26 @@ async function planCriteria({ db, rows, categoryId }: Ctx): Promise<Plan> {
     for (const { g, existingId } of ops) {
       const levels = g.levels.map((l, i) => ({ ...l, sortOrder: i }))
       if (existingId) {
-        await tx.deductionLevel.deleteMany({ where: { criterionId: existingId } })
-        await tx.criterion.update({
-          where: { id: existingId },
-          data: { maxScore: g.max!, levels: { create: levels } }
+        // Giữ id mức đã có (form chấm đang mở còn tham chiếu): khớp theo mã, không mã thì theo nội dung.
+        const lvKey = (l: { code: string | null; description: string }) =>
+          l.code ? `c:${keyOf(l.code)}` : `d:${keyOf(l.description)}`
+        const current = await tx.deductionLevel.findMany({ where: { criterionId: existingId } })
+        const pool = new Map<string, string[]>()
+        for (const c of current) {
+          const k = lvKey(c)
+          pool.set(k, [...(pool.get(k) ?? []), c.id])
+        }
+        const matched = levels.map((l) => pool.get(lvKey(l))?.shift() ?? null)
+        const keep = new Set(matched.filter((m): m is string => m !== null))
+        await tx.deductionLevel.deleteMany({
+          where: { criterionId: existingId, id: { notIn: [...keep] } }
         })
+        await tx.criterion.update({ where: { id: existingId }, data: { maxScore: g.max! } })
+        for (const [i, l] of levels.entries()) {
+          const id = matched[i]
+          if (id) await tx.deductionLevel.update({ where: { id }, data: l })
+          else await tx.deductionLevel.create({ data: { ...l, criterionId: existingId } })
+        }
       } else {
         await tx.criterion.create({
           data: {

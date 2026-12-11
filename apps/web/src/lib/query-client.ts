@@ -18,8 +18,8 @@ export function shouldRetry(failureCount: number, e: unknown): boolean {
 export function createQueryClient(onAuthLost: (e: ApiError) => void): QueryClient {
   const handle = (e: unknown) => {
     if (isAuthLost(e)) onAuthLost(e)
-    // Tài khoản chưa được duyệt/bị vô hiệu: tải lại me để guard chuyển trang.
-    else if (e instanceof ApiError && e.code === 'account_inactive') {
+    // Tài khoản chưa được duyệt/bị vô hiệu hoặc quyền đã đổi (forbidden): tải lại me để menu và guard cập nhật.
+    else if (e instanceof ApiError && (e.code === 'account_inactive' || e.code === 'forbidden')) {
       void qc.invalidateQueries({ queryKey: ME_KEY })
     }
   }

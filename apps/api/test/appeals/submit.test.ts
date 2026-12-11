@@ -78,6 +78,20 @@ const post = <R>(a: { api: { post: (url: string, body: unknown) => R } }, body: 
   a.api.post('/appeals', body)
 
 describe('POST /appeals', () => {
+  it('originalScore lấy từ dòng điểm hiện tại (đọc lại sau khi khóa)', async () => {
+    const s = await setup()
+    const e = await s.mk({ score: 2 })
+    const res = await post(s.lt, { evaluationId: e.id, reason: 'Phòng đã dọn' })
+    expect(res.statusCode).toBe(201)
+    expect(res.json().originalScore).toBe(2)
+    const ghost = await post(s.lt, {
+      evaluationId: '00000000-0000-4000-8000-000000000000',
+      reason: 'Không có'
+    })
+    expect(ghost.statusCode).toBe(404)
+  })
+
+
   it('Lớp trưởng gửi: 201, DTO ẩn tên với HS, thông báo đúng người (D-50)', async () => {
     const s = await setup()
     const res = await post(s.lt, {
@@ -325,14 +339,14 @@ describe('dọn ảnh bằng chứng khi dòng bị xóa', () => {
     expect(evidence()).toHaveLength(0)
   })
 
-  it('người chấm hoàn tác', async () => {
+  it('người chấm hoàn tác bị bỏ qua khi dòng đã có đề nghị (giữ đề nghị và ảnh)', async () => {
     const s = await setup()
     const e = await s.mk({ createdAt: new Date('2026-12-09T01:59:00Z') })
     await post(s.lt, { evaluationId: e.id, reason: 'x', evidence: jpegBase64() })
     expect(evidence()).toHaveLength(1)
     const r = await s.co.api.post('/scoring/undo', { evaluationIds: [e.id] })
-    expect(r.json().deleted).toEqual([e.id])
-    expect(evidence()).toHaveLength(0)
+    expect(r.json()).toEqual({ deleted: [], skipped: [e.id] })
+    expect(evidence()).toHaveLength(1)
   })
 
   it('Admin xóa dòng điểm', async () => {

@@ -139,7 +139,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Đơn xin ra ngoài mới',
       body: 'Lò Văn An · 10A1 xin ra ngoài',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ],
@@ -149,7 +149,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Đơn ra ngoài đã được duyệt',
       body: 'Đơn của Lò Văn An',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ],
@@ -159,7 +159,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Đơn ra ngoài bị từ chối',
       body: 'Đơn của Lò Văn An',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ],
@@ -169,7 +169,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Đơn ra ngoài bị thu hồi',
       body: 'Đơn của Lò Văn An',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ],
@@ -185,7 +185,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Quá giờ chưa về',
       body: 'Lò Văn An · 10A1 quá giờ về 35 phút',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ],
@@ -195,7 +195,7 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
     {
       title: 'Ra ngoài không có đơn',
       body: 'Lò Văn An ra ngoài không có đơn — cần GVCN xác nhận',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
   ]
@@ -239,6 +239,30 @@ describe('pushSubscriptionSchema', () => {
       }).success
     ).toBe(true)
   })
+  it('chỉ nhận máy chủ đẩy tin đã biết (chống SSRF)', () => {
+    const ok = [
+      'https://fcm.googleapis.com/fcm/send/a',
+      'https://updates.push.services.mozilla.com/wpush/v2/a',
+      'https://db5p.notify.windows.com/w/?token=a',
+      'https://web.push.apple.com/a',
+      'https://api.push.apple.com/3/device/a'
+    ]
+    const bad = [
+      'https://evil.example/x',
+      'https://127.0.0.1/x',
+      'https://localhost/x',
+      'https://fcm.googleapis.com.evil.com/x',
+      'https://evilnotify.windows.com/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://user:pw@fcm.googleapis.com/x'
+    ]
+    for (const endpoint of ok) {
+      expect(pushSubscriptionSchema.safeParse({ endpoint, keys }).success, endpoint).toBe(true)
+    }
+    for (const endpoint of bad) {
+      expect(pushSubscriptionSchema.safeParse({ endpoint, keys }).success, endpoint).toBe(false)
+    }
+  })
   it('từ chối http', () => {
     expect(
       pushSubscriptionSchema.safeParse({ endpoint: 'http://push.example/x', keys }).success
@@ -247,15 +271,15 @@ describe('pushSubscriptionSchema', () => {
   it('từ chối khóa có dấu', () => {
     expect(
       pushSubscriptionSchema.safeParse({
-        endpoint: 'https://p.example/x',
+        endpoint: 'https://fcm.googleapis.com/fcm/send/x',
         keys: { ...keys, p256dh: 'có dấu' }
       }).success
     ).toBe(false)
   })
   it('từ chối thiếu keys', () => {
-    expect(pushSubscriptionSchema.safeParse({ endpoint: 'https://p.example/x' }).success).toBe(
-      false
-    )
+    expect(
+      pushSubscriptionSchema.safeParse({ endpoint: 'https://fcm.googleapis.com/x' }).success
+    ).toBe(false)
   })
   it('unsubscribe', () => {
     expect(pushUnsubscribeSchema.safeParse({ endpoint: 'https://p.example/x' }).success).toBe(true)

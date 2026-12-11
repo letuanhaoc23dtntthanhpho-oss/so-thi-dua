@@ -16,6 +16,7 @@
     "db:seed-demo": "tsx src/cli/seed-demo.ts",
     "db:seed-e2e": "tsx src/cli/seed-e2e.ts",
     "user:set-role": "tsx src/cli/set-role.ts",
+    "notify:admins": "tsx src/cli/notify-admins.ts",
     "jobs:retention": "tsx src/cli/run-retention.ts",
     "push:keys": "tsx src/cli/vapid-keys.ts",
     "db:generate": "prisma generate",

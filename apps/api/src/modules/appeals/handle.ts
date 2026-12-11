@@ -42,7 +42,7 @@ export function createAppealHandleService(deps: AppealDeps) {
     return row
   }
 
-  function listWhere(q: AppealExportQuery): Prisma.AppealWhereInput {
+  function listWhere(q: AppealExportQuery, actor: AuthUser): Prisma.AppealWhereInput {
     const and: Prisma.AppealWhereInput[] = []
     if (q.status === 'OPEN') and.push({ status: 'OPEN' })
     else if (q.status === 'RESOLVED') and.push({ status: { in: ['ACCEPTED', 'REJECTED'] } })
@@ -64,9 +64,12 @@ export function createAppealHandleService(deps: AppealDeps) {
     }
     if (q.q) {
       const contains = { contains: q.q, mode: 'insensitive' as const }
-      and.push({
-        OR: [{ submittedByName: contains }, { evaluation: { targetName: contains } }]
-      })
+      // Học sinh (Cờ đỏ) không được dò tên người gửi (D-53): chỉ tìm theo tên đối tượng.
+      and.push(
+        actor.role === 'STUDENT'
+          ? { evaluation: { targetName: contains } }
+          : { OR: [{ submittedByName: contains }, { evaluation: { targetName: contains } }] }
+      )
     }
     return and.length ? { AND: and } : {}
   }
@@ -78,7 +81,7 @@ export function createAppealHandleService(deps: AppealDeps) {
   }
 
   async function list(actor: AuthUser, q: AppealListQuery): Promise<Paged<AppealDto>> {
-    const where = listWhere(q)
+    const where = listWhere(q, actor)
     const [total, rows] = await Promise.all([
       prisma.appeal.count({ where }),
       prisma.appeal.findMany({
@@ -93,7 +96,7 @@ export function createAppealHandleService(deps: AppealDeps) {
   }
 
   async function exportRows(actor: AuthUser, q: AppealExportQuery): Promise<AppealDto[]> {
-    const where = listWhere(q)
+    const where = listWhere(q, actor)
     assertExportSize(await prisma.appeal.count({ where }))
     const rows = await prisma.appeal.findMany({
       where,
@@ -236,7 +239,10 @@ export function appealHandleRoutes(deps: AppealDeps): FastifyPluginAsync {
             },
             {
               header: 'Người gửi',
-              value: (a) => `${a.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[a.submitter.kind]})`,
+              value: (a) =>
+                a.submitter.fullName === null
+                  ? null
+                  : `${a.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[a.submitter.kind]})`,
               width: 28
             },
             { header: 'Lý do', value: (a) => a.reason, width: 40 },

@@ -1,6 +1,6 @@
 ﻿import { Badge, Grid, Segmented } from 'antd'
 import { PageHeader } from '../../layouts/PageHeader'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAnnouncements } from '../../api/announcements'
 import { useAuth } from '../../auth/AuthProvider'
 import { ACADEMICS_TAB_PANELS } from './panels'
@@ -10,6 +10,7 @@ export function AcademicsPage() {
   const { me } = useAuth()
   const { tab } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const screens = Grid.useBreakpoint()
   const unread =
     useAnnouncements({ page: '1', pageSize: '1' }, me?.capabilities.viewAcademics ?? false).data
@@ -29,6 +30,8 @@ export function AcademicsPage() {
   const first = tabs[0]
   if (!first) return <Navigate to="/" replace />
   if (tab === 'lich') return <Navigate to="/hoc-vu/thoi-khoa-bieu" replace />
+  // Link cũ (thông báo đẩy đã gửi, dấu trang) trước D-120.
+  if (tab === 'ra-ngoai') return <Navigate to={`/hoc-vu/ra-vao-truong${location.search}`} replace />
   const current = tabs.find((t) => t.key === tab)
   if (!current) return <Navigate to={`/hoc-vu/${first.key}`} replace />
   const Panel = ACADEMICS_TAB_PANELS[current.key]

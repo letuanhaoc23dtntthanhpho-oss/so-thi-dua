@@ -17,6 +17,7 @@ export function targetNameOf(e: AppealRow['evaluation']): string {
 
 export function toAppealDto(row: AppealRow, viewer: AuthUser, now: Date): AppealDto {
   const e = row.evaluation
+  const hideNames = viewer.role === 'STUDENT'
   return {
     id: row.id,
     status: row.status,
@@ -26,11 +27,15 @@ export function toAppealDto(row: AppealRow, viewer: AuthUser, now: Date): Appeal
     originalScore: row.originalScore.toNumber(),
     newScore: row.newScore?.toNumber() ?? null,
     resolutionNote: row.resolutionNote,
-    resolvedByName: row.resolvedBy?.fullName ?? null,
+    resolvedByName: hideNames ? null : (row.resolvedBy?.fullName ?? null),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     className: row.class?.name ?? null,
-    submitter: { id: row.submittedById, fullName: row.submittedByName, kind: row.submitterKind },
+    submitter: {
+      id: hideNames ? null : row.submittedById,
+      fullName: hideNames ? null : row.submittedByName,
+      kind: row.submitterKind
+    },
     evaluation: {
       id: e.id,
       categoryId: e.categoryId,
@@ -41,7 +46,7 @@ export function toAppealDto(row: AppealRow, viewer: AuthUser, now: Date): Appeal
       score: e.score.toNumber(),
       note: e.note,
       targetName: targetNameOf(e),
-      scorerName: e.scorerName,
+      scorerName: hideNames ? null : e.scorerName,
       createdAt: e.createdAt.toISOString()
     },
     canResolve:

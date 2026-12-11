@@ -39,6 +39,8 @@ import { homeroomOrAdminIds } from './recipients'
 import { canViewLeave, isLeaveApprover, leaveScopeWhere } from './scope'
 
 export const LEAVE_LIST_FETCH_MAX = 2000
+/** Giới hạn đang áp dụng (test có thể hạ thấp). */
+export const leaveListLimits = { max: LEAVE_LIST_FETCH_MAX }
 
 /** HH:mm dd/MM/yyyy giờ Việt Nam; rỗng nếu không có. */
 function vnDateTime(iso: string | null): string {
@@ -177,14 +179,37 @@ export function createLeaveRequestService(deps: LeaveDeps) {
         }
       })
     }
-    if (q.state === 'PENDING') and.push({ status: 'PENDING', outAt: null })
-    else if (q.state === 'APPROVED') and.push({ status: 'APPROVED', outAt: null })
+    const notStarted = { outAt: null, plannedReturnAt: { gt: now } }
+    if (q.state === 'PENDING') and.push({ status: 'PENDING', ...notStarted })
+    else if (q.state === 'APPROVED') and.push({ status: 'APPROVED', ...notStarted })
     else if (q.state === 'OUTSIDE') and.push({ outAt: { not: null }, returnedAt: null })
+    else if (q.state === 'FINISHED') {
+      and.push({
+        OR: [
+          { returnedAt: { not: null } },
+          {
+            outAt: null,
+            OR: [
+              { status: { in: ['REJECTED', 'CANCELLED'] } },
+              { plannedReturnAt: { lte: now } }
+            ]
+          }
+        ]
+      })
+    }
+    const where: Prisma.LeaveRequestWhereInput = { AND: and }
+    const total = await prisma.leaveRequest.count({ where })
+    if (total > leaveListLimits.max) {
+      throw new HttpError(
+        400,
+        'too_many_results',
+        'Có quá nhiều đơn khớp bộ lọc — hãy thu hẹp khoảng ngày, lớp hoặc trạng thái rồi thử lại.'
+      )
+    }
     const rows = await prisma.leaveRequest.findMany({
-      where: { AND: and },
+      where,
       include: leaveInclude,
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      take: LEAVE_LIST_FETCH_MAX
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }]
     })
     const needle = foldVi(q.q ?? '')
     const keep = rows.filter((r) => {

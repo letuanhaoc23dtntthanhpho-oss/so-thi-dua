@@ -28,6 +28,10 @@ const OTP_ERRORS = {
   ]
 } as const
 
+let dummyHashPromise: Promise<string> | undefined
+const dummyHash = (): Promise<string> =>
+  (dummyHashPromise ??= hashPassword('dummy-password-for-timing'))
+
 export type AuthService = ReturnType<typeof createAuthService>
 
 export function createAuthService(deps: {
@@ -141,6 +145,10 @@ export function createAuthService(deps: {
       // Gửi nền: thời gian/lỗi SMTP không được lộ qua phản hồi (email có tồn tại hay không).
       void otp.issue(user, 'RESET_PASSWORD').catch((e: unknown) => {
         if (e instanceof HttpError && e.code === 'otp_cooldown') return
+        if (e instanceof HttpError && e.code === 'otp_daily_cap') {
+          onError(new Error(`Vượt trần mã đặt lại mật khẩu trong 24 giờ: ${user.id}`))
+          return
+        }
         onError(e)
       })
     },
@@ -171,7 +179,8 @@ export function createAuthService(deps: {
         where: { email },
         select: { id: true, passwordHash: true }
       })
-      const ok = user ? await verifyPassword(user.passwordHash, password) : false
+      // Email lạ vẫn so khớp với hash giả để thời gian phản hồi không lộ email có tồn tại.
+      const ok = await verifyPassword(user?.passwordHash ?? (await dummyHash()), password)
       if (!user || !ok)
         throw new HttpError(401, 'invalid_credentials', 'Email hoặc mật khẩu không đúng')
       // Chỉ báo sau khi mật khẩu đúng để không lộ trạng thái tài khoản/lớp.

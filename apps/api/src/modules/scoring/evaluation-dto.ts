@@ -69,7 +69,7 @@ export function toEvaluationRowDto(
     targetId: row.classId ?? row.targetId ?? '',
     targetName: row.targetName,
     className: assignedClassName(row),
-    scorerName: row.scorerName,
+    scorerName: viewer.role === 'STUDENT' && !mine ? null : row.scorerName,
     mine,
     canEdit,
     canDelete: caps.editAnyScore,

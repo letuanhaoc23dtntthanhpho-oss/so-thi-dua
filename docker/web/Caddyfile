@@ -9,13 +9,17 @@ www.{$SITE_DOMAIN:quangninhedu.com} {
 {$SITE_DOMAIN:quangninhedu.com} {
 	encode zstd gzip
 
+	# Khối header có `-Server` nên được hoãn tới lúc ghi phản hồi; tiền tố `?` = chỉ đặt khi chưa có,
+	# nhờ vậy /api/* giữ nguyên CSP/Referrer-Policy/X-Frame-Options chặt hơn do helmet của API đặt
+	# (default-src 'none', no-referrer), còn trang web tĩnh (SPA) nhận giá trị mặc định dưới đây.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
+		?Referrer-Policy "strict-origin-when-cross-origin"
 		# Không cho site khác nhúng trang vào iframe (chống clickjacking)
-		X-Frame-Options "DENY"
-		Content-Security-Policy "frame-ancestors 'none'"
+		?X-Frame-Options "DENY"
+		# SPA không có script nội tuyến (đã kiểm tra dist/index.html); style-src 'unsafe-inline' cho CSS-in-JS của antd.
+		?Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		-Server
 	}

@@ -97,6 +97,7 @@ export function ScoringPage() {
       )}
       {lastSaved && (
         <UndoBar
+          key={lastSaved.batchId}
           count={lastSaved.evaluations.length}
           onUndo={onUndo}
           onClose={() => setLastSaved(null)}

@@ -56,10 +56,10 @@ it('GVCN có thêm Quản lý tài khoản và Quản lý lớp học sau nhóm'
     'Quản lý lớp học',
     'Học vụ'
   ]))
-it('Bảo vệ: không có nhóm, home = /hoc-vu/ra-ngoai', () => {
+it('Bảo vệ: không có nhóm, home = /hoc-vu/ra-vao-truong', () => {
   const c = caps({ role: 'GUARD' })
-  expect(top(c)).toEqual(['Ra ngoài'])
-  expect(homePathFor(c)).toBe('/hoc-vu/ra-ngoai')
+  expect(top(c)).toEqual(['Quản lý học sinh ra/vào trường'])
+  expect(homePathFor(c)).toBe('/hoc-vu/ra-vao-truong')
 })
 it('menu trái không còn mục Tài khoản; đường /tai-khoan/* có breadcrumb riêng', () => {
   const entries = navFor(caps({}))

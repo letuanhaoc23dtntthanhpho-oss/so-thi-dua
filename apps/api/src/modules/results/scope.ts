@@ -30,8 +30,8 @@ export function scopeOf(actor: AuthUser) {
 }
 
 export function canViewClassResults(actor: AuthUser, ownerClassId: string | null): boolean {
-  if (ownerClassId === null) return false
   const scope = scopeOf(actor)
   if (scope.kind === 'NONE') return false
-  return scope.kind === 'ALL' || scope.classIds.includes(ownerClassId)
+  if (scope.kind === 'ALL') return true
+  return ownerClassId !== null && scope.classIds.includes(ownerClassId)
 }

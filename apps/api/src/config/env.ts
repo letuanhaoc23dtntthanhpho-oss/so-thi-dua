@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { APP_NAME } from '@sotd/shared'
 
+/** Giá trị rỗng (KEY=) coi như chưa đặt: deploy xóa mật khẩu SEED_* khỏi .env sau khi seed xong. */
+const blankToUndefined = (v: unknown) => (v === '' ? undefined : v)
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,10 +19,10 @@ const envSchema = z
     SMTP_PASS: z.string().optional(),
     MAIL_FROM: z.string().default(`${APP_NAME} <no-reply@sotd.local>`),
     SEED_ADMIN_EMAIL: z.string().min(1).optional(),
-    SEED_ADMIN_PASSWORD: z.string().min(6).optional(),
+    SEED_ADMIN_PASSWORD: z.preprocess(blankToUndefined, z.string().min(6).optional()),
     SEED_ADMIN_NAME: z.string().min(1).default('Quản trị viên'),
     SEED_PRINCIPAL_EMAIL: z.string().min(1).optional(),
-    SEED_PRINCIPAL_PASSWORD: z.string().min(6).optional(),
+    SEED_PRINCIPAL_PASSWORD: z.preprocess(blankToUndefined, z.string().min(6).optional()),
     SEED_PRINCIPAL_NAME: z.string().min(1).default('Hiệu trưởng'),
     SEED_DEMO_CLASSES: z
       .enum(['true', 'false'])

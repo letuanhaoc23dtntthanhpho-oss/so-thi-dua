@@ -43,3 +43,12 @@ export function UndoBar({ count, onUndo, onClose, durationMs = 10_000, message }
     />
   )
 }
+
+/** Chiều cao dự phòng của UndoBar + khoảng cách, px: dùng để nâng nút nổi lên trên thanh hoàn tác. */
+export const UNDO_BAR_SPACE = 72
+
+/** `bottom` cho nút nổi cố định cuối màn hình: nằm trên thanh điều hướng dưới (mobile) và trên UndoBar nếu đang hiện. */
+export function floatingBottom(mobile: boolean, undoVisible: boolean): string {
+  const px = (mobile ? BOTTOM_NAV_HEIGHT + 16 : 16) + (undoVisible ? UNDO_BAR_SPACE : 0)
+  return mobile ? `calc(${px}px + env(safe-area-inset-bottom))` : `${px}px`
+}

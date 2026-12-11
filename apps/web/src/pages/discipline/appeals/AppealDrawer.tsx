@@ -8,7 +8,6 @@ import {
   Grid,
   Image,
   Input,
-  InputNumber,
   Space,
   Spin,
   Tag,
@@ -22,6 +21,7 @@ import {
 } from '@sotd/shared'
 import { useAcceptAppeal, useAppeal, useRejectAppeal } from '../../../api/appeals'
 import { useAuth } from '../../../auth/AuthProvider'
+import { ScoreInput } from '../../../components/ScoreInput'
 import { errorMessage } from '../../../lib/errors'
 import { formatScore } from '../content/CriteriaSheet'
 import { formatVnDateTime } from '../../../lib/format'
@@ -141,7 +141,10 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
           {
             key: 'sb',
             label: 'Người gửi',
-            children: `${detail.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[detail.submitter.kind]})`
+            children:
+              detail.submitter.fullName === null
+                ? APPEAL_SUBMITTER_LABEL[detail.submitter.kind]
+                : `${detail.submitter.fullName} (${APPEAL_SUBMITTER_LABEL[detail.submitter.kind]})`
           },
           { key: 'ca', label: 'Gửi lúc', children: formatVnDateTime(detail.createdAt) },
           {
@@ -160,7 +163,9 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
             label: 'Điểm lúc gửi',
             children: `${formatScore(detail.originalScore)}/${formatScore(ev.maxScore)}`
           },
-          { key: 'sr', label: 'Người chấm', children: ev.scorerName },
+          ...(ev.scorerName !== null
+            ? [{ key: 'sr', label: 'Người chấm', children: ev.scorerName }]
+            : []),
           { key: 'rs', label: 'Lý do', children: detail.reason }
         ]}
       />
@@ -194,7 +199,7 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
       {open && detail.canResolve && (
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           <div>
-            <InputNumber
+            <ScoreInput
               aria-label="Điểm mới"
               addonBefore="Điểm mới"
               step={0.25}

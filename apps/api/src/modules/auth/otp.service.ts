@@ -9,6 +9,10 @@ import type { PrismaClient } from '../../lib/prisma'
 export const OTP_TTL_MS = 600_000
 export const OTP_MAX_ATTEMPTS = 5
 export const OTP_RESEND_MS = 60_000
+/** Đặt lại mật khẩu: trần theo tài khoản trong 24 giờ (chống đoán mã bằng nhiều IP). */
+export const RESET_CODES_PER_DAY = 5
+export const RESET_ATTEMPTS_PER_DAY = 10
+const DAY_MS = 24 * 3_600_000
 
 export type OtpVerifyResult = 'ok' | 'invalid' | 'expired' | 'too_many_attempts' | 'no_code'
 
@@ -40,6 +44,14 @@ export function createOtpService(deps: {
           throw new HttpError(429, 'otp_cooldown', 'Vui lòng chờ trước khi gửi lại mã', {
             retryAfterSec
           })
+        }
+      }
+      if (purpose === 'RESET_PASSWORD') {
+        const issued = await prisma.emailOtp.count({
+          where: { userId: user.id, purpose, createdAt: { gt: new Date(now.getTime() - DAY_MS) } }
+        })
+        if (issued >= RESET_CODES_PER_DAY) {
+          throw new HttpError(429, 'otp_daily_cap', 'Đã gửi quá nhiều mã trong 24 giờ')
         }
       }
       const code = randomInt(0, 1_000_000).toString().padStart(6, '0')
@@ -81,6 +93,13 @@ export function createOtpService(deps: {
       })
       if (!otp) return 'no_code'
       if (otp.expiresAt.getTime() <= now.getTime()) return 'expired'
+      if (purpose === 'RESET_PASSWORD') {
+        const agg = await prisma.emailOtp.aggregate({
+          where: { userId, purpose, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
+          _sum: { attempts: true }
+        })
+        if ((agg._sum.attempts ?? 0) >= RESET_ATTEMPTS_PER_DAY) return 'too_many_attempts'
+      }
       // Giành một lượt thử nguyên tử TRƯỚC khi so sánh để request song song không vượt trần.
       const claim = await prisma.emailOtp.updateMany({
         where: { id: otp.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },

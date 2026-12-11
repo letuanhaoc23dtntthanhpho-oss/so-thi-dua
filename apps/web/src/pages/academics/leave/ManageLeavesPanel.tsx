@@ -107,6 +107,7 @@ export function ManageLeavesPanel() {
       label: 'Duyệt',
       icon: <CheckOutlined />,
       hidden: (l) => !l.canApprove,
+      disabled: (l) => approve.isPending && approve.variables?.id === l.id,
       onClick: (l) => void run(() => approve.mutateAsync({ id: l.id }), 'Đã duyệt đơn')
     },
     {
@@ -123,6 +124,7 @@ export function ManageLeavesPanel() {
       icon: <UndoOutlined />,
       confirm: 'Thu hồi đơn đã duyệt?',
       hidden: (l) => !(l.canCancel && l.status === 'APPROVED'),
+      disabled: (l) => cancel.isPending && cancel.variables === l.id,
       onClick: (l) => void run(() => cancel.mutateAsync(l.id), 'Đã thu hồi đơn')
     },
     {
@@ -137,6 +139,7 @@ export function ManageLeavesPanel() {
       label: 'Đã biết',
       icon: <EyeOutlined />,
       hidden: (l) => !l.canAcknowledge,
+      disabled: (l) => ack.isPending && ack.variables === l.id,
       onClick: (l) => void run(() => ack.mutateAsync(l.id), 'Đã xác nhận')
     }
   ]

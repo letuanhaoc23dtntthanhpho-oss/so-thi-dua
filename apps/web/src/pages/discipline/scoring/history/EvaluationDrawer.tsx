@@ -146,7 +146,9 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
                 { key: 'd', label: 'Chi tiết', children: <DetailsView details={detail.details} /> }
               ]),
           { key: 'n', label: 'Ghi chú', children: detail.note ?? '—' },
-          { key: 'p', label: 'Người chấm', children: detail.scorerName }
+          ...(detail.scorerName !== null
+            ? [{ key: 'p', label: 'Người chấm', children: detail.scorerName }]
+            : [])
         ]}
       />
       {detail.canEdit ? (

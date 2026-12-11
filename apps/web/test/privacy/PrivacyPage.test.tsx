@@ -12,7 +12,7 @@ const appInfo = (body: Record<string, unknown>) =>
 const FIXED = [
   'Bảo vệ chỉ thấy họ tên, lớp và giờ đi/về — không thấy lý do xin ra ngoài.',
   'Điểm thi đua và ảnh chấm điểm được giữ từ Thứ Hai của tuần chứa ngày 1 của tháng hiện tại; dữ liệu cũ hơn tự động bị xóa.',
-  'Dữ liệu Ra ngoài được giữ 12 tháng.',
+  'Dữ liệu ra/vào trường được giữ 12 tháng.',
   'Thông báo được giữ 3 tháng rồi tự động bị xóa.',
   'Tài khoản đã xóa được xóa hẳn sau 12 tháng.',
   'Nhà trường xử lý dữ liệu cá nhân theo quy định về bảo vệ dữ liệu cá nhân của Việt Nam.'

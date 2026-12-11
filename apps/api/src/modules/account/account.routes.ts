@@ -1,6 +1,7 @@
 ﻿import type { FastifyPluginAsync } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { changePasswordSchema, deleteAccountSchema, updateNameSchema } from '@sotd/shared'
+import { ACCOUNT_PASSWORD_LIMIT, userKey } from '../../lib/rate-limits'
 import { requireActive, requireAuth, SESSION_COOKIE } from '../../plugins/auth'
 import type { AuthService } from '../auth/auth.service'
 import { toMe } from '../auth/me'
@@ -32,7 +33,13 @@ export function accountRoutes(deps: {
 
     app.post(
       '/account/password',
-      { schema: { body: changePasswordSchema }, preHandler: [requireActive] },
+      {
+        schema: { body: changePasswordSchema },
+        config: {
+          rateLimit: { ...ACCOUNT_PASSWORD_LIMIT, hook: 'preHandler', keyGenerator: userKey }
+        },
+        preHandler: [requireActive]
+      },
       async (request, reply) => {
         await account.changePassword(request.user!, request.sessionToken!, request.body)
         return reply.code(204).send()
@@ -41,7 +48,13 @@ export function accountRoutes(deps: {
 
     app.delete(
       '/account',
-      { schema: { body: deleteAccountSchema }, preHandler: [requireActive] },
+      {
+        schema: { body: deleteAccountSchema },
+        config: {
+          rateLimit: { ...ACCOUNT_PASSWORD_LIMIT, hook: 'preHandler', keyGenerator: userKey }
+        },
+        preHandler: [requireActive]
+      },
       async (request, reply) => {
         await account.deleteAccount(request.user!, request.body.password)
         reply.clearCookie(SESSION_COOKIE, { path: '/' })

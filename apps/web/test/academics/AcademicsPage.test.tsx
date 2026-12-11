@@ -32,7 +32,7 @@ it('HS: nhãn tab Thông báo có số chưa đọc', async () => {
 it('Bảo vệ không gọi GET /announcements', async () => {
   renderWithProviders(<AcademicsPage />, {
     me: makeMe({ user: { role: 'GUARD', classId: null, className: null } }),
-    route: '/hoc-vu/ra-ngoai'
+    route: '/hoc-vu/ra-vao-truong'
   })
   await new Promise((r) => setTimeout(r, 100))
   expect(announcementGets).toBe(0)
@@ -44,20 +44,29 @@ it('HS vào /hoc-vu ⇒ /hoc-vu/thoi-khoa-bieu', async () => {
   expect(router.state.location.pathname).toBe('/hoc-vu/thoi-khoa-bieu')
 })
 
-it('Bảo vệ ⇒ /hoc-vu/ra-ngoai, không có thanh tab', async () => {
+it('Bảo vệ ⇒ /hoc-vu/ra-vao-truong, không có thanh tab', async () => {
   const { router } = renderWithProviders(<AcademicsPage />, {
     me: makeMe({ user: { role: 'GUARD', classId: null, className: null } }),
     route: '/hoc-vu/thoi-khoa-bieu'
   })
-  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/ra-ngoai'))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/ra-vao-truong'))
   expect(screen.queryByRole('tablist')).toBeNull()
   expect(screen.queryByRole('group', { name: 'Mục Học vụ' })).toBeNull()
+})
+
+it('link cũ /hoc-vu/ra-ngoai ⇒ /hoc-vu/ra-vao-truong, giữ query (D-120)', async () => {
+  const { router } = renderWithProviders(<AcademicsPage />, {
+    me: makeMe({ user: { role: 'GUARD', classId: null, className: null } }),
+    route: '/hoc-vu/ra-ngoai?id=abc'
+  })
+  await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/ra-vao-truong'))
+  expect(router.state.location.search).toBe('?id=abc')
 })
 
 it('GV vào tab không được phép ⇒ /hoc-vu/thoi-khoa-bieu', async () => {
   const { router } = renderWithProviders(<AcademicsPage />, {
     me: makeMe({ user: { role: 'TEACHER', classId: null, className: null } }),
-    route: '/hoc-vu/ra-ngoai'
+    route: '/hoc-vu/ra-vao-truong'
   })
   await waitFor(() => expect(router.state.location.pathname).toBe('/hoc-vu/thoi-khoa-bieu'))
 })

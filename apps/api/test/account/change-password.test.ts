@@ -73,3 +73,33 @@ describe('đổi mật khẩu', () => {
     expect(anon.statusCode).toBe(401)
   })
 })
+
+describe('giới hạn thử mật khẩu hiện tại', () => {
+  it('POST /account/password và DELETE /account: 10 lần/15 phút/người dùng ⇒ 429', async () => {
+    const ctx = await createTestApp()
+    try {
+      await resetDb(ctx.prisma)
+      const a = await createActor(ctx.app, ctx.prisma, { role: 'TEACHER' })
+      for (let i = 0; i < 10; i++) {
+        const r = await a.api.post('/account/password', {
+          currentPassword: 'sai-sai-sai',
+          newPassword: 'moi12345'
+        })
+        expect(r.statusCode).toBe(400)
+      }
+      const blocked = await a.api.post('/account/password', {
+        currentPassword: 'matkhau123',
+        newPassword: 'moi12345'
+      })
+      expect(blocked.statusCode).toBe(429)
+      expect(blocked.json().error.code).toBe('rate_limited')
+      const b = await createActor(ctx.app, ctx.prisma, { role: 'TEACHER' })
+      for (let i = 0; i < 10; i++) {
+        expect((await b.api.delete('/account', { password: 'sai-sai-sai' })).statusCode).toBe(400)
+      }
+      expect((await b.api.delete('/account', { password: 'matkhau123' })).statusCode).toBe(429)
+    } finally {
+      await ctx.app.close()
+    }
+  })
+})

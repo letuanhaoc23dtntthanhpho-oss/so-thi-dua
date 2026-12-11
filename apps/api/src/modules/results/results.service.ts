@@ -132,9 +132,9 @@ export function createResultService(deps: {
     const kept = vnDayKey(retentionCutoff(now))
     let from = q.from ?? weekStartOf(q.to ?? today)
     if (from < kept) from = kept
-    let to = q.to ?? today
-    if (to < from) to = from
-    and.push({ createdAt: { gte: vnDayRangeUtc(from).from, lt: vnDayRangeUtc(to).to } })
+    const to = q.to ?? today
+    if (to < from) and.push({ id: { in: [] } })
+    else and.push({ createdAt: { gte: vnDayRangeUtc(from).from, lt: vnDayRangeUtc(to).to } })
     if (q.categoryId) and.push({ categoryId: q.categoryId })
     if (q.criterionId) and.push({ criterionId: q.criterionId })
     if (q.q) {

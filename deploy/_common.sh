@@ -22,3 +22,41 @@ take_lock() {
   flock -w 900 9 || die "Đang có deploy/sao lưu/khôi phục khác chạy quá 15 phút — thử lại sau."
   export SOTD_LOCKED=1
 }
+
+# --- Mật khẩu seed (SEED_*_PASSWORD): chỉ tồn tại trong .env lúc seed, xong là xóa giá trị (giữ khóa). ---
+env_get() { # env_get <KEY> -> in giá trị (bỏ nháy đơn/kép bao ngoài)
+  local v
+  v="$(grep -E "^$1=" "$SOTD_ENV" 2> /dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)"
+  v="${v#\'}"; v="${v%\'}"; v="${v#\"}"; v="${v%\"}"
+  printf '%s' "$v"
+}
+env_set() { # env_set <KEY> <giá trị> — ghi lại .env tại chỗ (giữ nguyên chủ sở hữu và chmod 600)
+  local tmp
+  tmp="$(mktemp)"
+  { grep -v -E "^$1=" "$SOTD_ENV" || true; printf "%s='%s'\n" "$1" "$2"; } > "$tmp"
+  cat "$tmp" > "$SOTD_ENV"
+  rm -f "$tmp"
+}
+# Nếu KEY đang rỗng thì hỏi (nhập ẩn, >= 8 ký tự, không dùng ' " # \) rồi ghi vào .env cho lần seed này.
+ensure_seed_secret() { # ensure_seed_secret <KEY> <câu hỏi>
+  [ -n "$(env_get "$1")" ] && return 0
+  local a b
+  while true; do
+    read -r -s -p "$2 (>= 8 ký tự): " a; echo
+    read -r -s -p "Nhập lại: " b; echo
+    [ "$a" = "$b" ] || { echo "Không khớp, nhập lại."; continue; }
+    [ "${#a}" -ge 8 ] || { echo "Quá ngắn."; continue; }
+    case "$a" in *"'"*|*'#'*|*'"'*|*'\'*) echo "Không dùng các ký tự ' \" # \\ trong mật khẩu."; continue;; esac
+    env_set "$1" "$a"; return 0
+  done
+}
+# Xóa giá trị mật khẩu seed khỏi .env (giữ khóa, giữ chmod 600) — gọi sau khi seed thành công.
+blank_seed_secrets() {
+  local tmp
+  tmp="$(mktemp)"
+  sed -E 's/^(SEED_(ADMIN|PRINCIPAL|DEMO)_PASSWORD)=.*/\1=/' "$SOTD_ENV" > "$tmp"
+  cat "$tmp" > "$SOTD_ENV"
+  rm -f "$tmp"
+  chmod 600 "$SOTD_ENV"
+  log "Đã xóa SEED_ADMIN/PRINCIPAL/DEMO_PASSWORD khỏi $SOTD_ENV (giữ khóa, giá trị rỗng)."
+}

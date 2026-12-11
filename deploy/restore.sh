@@ -14,12 +14,16 @@ STAMP="$(basename "$DUMP" | sed -E 's/^sotd-db-(.*)\.dump$/\1/')"
 FILES_ARCHIVE="$(dirname "$DUMP")/sotd-files-$STAMP.tar.gz"
 
 if [ "$TEST" = 1 ]; then
+  take_lock
+  # Kiểm tra file files TRƯỚC (rẻ nhất); thiếu hoặc hỏng thì thử khôi phục không có giá trị -> dừng.
+  [ -f "$FILES_ARCHIVE" ] || die "Thiếu $FILES_ARCHIVE — bản sao lưu không đầy đủ."
+  tar -tzf "$FILES_ARCHIVE" > /dev/null || die "File files hỏng (tar -tzf lỗi): $FILES_ARCHIVE"
   log "Thử khôi phục vào DB tạm sotd_restore_test"
   compose exec -T db psql -U sotd -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sotd_restore_test' -c 'CREATE DATABASE sotd_restore_test'
   compose exec -T db pg_restore -U sotd -d sotd_restore_test --no-owner < "$DUMP"
   compose exec -T db psql -U sotd -d sotd_restore_test -tAc 'SELECT count(*) AS users FROM "User"'
   compose exec -T db psql -U sotd -d postgres -c 'DROP DATABASE sotd_restore_test'
-  [ -f "$FILES_ARCHIVE" ] && tar -tzf "$FILES_ARCHIVE" > /dev/null && log "Gói files đọc được: $(basename "$FILES_ARCHIVE")"
+  log "Gói files đọc được: $(basename "$FILES_ARCHIVE")"
   log "Thử khôi phục THÀNH CÔNG (dữ liệu thật không bị đụng)."
   exit 0
 fi
@@ -61,6 +65,9 @@ if [ -f "$FILES_ARCHIVE" ]; then
 else
   log "Không thấy $FILES_ARCHIVE — chỉ khôi phục DB, giữ nguyên files hiện tại"
 fi
+# Bản sao lưu cũ có thể thiếu migration của image đang chạy: đưa schema lên đúng phiên bản trước khi bật api.
+log "Áp migration cho schema của image đang chạy"
+compose run --rm api pnpm -s db:deploy
 compose up -d
 RESTORE_DONE=1
 log "Khôi phục xong."

@@ -94,3 +94,13 @@ export async function syncPushSubscription(): Promise<void> {
     // Bỏ qua.
   }
 }
+
+/** Chỉ hủy subscription của trình duyệt này (phiên đã mất nên không gọi máy chủ). Không bao giờ ném lỗi. */
+export async function unsubscribeLocal(): Promise<void> {
+  try {
+    const sub = await currentSubscription()
+    if (sub) await sub.unsubscribe()
+  } catch {
+    // Bỏ qua.
+  }
+}

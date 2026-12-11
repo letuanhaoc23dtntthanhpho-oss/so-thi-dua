@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Empty, Input, Space, Spin, Typography } from 'antd'
+import { Alert, App, Button, Empty, Grid, Input, Space, Spin, Typography } from 'antd'
 import type { LeaveDto } from '@sotd/shared'
 import { useGateList, useGateOut, useGateReturn, useGateUndo } from '../../../api/gate'
 import { QueryErrorResult } from '../../../components/QueryState'
-import { UndoBar } from '../../../components/UndoBar'
+import { UndoBar, floatingBottom } from '../../../components/UndoBar'
 import { useOnline } from '../../../lib/use-online'
 import { errorMessage } from '../../../lib/errors'
 import { AdHocDrawer } from './AdHocDrawer'
@@ -18,6 +18,7 @@ interface UndoState {
 export function GatePanel() {
   const { message } = App.useApp()
   const online = useOnline()
+  const mobile = !Grid.useBreakpoint().md
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => {
@@ -152,7 +153,7 @@ export function GatePanel() {
         style={{
           position: 'fixed',
           right: 16,
-          bottom: 88,
+          bottom: floatingBottom(mobile, undoState !== null),
           zIndex: 1000,
           minHeight: 48,
           fontSize: 16,

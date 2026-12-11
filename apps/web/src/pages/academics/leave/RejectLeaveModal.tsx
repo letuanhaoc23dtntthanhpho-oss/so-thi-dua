@@ -32,10 +32,10 @@ export function RejectLeaveModal({
     try {
       await reject.mutateAsync({ id: leave.id, note: note.trim() })
       void message.success('Đã từ chối đơn')
+      close()
     } catch (e) {
       void message.error(errorMessage(e))
     }
-    close()
   }
 
   return (
@@ -46,6 +46,8 @@ export function RejectLeaveModal({
       cancelText="Đóng"
       onOk={() => void submit()}
       onCancel={close}
+      confirmLoading={reject.isPending}
+      cancelButtonProps={{ disabled: reject.isPending }}
     >
       <Input.TextArea
         aria-label="Lý do từ chối"

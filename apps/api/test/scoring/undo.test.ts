@@ -4,7 +4,14 @@ import { randomUUID } from 'node:crypto'
 import { createTestApp } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
-import { createBatch, createCriterion, createEvaluation, makeTarget } from '../helpers/factories'
+import {
+  createAppeal,
+  createBatch,
+  createClass,
+  createCriterion,
+  createEvaluation,
+  makeTarget
+} from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 import type { InMemoryStorage } from '../../src/lib/storage'
 
@@ -24,6 +31,23 @@ beforeEach(async () => {
 })
 
 describe('POST /scoring/undo', () => {
+  it('bỏ qua dòng đã có đề nghị (không xóa kèm đề nghị)', async () => {
+    const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
+    const room = await makeTarget(prisma)
+    const A = await createClass(prisma, '10A1')
+    const ev = await createEvaluation(prisma, {
+      targetId: room.id,
+      scorerId: me.user.id,
+      createdAt: new Date('2026-12-09T01:58:00Z')
+    })
+    await createAppeal(prisma, { evaluationId: ev.id, classId: A.id })
+    const res = await me.api.post('/scoring/undo', { evaluationIds: [ev.id] })
+    expect(res.json()).toEqual({ deleted: [], skipped: [ev.id] })
+    expect(await prisma.evaluation.count()).toBe(1)
+    expect(await prisma.appeal.count()).toBe(1)
+  })
+
+
   it('deletes at exactly 5:00, skips at 5:01, other people and unknown ids', async () => {
     const me = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })
     const other = await createActor(app, prisma, { role: 'STUDENT', isRedFlag: true })

@@ -1,4 +1,5 @@
-import { Checkbox, Input, InputNumber, Space, Typography } from 'antd'
+import { Checkbox, Input, Space, Typography } from 'antd'
+import { ScoreInput } from '../../../../components/ScoreInput'
 import { EXTRA_POINTS_MAX, criterionScore, isQuarter, type EvaluationDetails } from '@sotd/shared'
 import { AnimatedNumber } from '../../../../components/motion'
 import { formatScore, levelPointsText } from '../../content/CriteriaSheet'
@@ -122,14 +123,13 @@ export function CriterionBlock({ criterion: c, value, onChange, disabled }: Crit
         <div>
           <Typography.Text type="secondary">Phát sinh</Typography.Text>
           <Space.Compact block style={{ marginTop: 4 }}>
-            <InputNumber
+            <ScoreInput
               aria-label={`Điểm phát sinh ${c.name}`}
               placeholder="Điểm"
               style={{ width: 96 }}
               step={0.25}
               min={0}
               max={EXTRA_POINTS_MAX}
-              decimalSeparator=","
               disabled={disabled}
               value={value.extraPoints}
               status={error ? 'error' : undefined}

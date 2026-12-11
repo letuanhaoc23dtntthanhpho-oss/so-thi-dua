@@ -135,28 +135,28 @@ function compose(e: PushEvent): PushMessage {
       return {
         title: 'Đơn xin ra ngoài mới',
         body: `${e.studentName}${cls(e.className)} xin ra ngoài`,
-        url: '/hoc-vu/ra-ngoai',
+        url: '/hoc-vu/ra-vao-truong',
         tag: `leave-${e.leaveId}`
       }
     case 'leave_decided':
       return {
         title: LEAVE_DECIDED_TITLE[e.outcome],
         body: `Đơn của ${e.studentName}`,
-        url: '/hoc-vu/ra-ngoai',
+        url: '/hoc-vu/ra-vao-truong',
         tag: `leave-${e.leaveId}`
       }
     case 'leave_overdue':
       return {
         title: 'Quá giờ chưa về',
         body: `${e.studentName}${cls(e.className)} quá giờ về ${e.overdueMinutes} phút`,
-        url: '/hoc-vu/ra-ngoai',
+        url: '/hoc-vu/ra-vao-truong',
         tag: `leave-${e.leaveId}`
       }
     case 'leave_ad_hoc':
       return {
         title: 'Ra ngoài không có đơn',
         body: `${e.studentName}${cls(e.className)} ra ngoài không có đơn — cần GVCN xác nhận`,
-        url: '/hoc-vu/ra-ngoai',
+        url: '/hoc-vu/ra-vao-truong',
         tag: `leave-${e.leaveId}`
       }
   }

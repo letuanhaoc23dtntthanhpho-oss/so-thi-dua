@@ -387,3 +387,41 @@ describe('Tổng kết điểm nề nếp — phạm vi, bộ lọc, quyền s�
     expect((await g.api.get('/discipline/scores/export')).statusCode).toBe(403)
   })
 })
+
+describe('GET /discipline/scores: scope ALL với đối tượng không thuộc lớp', () => {
+  it('Admin xem chi tiết dòng của đối tượng Danh sách riêng (classId null)', async () => {
+    const s = await setup()
+    const nn = await createActor(app, prisma, { role: 'TEACHER', isDisciplineTeacher: true })
+    const cat = await makeCategory(prisma)
+    const tg = await makeTarget(prisma, { categoryId: cat.id, classId: null, name: 'Riêng' })
+    const ev = await createEvaluation(prisma, {
+      scorerId: s.co.user.id,
+      scorerName: 'Cờ Đỏ',
+      createdAt: T,
+      targetId: tg.id,
+      score: 1
+    })
+    for (const a of [s.ad, nn]) {
+      expect((await a.api.get(`/discipline/scores/${ev.id}`)).statusCode).toBe(200)
+    }
+    expect((await s.an.api.get(`/discipline/scores/${ev.id}`)).statusCode).toBe(403)
+  })
+
+  it('to trước mốc lưu trữ ⇒ rỗng, không trả dòng ngoài khoảng', async () => {
+    const s = await setup()
+    const kept = (await s.ad.api.get('/discipline/scores')).json().keptFrom as string
+    await createEvaluation(prisma, {
+      scorerId: s.co.user.id,
+      scorerName: 'Cờ Đỏ',
+      createdAt: new Date(`${kept.slice(0, 10)}T05:00:00Z`),
+      categoryId: s.catClass.id,
+      classId: s.A.id,
+      score: 1
+    })
+    const r = await s.ad.api.get('/discipline/scores?to=2024-01-02')
+    expect(r.statusCode).toBe(200)
+    expect(r.json().total).toBe(0)
+    const x = await s.ad.api.get('/discipline/scores/export?to=2024-01-02')
+    expect(x.statusCode).toBe(200)
+  })
+})

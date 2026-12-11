@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
+import ExcelJS from 'exceljs'
 import { createTestApp, type TestClock } from '../helpers/app'
 import { createActor } from '../helpers/http'
 import { resetDb } from '../helpers/db'
@@ -167,7 +168,10 @@ describe('GET /appeals/:id', () => {
       const b = res.json()
       expect(b.photoUrls).toHaveLength(1)
       expect(b.evidenceUrl).toContain('/api/v1/files/appeals/')
-      expect(b.submitter).toMatchObject({ fullName: 'Lò Văn An', kind: 'MONITOR' })
+      expect(b.submitter).toMatchObject({
+        fullName: who === s.co ? null : 'Lò Văn An',
+        kind: 'MONITOR'
+      })
       expect(b.className).toBe('10A1')
     }
     expect((await s.gv.api.get(`/appeals/${s.a.id}`)).statusCode).toBe(403)
@@ -331,5 +335,42 @@ describe('POST /appeals/:id/reject', () => {
       title: 'Đề nghị xem lại bị từ chối',
       body: 'Vệ sinh — P101: giữ nguyên điểm'
     })
+  })
+})
+
+describe('D-53: người xem là HS không thấy tên', () => {
+  it('Cờ đỏ: list/detail/export ẩn tên người chấm, người gửi, người xử lý', async () => {
+    const s = await setup()
+    await prisma.appeal.update({
+      where: { id: s.a.id },
+      data: {
+        status: 'ACCEPTED',
+        newScore: 3,
+        resolvedById: s.nn.user.id,
+        resolvedAt: new Date('2026-12-08T06:00:00Z')
+      }
+    })
+    const list = (await s.co.api.get('/appeals?status=ALL')).json()
+    const item = list.items.find((i: { id: string }) => i.id === s.a.id)
+    expect(item.submitter.id).toBeNull()
+    expect(item.submitter.fullName).toBeNull()
+    expect(item.resolvedByName).toBeNull()
+    expect(item.evaluation.scorerName).toBeNull()
+    const d = (await s.co.api.get(`/appeals/${s.a.id}`)).json()
+    expect(d.submitter.fullName).toBeNull()
+    expect(d.resolvedByName).toBeNull()
+    expect(d.evaluation.scorerName).toBeNull()
+    const ex = await s.co.api.get('/appeals/export')
+    expect(ex.statusCode).toBe(200)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(ex.rawPayload as unknown as ArrayBuffer)
+    const text: string[] = []
+    wb.worksheets[0]!.eachRow((r) => r.eachCell((c) => text.push(String(c.value ?? ''))))
+    expect(text.join('|')).not.toMatch(/Lò Văn An|Nề Nếp Một/)
+    // GV nề nếp vẫn thấy tên
+    const d2 = (await s.nn.api.get(`/appeals/${s.a.id}`)).json()
+    expect(d2.submitter.fullName).toBe('Lò Văn An')
+    expect(d2.evaluation.scorerName).toBe('Cờ Đỏ')
+    expect(d2.resolvedByName).toBe('Nề Nếp Một')
   })
 })

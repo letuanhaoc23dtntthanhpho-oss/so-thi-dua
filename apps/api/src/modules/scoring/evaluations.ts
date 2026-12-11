@@ -256,7 +256,12 @@ export function createEvaluationService(deps: ScoringDeps) {
     const cutoff = new Date(clock.now().getTime() - UNDO_WINDOW_MS)
     const { deletedIds, keys } = await prisma.$transaction(async (tx) => {
       const rows = await tx.evaluation.findMany({
-        where: { id: { in: ids }, scorerId: actor.id, createdAt: { gte: cutoff } },
+        where: {
+          id: { in: ids },
+          scorerId: actor.id,
+          createdAt: { gte: cutoff },
+          appeals: { none: {} }
+        },
         select: { id: true, photoKeys: true }
       })
       const rowIds = rows.map((r) => r.id)

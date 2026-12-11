@@ -7,6 +7,9 @@ import { disablePush, syncPushSubscription } from '../lib/push'
 export interface AuthContextValue {
   me: MeResponse | null
   loading: boolean
+  /** Lỗi tải /auth/me không phải mất phiên (5xx, mạng...) và chưa có dữ liệu. */
+  error: unknown
+  retry(): void
   refresh(): Promise<void>
   logout(): Promise<void>
 }
@@ -16,7 +19,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
   const { message } = AntdApp.useApp()
-  const { data, isPending } = useMe()
+  const { data, isPending, error, refetch } = useMe()
   const { mutateAsync: doLogout } = useLogout()
 
   const refresh = useCallback(async () => {
@@ -44,8 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, verified])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ me: data ?? null, loading: isPending, refresh, logout }),
-    [data, isPending, refresh, logout]
+    () => ({
+      me: data ?? null,
+      loading: isPending,
+      error: data === undefined ? error : null,
+      retry: () => void refetch(),
+      refresh,
+      logout
+    }),
+    [data, isPending, error, refetch, refresh, logout]
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

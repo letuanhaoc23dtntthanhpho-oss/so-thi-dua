@@ -89,8 +89,8 @@ export function navFor(c: Capabilities): NavEntry[] {
     },
     {
       key: 'academics',
-      path: c.viewAcademics ? '/hoc-vu' : '/hoc-vu/ra-ngoai',
-      label: c.viewAcademics ? 'Học vụ' : 'Ra ngoài',
+      path: c.viewAcademics ? '/hoc-vu' : '/hoc-vu/ra-vao-truong',
+      label: c.viewAcademics ? 'Học vụ' : 'Quản lý học sinh ra/vào trường',
       icon: icon(<BookOutlined />),
       show: c.viewAcademics || c.viewLeave
     }

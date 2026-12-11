@@ -13,6 +13,7 @@ import {
   LOGIN_LIMIT,
   REGISTER_LIMIT,
   LOGIN_IP_LIMIT,
+  NATIONAL_ID_PROBE_LIMIT,
   OTP_DAILY_WINDOW_MS,
   RESEND_OTP_LIMIT,
   RESET_PASSWORD_LIMIT,
@@ -22,6 +23,7 @@ import {
 } from '../../lib/rate-limits'
 import type { Env } from '../../config/env'
 import type { Clock } from '../../lib/clock'
+import { HttpError } from '../../lib/http-error'
 import { createWindowLimiter } from '../../lib/window-limiter'
 import { requireAuth, requireUnverified, SESSION_COOKIE } from '../../plugins/auth'
 import type { AuthService } from './auth.service'
@@ -52,6 +54,9 @@ export function authRoutes(deps: {
   const loginIpKey = (request: { ip: string }) => `login|${request.ip}`
   const loginIp = async (request: { ip: string }) =>
     limiter.check(loginIpKey(request), loginIpLimit())
+  // Chống dò CCCD: đếm số lần 'số CCCD đã dùng' theo IP; quá trần thì lần trùng CCCD tiếp theo nhận 429
+  // thay vì 409. Đăng ký hợp lệ không bị chặn (cả trường dùng chung một IP qua Wi-Fi).
+  const nationalIdProbeKey = (request: { ip: string }) => `nid|${request.ip}`
   const me = async (userId: string) => toMe(await auth.loadAuthUser(userId))
 
   return async (instance) => {
@@ -77,7 +82,17 @@ export function authRoutes(deps: {
         preHandler: [otpDaily]
       },
       async (request, reply) => {
-        const { userId, token } = await auth.register(request.body)
+        let result: { userId: string; token: string }
+        try {
+          result = await auth.register(request.body)
+        } catch (err) {
+          if (err instanceof HttpError && err.code === 'national_id_taken') {
+            // Ném 429 khi đã chạm trần; nếu chưa thì tính một lượt rồi trả 409 như cũ.
+            limiter.hit(nationalIdProbeKey(request), NATIONAL_ID_PROBE_LIMIT)
+          }
+          throw err
+        }
+        const { userId, token } = result
         setSession(reply, token)
         reply.code(201)
         return me(userId)
@@ -142,7 +157,8 @@ export function authRoutes(deps: {
         schema: { body: forgotPasswordSchema },
         config: {
           rateLimit: { ...FORGOT_PASSWORD_LIMIT, hook: 'preHandler', keyGenerator: ipEmailKey }
-        }
+        },
+        preHandler: [otpDaily]
       },
       async (request, reply) => {
         await auth.forgotPassword(request.body.email, (err) =>

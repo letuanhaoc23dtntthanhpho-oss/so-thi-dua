@@ -75,7 +75,7 @@ describe('runLeaveOverdueJob', () => {
     expect(push.sent[0]!.message).toEqual({
       title: 'Quá giờ chưa về',
       body: 'Lò Văn An · 10A1 quá giờ về 60 phút',
-      url: '/hoc-vu/ra-ngoai',
+      url: '/hoc-vu/ra-vao-truong',
       tag: `leave-${l.id}`
     })
     const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: l.id } })

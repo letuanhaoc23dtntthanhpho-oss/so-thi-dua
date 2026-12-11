@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { App, Button, DatePicker, Drawer, Form, Grid, Input, Select, Space } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
+import { type Dayjs } from 'dayjs'
+import { fromVnPicker, toVnPicker } from '../../../lib/vn-time'
 import { LEAVE_TIME_ERROR_LABEL, validateLeaveTimes } from '@sotd/shared'
 import { useCreateLeave, useLeaveStudents } from '../../../api/leave'
 import { errorMessage } from '../../../lib/errors'
@@ -14,7 +15,7 @@ export interface LeaveFormDrawerProps {
 const FMT = 'HH:mm DD/MM/YYYY'
 
 function defaultOut(): Dayjs {
-  const now = dayjs()
+  const now = toVnPicker()
   const rem = now.minute() % 5
   return now
     .add(rem === 0 && now.second() === 0 ? 0 : 5 - rem, 'minute')
@@ -64,7 +65,7 @@ function Inner({ mode, onClose }: LeaveFormDrawerProps) {
       return
     }
     const check = validateLeaveTimes(
-      { plannedOutAt: out.toDate(), plannedReturnAt: ret.toDate() },
+      { plannedOutAt: fromVnPicker(out), plannedReturnAt: fromVnPicker(ret) },
       new Date()
     )
     if (!check.ok) {
@@ -76,8 +77,8 @@ function Inner({ mode, onClose }: LeaveFormDrawerProps) {
       const r = await create.mutateAsync({
         ...(studentId ? { studentId } : {}),
         reason: reason.trim(),
-        plannedOutAt: out.toDate().toISOString(),
-        plannedReturnAt: ret.toDate().toISOString()
+        plannedOutAt: fromVnPicker(out).toISOString(),
+        plannedReturnAt: fromVnPicker(ret).toISOString()
       })
       void message.success(
         r.status === 'APPROVED' ? 'Đã tạo đơn (đã duyệt)' : 'Đã gửi đơn xin ra ngoài'

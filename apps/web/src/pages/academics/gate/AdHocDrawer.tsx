@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { App, Button, DatePicker, Drawer, Grid, Input, Select, Space } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
+import { type Dayjs } from 'dayjs'
+import { fromVnPicker, toVnPicker } from '../../../lib/vn-time'
 import { AD_HOC_DEFAULT_RETURN_MS, type LeaveDto } from '@sotd/shared'
 import { useGateAdHoc } from '../../../api/gate'
 import { useLeaveStudents } from '../../../api/leave'
@@ -28,7 +29,7 @@ export function AdHocDrawer({ open, onClose, onCreated }: AdHocDrawerProps) {
 }
 
 function defaultReturn(): Dayjs {
-  return dayjs(Date.now() + AD_HOC_DEFAULT_RETURN_MS)
+  return toVnPicker(Date.now() + AD_HOC_DEFAULT_RETURN_MS)
     .second(0)
     .millisecond(0)
 }
@@ -51,7 +52,7 @@ function Form({ onClose, onCreated }: Omit<AdHocDrawerProps, 'open'>) {
       const l = await create.mutateAsync({
         studentId,
         reason: reason.trim(),
-        plannedReturnAt: ret.toDate().toISOString()
+        plannedReturnAt: fromVnPicker(ret).toISOString()
       })
       void message.success('Đã ghi nhận ra ngoài không có đơn')
       onCreated(l)

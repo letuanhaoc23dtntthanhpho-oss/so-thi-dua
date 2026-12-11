@@ -22,7 +22,7 @@ export const PAGES: PageEntry[] = [
       '/ne-nep/tong-ket/xep-hang',
       '/ne-nep/tong-ket/chi-tiet',
       '/hoc-vu/thoi-khoa-bieu',
-      '/hoc-vu/ra-ngoai',
+      '/hoc-vu/ra-vao-truong',
       '/hoc-vu/thong-bao',
       '/tai-khoan/thong-tin'
     ]
@@ -45,7 +45,7 @@ export const PAGES: PageEntry[] = [
   {
     role: 'GVCN',
     actor: (_m, l) => l.gvcn,
-    routes: ['/ne-nep/tong-ket/chi-tiet', '/quan-ly/duyet', '/hoc-vu/ra-ngoai']
+    routes: ['/ne-nep/tong-ket/chi-tiet', '/quan-ly/duyet', '/hoc-vu/ra-vao-truong']
   },
   {
     role: 'admin',
@@ -58,7 +58,7 @@ export const PAGES: PageEntry[] = [
       '/lop'
     ]
   },
-  { role: 'bảo vệ', actor: (m) => m.guard, routes: ['/hoc-vu/ra-ngoai'] }
+  { role: 'bảo vệ', actor: (m) => m.guard, routes: ['/hoc-vu/ra-vao-truong'] }
 ]
 
 export async function settle(page: Page): Promise<void> {

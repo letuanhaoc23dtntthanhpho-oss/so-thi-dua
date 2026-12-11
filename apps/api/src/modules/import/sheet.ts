@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import { IMPORT_KIND_LABEL, IMPORT_MAX_ROWS, type ImportKind } from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
+import { assertSafeZip } from '../../lib/zip-guard'
 import { IMPORT_KIND_DEFS } from './kinds'
 
 export type SheetRow = { row: number; cells: string[] }
@@ -45,6 +46,7 @@ const headerKey = (s: string): string =>
  * Dòng trống bị bỏ nhưng số dòng giữ đúng theo file. Ném `invalid_file`, `invalid_template`, `import_too_large`.
  */
 export async function readSheet(buf: Buffer, kind: ImportKind): Promise<SheetRow[]> {
+  assertSafeZip(buf) // chặn zip bomb trước khi exceljs giải nén
   const wb = new ExcelJS.Workbook()
   try {
     await wb.xlsx.load(buf as unknown as ArrayBuffer)

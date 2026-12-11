@@ -63,56 +63,65 @@ export function createAppealSubmitService(deps: AppealDeps) {
   }
 
   async function create(actor: AuthUser, input: AppealCreateInput): Promise<ResultAppealDto> {
-    const row = await prisma.evaluation.findUnique({
-      where: { id: input.evaluationId },
-      include: resultInclude
-    })
-    if (!row) throw new HttpError(404, 'not_found', 'Không tìm thấy dòng điểm')
-    const owner = ownerClassIdOf(row)
-    const kind = appealSubmitterKind(actor, owner)
-    if (kind === null) {
-      throw new HttpError(403, 'forbidden', 'Chỉ GVCN hoặc Lớp trưởng của lớp này gửi được đề nghị')
-    }
     const now = clock.now()
-    const latest = latestAppealOf(row.appeals)
-    const block = appealBlockOf(
-      {
-        source: row.source,
-        score: row.score.toNumber(),
-        maxScore: row.maxScore.toNumber(),
-        createdAt: row.createdAt
-      },
-      latest,
-      now
-    )
-    if (block === 'pending' && latest) throw existsError(latest)
-    if (block === 'window_closed') {
-      throw new HttpError(409, 'appeal_window_closed', APPEAL_BLOCK_LABEL.window_closed)
-    }
-    if (block !== null) throw new HttpError(400, 'not_appealable', APPEAL_BLOCK_LABEL[block])
-
-    const keys = input.evidence ? await savePhotos(storage, [input.evidence], now, 'appeals') : []
-    let created
+    let keys: string[] = []
+    let out
     try {
-      created = await prisma.appeal.create({
-        data: {
-          evaluationId: row.id,
-          classId: owner,
-          submittedById: actor.id,
-          submittedByName: actor.fullName,
-          submitterKind: kind,
-          reason: input.reason,
-          evidenceKey: keys[0] ?? null,
-          originalScore: row.score,
-          createdAt: now
-        },
-        include: { resolvedBy: { select: { fullName: true } } }
+      out = await prisma.$transaction(async (tx) => {
+        // Khóa dòng điểm: không đua với PATCH/duyệt đề nghị khác; đọc lại sau khi khóa.
+        await tx.$queryRaw`SELECT id FROM "Evaluation" WHERE id = ${input.evaluationId}::uuid FOR UPDATE`
+        const fresh = await tx.evaluation.findUnique({
+          where: { id: input.evaluationId },
+          include: resultInclude
+        })
+        if (!fresh) throw new HttpError(404, 'not_found', 'Không tìm thấy dòng điểm')
+        const ownerId = ownerClassIdOf(fresh)
+        const submitter = appealSubmitterKind(actor, ownerId)
+        if (submitter === null) {
+          throw new HttpError(
+            403,
+            'forbidden',
+            'Chỉ GVCN hoặc Lớp trưởng của lớp này gửi được đề nghị'
+          )
+        }
+        const latest = latestAppealOf(fresh.appeals)
+        const block = appealBlockOf(
+          {
+            source: fresh.source,
+            score: fresh.score.toNumber(),
+            maxScore: fresh.maxScore.toNumber(),
+            createdAt: fresh.createdAt
+          },
+          latest,
+          now
+        )
+        if (block === 'pending' && latest) throw existsError(latest)
+        if (block === 'window_closed') {
+          throw new HttpError(409, 'appeal_window_closed', APPEAL_BLOCK_LABEL.window_closed)
+        }
+        if (block !== null) throw new HttpError(400, 'not_appealable', APPEAL_BLOCK_LABEL[block])
+        keys = input.evidence ? await savePhotos(storage, [input.evidence], now, 'appeals') : []
+        const appeal = await tx.appeal.create({
+          data: {
+            evaluationId: fresh.id,
+            classId: ownerId,
+            submittedById: actor.id,
+            submittedByName: actor.fullName,
+            submitterKind: submitter,
+            reason: input.reason,
+            evidenceKey: keys[0] ?? null,
+            originalScore: fresh.score,
+            createdAt: now
+          },
+          include: { resolvedBy: { select: { fullName: true } } }
+        })
+        return { row: fresh, owner: ownerId, kind: submitter, created: appeal }
       })
     } catch (e) {
       await dropEvidence(keys)
       if (isUniqueViolation(e)) {
         const open = await prisma.appeal.findFirst({
-          where: { evaluationId: row.id, status: 'OPEN' }
+          where: { evaluationId: input.evaluationId, status: 'OPEN' }
         })
         if (open) throw existsError(open)
       }
@@ -121,6 +130,8 @@ export function createAppealSubmitService(deps: AppealDeps) {
       }
       throw e
     }
+
+    const { row, owner, kind, created } = out
 
     // D-50: GV nề nếp + người chấm dòng đó; không tới Admin-level.
     const owned = owner

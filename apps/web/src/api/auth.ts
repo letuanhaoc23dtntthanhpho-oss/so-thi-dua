@@ -9,6 +9,7 @@ import type {
 } from '@sotd/shared'
 import { apiFetch } from './client'
 import { ApiError } from '../lib/errors'
+import { shouldRetry } from '../lib/query-client'
 
 /** Khớp `MeResponse` của API. Ngày giờ là chuỗi ISO. */
 export interface MeResponse {
@@ -49,7 +50,7 @@ export async function fetchMe(): Promise<MeResponse | null> {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, retry: false, staleTime: 60_000 })
+  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, retry: shouldRetry, staleTime: 60_000 })
 }
 
 export function usePublicClasses() {

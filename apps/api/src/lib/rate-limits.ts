@@ -16,8 +16,18 @@ export const LOGIN_IP_LIMIT = { max: 300, windowMs: 15 * 60_000 } as const
 export const VERIFY_EMAIL_LIMIT = { max: 20, timeWindow: '15 minutes' } as const
 export const RESEND_OTP_LIMIT = { max: 20, timeWindow: '15 minutes' } as const
 export const OTP_DAILY_WINDOW_MS = 24 * 3_600_000
+/** Tối đa 10 phản hồi national_id_taken mỗi IP mỗi 24 giờ (chống dò CCCD ẩn danh). */
+export const NATIONAL_ID_PROBE_LIMIT = { max: 10, windowMs: OTP_DAILY_WINDOW_MS } as const
 
 /** Khóa giới hạn theo (địa chỉ mạng + người dùng đang đăng nhập). */
 export function ipUserKey(request: { ip: string; user?: { id: string } | null }): string {
   return `${request.ip}|${request.user?.id ?? ''}`
+}
+
+/** Đổi mật khẩu / xóa tài khoản (kiểm mật khẩu hiện tại): 10 lần/15 phút/người dùng. */
+export const ACCOUNT_PASSWORD_LIMIT = { max: 10, timeWindow: '15 minutes' } as const
+
+/** Khóa giới hạn theo người dùng đang đăng nhập (không phụ thuộc IP). */
+export function userKey(request: { ip: string; user?: { id: string } | null }): string {
+  return `user|${request.user?.id ?? request.ip}`
 }

@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { App, DatePicker, Modal } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
+import { type Dayjs } from 'dayjs'
+import { fromVnPicker, toVnPicker } from '../../../lib/vn-time'
 import type { LeaveDto } from '@sotd/shared'
 import { useConfirmReturn } from '../../../api/leave'
 import { errorMessage } from '../../../lib/errors'
@@ -18,13 +19,13 @@ export function ReturnTimeModal({
 function Inner({ leave, onClose }: { leave: LeaveDto; onClose: () => void }) {
   const { message } = App.useApp()
   const confirm = useConfirmReturn()
-  const [value, setValue] = useState<Dayjs>(() => dayjs())
+  const [value, setValue] = useState<Dayjs>(() => toVnPicker())
   const [changed, setChanged] = useState(false)
   const ok = async () => {
     try {
       await confirm.mutateAsync({
         id: leave.id,
-        ...(changed ? { at: value.toDate().toISOString() } : {})
+        ...(changed ? { at: fromVnPicker(value).toISOString() } : {})
       })
       void message.success('Đã ghi nhận về')
       onClose()

@@ -36,7 +36,7 @@ test('Đơn xin ra ngoài đến về muộn', async ({ pageAs, lane, manifest }
 
   // Học sinh gửi đơn với giờ mặc định.
   const student = await pageAs(lane.studentLeave)
-  await student.goto('/hoc-vu/ra-ngoai')
+  await student.goto('/hoc-vu/ra-vao-truong')
   await student.getByRole('button', { name: 'Xin ra ngoài' }).click()
   await student.getByLabel('Lý do').fill(reason)
   await student.getByRole('button', { name: 'Gửi đơn' }).click()
@@ -44,14 +44,14 @@ test('Đơn xin ra ngoài đến về muộn', async ({ pageAs, lane, manifest }
 
   // GVCN duyệt.
   const gvcn = await pageAs(lane.gvcn)
-  await gvcn.goto('/hoc-vu/ra-ngoai')
+  await gvcn.goto('/hoc-vu/ra-vao-truong')
   await expect(leaveRow(gvcn, name)).toBeVisible()
   await leaveRow(gvcn, name).getByRole('button', { name: 'Duyệt', exact: true }).click()
   await expect(leaveRow(gvcn, name)).toHaveCount(0)
 
   // Bảo vệ (luôn mobile 390×844): Được phép ra → Đã ra.
   const guard = await pageAs(manifest.guard, { mobile: true })
-  await guard.goto('/hoc-vu/ra-ngoai')
+  await guard.goto('/hoc-vu/ra-vao-truong')
   await gateSearch(guard, name)
   const allowed = gateGroup(guard, 'Được phép ra hôm nay')
   await expect(gateCard(allowed, name)).toBeVisible()
@@ -106,7 +106,7 @@ test('Đơn xin ra ngoài đến về muộn', async ({ pageAs, lane, manifest }
 test('Ra ngoài không có đơn rồi GVCN bấm Đã biết', async ({ pageAs, lane, manifest }) => {
   const name = lane.studentAdHoc.fullName
   const guard = await pageAs(manifest.guard, { mobile: true })
-  await guard.goto('/hoc-vu/ra-ngoai')
+  await guard.goto('/hoc-vu/ra-vao-truong')
   await guard.getByRole('button', { name: 'Ra ngoài không có đơn' }).click()
   const drawer = guard.getByRole('dialog', { name: 'Ra ngoài không có đơn' })
   await drawer.getByRole('combobox', { name: 'Học sinh' }).fill(name)
@@ -124,7 +124,7 @@ test('Ra ngoài không có đơn rồi GVCN bấm Đã biết', async ({ pageAs,
   await expect(gateCard(outside, name)).toContainText('Không có đơn')
 
   const gvcn = await pageAs(lane.gvcn)
-  await gvcn.goto('/hoc-vu/ra-ngoai')
+  await gvcn.goto('/hoc-vu/ra-vao-truong')
   await openGroup(gvcn, /^Đang ở ngoài/)
   const row = leaveRow(gvcn, name)
   await expect(row).toContainText('Không có đơn')
@@ -136,7 +136,7 @@ test('Ra ngoài không có đơn rồi GVCN bấm Đã biết', async ({ pageAs,
 test('Mất mạng ở cổng: chỉ cảnh báo, bấm lại khi có mạng', async ({ pageAs, lane, manifest }) => {
   const name = lane.studentOffline.fullName
   const guard = await pageAs(manifest.guard, { mobile: true })
-  await guard.goto('/hoc-vu/ra-ngoai')
+  await guard.goto('/hoc-vu/ra-vao-truong')
   await gateSearch(guard, name)
   const allowed = gateGroup(guard, 'Được phép ra hôm nay')
   await expect(gateCard(allowed, name)).toBeVisible()

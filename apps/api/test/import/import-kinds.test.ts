@@ -13,6 +13,7 @@ import {
 import { createActor } from '../helpers/http'
 import { buildMultipart } from '../helpers/multipart'
 import { buildWorkbook } from '../helpers/xlsx'
+import { buildZip } from '../helpers/zip'
 
 type Rows = (string | null)[][]
 const H: Record<ImportKind, string[]> = {
@@ -143,6 +144,13 @@ describe('nhập Excel theo màn', () => {
   })
 
   describe('file xấu', () => {
+    it('zip bomb (giải nén > 20 MB) ⇒ 400 invalid_file', async () => {
+      const bomb = buildZip({ 'xl/worksheets/sheet1.xml': Buffer.alloc(25 * 1024 * 1024) })
+      const r = await send('POST', '/import/targets/preview', { file: bomb })
+      expect(r.statusCode).toBe(400)
+      expect(r.json().error.code).toBe('invalid_file')
+    })
+
     it('không phải xlsx / không có file ⇒ invalid_file', async () => {
       const txt = await send('POST', '/import/targets/preview', {
         file: Buffer.from('hello'),
@@ -229,6 +237,42 @@ describe('nhập Excel theo màn', () => {
       const again = (await commit('classes', f, true)).json() as ImportCommitDto
       expect(again).toEqual({ create: 0, update: 2 })
       expect(await ctx.prisma.class.count()).toBe(2)
+    })
+
+    it('nhập lại giữ id mức (khớp mã / nội dung), thêm mới, xóa mức không còn', async () => {
+      const old = await makeCriterion(ctx.prisma, {
+        categoryId: cat.id,
+        name: 'Vệ sinh',
+        maxScore: 5,
+        levels: [
+          { code: 'V1', description: 'Rác', points: 1 },
+          { code: 'V2', description: 'Bẩn', points: 2 }
+        ]
+      })
+      await ctx.prisma.deductionLevel.create({
+        data: { criterionId: old.id, description: 'Muộn giờ', points: 3, sortOrder: 2 }
+      })
+      const before = await ctx.prisma.deductionLevel.findMany({ where: { criterionId: old.id } })
+      const idOf = (d: string) => before.find((l) => l.description === d)!.id
+      const f = await file('criteria', [
+        ['Vệ sinh', '5', ' v1 ', 'Rác trong phòng', '2', null],
+        ['Vệ sinh', '5', null, ' muộn GIỜ ', '4', null],
+        ['Vệ sinh', '5', 'V9', 'Mới', '1', null]
+      ])
+      expect((await commit('criteria', f)).statusCode).toBe(200)
+      const after = await ctx.prisma.deductionLevel.findMany({
+        where: { criterionId: old.id },
+        orderBy: { sortOrder: 'asc' }
+      })
+      expect(after.map((l) => [l.code, l.points.toNumber()])).toEqual([
+        ['v1', 2],
+        [null, 4],
+        ['V9', 1]
+      ])
+      expect(after[0]!.id).toBe(idOf('Rác'))
+      expect(after[1]!.id).toBe(idOf('Muộn giờ'))
+      expect(before.some((l) => l.id === after[2]!.id)).toBe(false)
+      expect(await ctx.prisma.deductionLevel.count()).toBe(3)
     })
 
     it('có lỗi ⇒ 400 import_has_errors, DB không đổi', async () => {

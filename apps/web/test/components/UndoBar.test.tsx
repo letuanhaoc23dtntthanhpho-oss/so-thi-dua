@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { UndoBar } from '../../src/components/UndoBar'
+import { UndoBar, floatingBottom, UNDO_BAR_SPACE } from '../../src/components/UndoBar'
 import { renderWithProviders } from '../utils/render'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -31,4 +31,16 @@ it('message tùy chỉnh thay thông điệp mặc định', () => {
   )
   expect(screen.getByText('Đã ghi "Đã ra" cho Lò Văn An')).toBeInTheDocument()
   expect(screen.queryByText('Đã lưu 3 dòng.')).toBeNull()
+})
+
+import { BOTTOM_NAV_HEIGHT } from '../../src/layouts/layout-constants'
+
+it('floatingBottom: trên thanh điều hướng + safe-area, nâng lên khi có UndoBar', () => {
+  expect(floatingBottom(true, false)).toBe(
+    `calc(${BOTTOM_NAV_HEIGHT + 16}px + env(safe-area-inset-bottom))`
+  )
+  expect(floatingBottom(true, true)).toBe(
+    `calc(${BOTTOM_NAV_HEIGHT + 16 + UNDO_BAR_SPACE}px + env(safe-area-inset-bottom))`
+  )
+  expect(floatingBottom(false, false)).toBe('16px')
 })

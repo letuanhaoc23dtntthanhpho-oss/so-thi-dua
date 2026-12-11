@@ -101,6 +101,9 @@ describe('GET /appeals (bảng)', () => {
     ])
     expect(ids(await s.nn.api.get('/appeals?q=lan'))).toEqual([s.a1.id])
     expect(ids(await s.nn.api.get('/appeals?q=sân'))).toEqual([s.a2.id])
+    // Cờ đỏ (học sinh) không dò được tên người gửi (D-53), vẫn tìm được theo đối tượng.
+    expect(ids(await s.co.api.get('/appeals?q=lan'))).toEqual([])
+    expect(ids(await s.co.api.get('/appeals?q=sân'))).toEqual([s.a2.id])
   })
 
   it('phân trang và total', async () => {

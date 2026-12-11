@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Alert, Button, Form, Input } from 'antd'
 import { LockOutlined, MailOutlined } from '@ant-design/icons'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useLogin } from '../../api/auth'
 import { consumeAuthLostMessage } from '../../lib/auth-lost'
 import { ApiError, errorMessage } from '../../lib/errors'
-import { routeForUser } from '../../auth/route-for-user'
+import { intendedPath, routeForUser } from '../../auth/route-for-user'
 import { stripSpaces } from '../../lib/form-normalize'
 import { AuthTitle } from '../../layouts/AuthLayout'
 
@@ -16,13 +16,20 @@ interface LoginValues {
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const login = useLogin()
   const [lostMessage] = useState(consumeAuthLostMessage)
 
   const onFinish = (v: LoginValues) =>
     login.mutate(
       { email: v.email.trim().toLowerCase(), password: v.password },
-      { onSuccess: (me) => navigate(routeForUser(me) ?? '/', { replace: true }) }
+      {
+        onSuccess: (me) => {
+          const route = routeForUser(me)
+          const from = route === null ? intendedPath(location.state) : null
+          navigate(from ?? route ?? '/', { replace: true })
+        }
+      }
     )
 
   return (
