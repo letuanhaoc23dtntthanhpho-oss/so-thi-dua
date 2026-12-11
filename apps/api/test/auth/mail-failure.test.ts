@@ -4,7 +4,7 @@ import { createClass, sampleProfile } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 import { FakeMailer } from '../helpers/fakes'
 import type { MailMessage } from '../../src/lib/mailer'
-import { createSmtpMailer, SMTP_TIMEOUTS } from '../../src/lib/mailer'
+import { createSmtpMailer, SMTP_POOL, SMTP_TIMEOUTS } from '../../src/lib/mailer'
 import { loadEnv } from '../../src/config/env'
 
 const H = { 'x-app': 'sotd' }
@@ -120,6 +120,10 @@ describe('SMTP mailer', () => {
     expect(SMTP_TIMEOUTS.connectionTimeout).toBeLessThanOrEqual(15_000)
     expect(SMTP_TIMEOUTS.greetingTimeout).toBeLessThanOrEqual(15_000)
     expect(SMTP_TIMEOUTS.socketTimeout).toBeLessThanOrEqual(30_000)
+  })
+
+  it('giữ 1 kết nối SMTP dùng chung (máy chủ iNET giới hạn 10 kết nối mới/phút mỗi IP)', () => {
+    expect(SMTP_POOL).toMatchObject({ pool: true, maxConnections: 1 })
   })
 
   it('lỗi kết nối thì thử lại 1 lần', async () => {

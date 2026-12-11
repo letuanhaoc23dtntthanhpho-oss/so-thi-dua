@@ -68,3 +68,10 @@ services:
 
 volumes:
   pgdata: {}
+
+networks:
+  default:
+    driver_opts:
+      # Card mạng VPS có MTU 1450 (thấp hơn mặc định 1500 của Docker): để 1500 thì gói lớn bị rơi,
+      # bắt tay TLS tới máy chủ thư treo chập chờn. Đặt DOCKER_MTU trong .env nếu đổi VPS.
+      com.docker.network.driver.mtu: ${DOCKER_MTU:-1450}

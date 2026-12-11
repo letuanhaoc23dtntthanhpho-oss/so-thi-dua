@@ -60,3 +60,17 @@ blank_seed_secrets() {
   chmod 600 "$SOTD_ENV"
   log "Đã xóa SEED_ADMIN/PRINCIPAL/DEMO_PASSWORD khỏi $SOTD_ENV (giữ khóa, giá trị rỗng)."
 }
+
+# Compose đổi cấu hình mạng (vd. MTU) "tại chỗ" làm hỏng DNS nội bộ của Docker: container không tra được
+# tên `db` (đã tái hiện 2026-12-11). Nên khi cấu hình mạng muốn khác mạng đang có: down (giữ volume) trước.
+net_sync() {
+  local want have
+  want="$(compose config 2>/dev/null \
+    | sed -n 's/.*com\.docker\.network\.driver\.mtu: *"\{0,1\}\([0-9][0-9]*\)"\{0,1\}.*/\1/p' | head -n 1)"
+  have="$(docker network inspect sotd_default \
+    -f '{{index .Options "com.docker.network.driver.mtu"}}' 2>/dev/null)" || return 0
+  [ "$have" = '<no value>' ] && have=''
+  [ "$want" = "$have" ] && return 0
+  log "Cấu hình mạng Docker đổi (MTU ${have:-mặc định} → ${want:-mặc định}): dừng container để tạo lại mạng."
+  compose down
+}

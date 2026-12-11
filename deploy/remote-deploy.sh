@@ -128,6 +128,7 @@ rollback() {
   fi
   if [ "$RB_OK" = 1 ] && [ "$HAD_PREV" = 1 ]; then
     for img in sotd-api sotd-web; do docker tag "$img:prev" "$img:latest" 2>/dev/null || true; done
+    net_sync || true
     compose up -d --no-build || RB_OK=0
     if [ "$RB_OK" = 1 ] && health_gate 30 && { rc=0; edge_gate 10 || rc=$?; [ "$rc" != 1 ]; }; then
       log "ROLLBACK KHỎE: bản cũ chạy lại bình thường (API + Caddy)."
@@ -152,6 +153,8 @@ COMPOSE_DIR="$REL"
 compose pull db || log "Không kéo được image db — dùng bản hiện có."
 log "Build image (vài phút, --pull cập nhật image nền node/caddy để nhận bản vá bảo mật)"
 compose build --pull || rollback
+net_sync || rollback
+compose up -d --wait db || rollback
 MIG_BEFORE="$(applied_migrations || true)"
 MIG_STARTED=1
 log "Chạy migration (đã áp trước đó: ${MIG_BEFORE:-không đọc được})"

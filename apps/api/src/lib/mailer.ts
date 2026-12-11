@@ -45,6 +45,12 @@ export const SMTP_TIMEOUTS = {
   socketTimeout: 30_000
 } as const
 
+/**
+ * Giữ 1 kết nối SMTP và gửi lần lượt các thư trên đó: máy chủ thư iNET chỉ cho mỗi IP mở 10 kết nối mới/phút,
+ * mở kết nối riêng cho từng mã xác minh sẽ bị từ chối khi nhiều người đăng ký cùng lúc.
+ */
+export const SMTP_POOL = { pool: true, maxConnections: 1, maxMessages: 100 } as const
+
 /** Lỗi mạng/kết nối thoáng qua ⇒ đáng thử lại; lỗi đăng nhập, địa chỉ nhận sai… thì không. */
 const RETRYABLE = new Set(['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ECONNRESET', 'EDNS', 'ECONNREFUSED'])
 
@@ -58,7 +64,8 @@ export function createSmtpMailer(env: Env, transport?: SmtpTransport): Mailer {
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
       auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS ?? '' } : undefined,
-      ...SMTP_TIMEOUTS
+      ...SMTP_TIMEOUTS,
+      ...SMTP_POOL
     })
   return {
     async send(m) {
