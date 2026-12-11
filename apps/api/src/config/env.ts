@@ -55,7 +55,7 @@ const envSchema = z
     GOOGLE_OAUTH_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     /** Khóa Gemini (bí mật, chỉ ở .env của máy chủ). Không có khóa = tắt trợ lý robot. */
     GEMINI_API_KEY: z.preprocess(blankToUndefined, z.string().min(1).optional()),
-    GEMINI_MODEL: z.preprocess(blankToUndefined, z.string().min(1).default('gemini-flash-latest')),
+    GEMINI_MODEL: z.preprocess(blankToUndefined, z.string().min(1).default('gemini-flash-lite-latest')),
     /** Nhà cung cấp mô hình trợ lý; chừa chỗ cho nhà cung cấp khác sau này (chưa làm). */
     ASSISTANT_PROVIDER: z.preprocess(blankToUndefined, z.enum(['gemini']).default('gemini')),
     /** Trần số câu hỏi trợ lý mỗi ngày VN (cả hệ thống) — bảo vệ hạn mức miễn phí của Gemini. */

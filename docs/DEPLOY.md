@@ -131,7 +131,7 @@ Tùy chọn. Không có `GEMINI_API_KEY` thì robot tự ẩn (`GET /api/v1/auth
 2. Ghi khóa vào `/srv/sotd/.env` (hoặc nhập khi chạy `setup-env.sh`):
    ```
    GEMINI_API_KEY=...
-   GEMINI_MODEL=gemini-flash-latest
+   GEMINI_MODEL=gemini-flash-lite-latest
    ASSISTANT_DAILY_LIMIT=1000
    ASSISTANT_AUDIENCE=staff
    ```

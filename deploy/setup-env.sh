@@ -88,7 +88,7 @@ GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
 
 # Trợ lý robot AI (Gemini): để trống = ẩn robot (docs/DEPLOY.md)
 GEMINI_API_KEY=$GEMINI_API_KEY
-GEMINI_MODEL=gemini-flash-latest
+GEMINI_MODEL=gemini-flash-lite-latest
 ASSISTANT_DAILY_LIMIT=1000
 # staff = chỉ giáo viên/cán bộ đã đăng nhập (mặc định, vì Gemini API yêu cầu từ 18 tuổi); all = cả khách và học sinh
 ASSISTANT_AUDIENCE=$ASSISTANT_AUDIENCE

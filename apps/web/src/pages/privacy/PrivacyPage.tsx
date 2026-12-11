@@ -48,7 +48,8 @@ export function PrivacyPage() {
 
       <Typography.Title level={3}>Trợ lý AI</Typography.Title>
       <Typography.Paragraph>
-        Hiện nay trợ lý robot chỉ dành cho giáo viên và cán bộ nhà trường. Khi bạn hỏi trợ lý, câu
+        Mọi người dùng web, kể cả học sinh và khách chưa đăng nhập, đều có thể hỏi trợ lý robot.
+        Không nhập thông tin cá nhân, mật khẩu hay chuyện riêng tư vào ô hỏi. Khi bạn hỏi trợ lý, câu
         hỏi của bạn (đã che email và dãy số dài như số điện thoại, số căn cước), vài câu hội thoại
         gần nhất, trang đang mở, vai trò và quyền của bạn được gửi tới Google Gemini (gói miễn phí)
         để trả lời. Hệ thống không gửi họ tên, email, điểm hay dữ liệu học sinh. Với gói miễn phí,
