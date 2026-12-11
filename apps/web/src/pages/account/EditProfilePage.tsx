@@ -39,7 +39,7 @@ export function EditProfilePage() {
             { max: 100, message: 'Họ tên tối đa 100 ký tự' }
           ]}
         >
-          <Input />
+          <Input data-guide="account.fullname" />
         </Form.Item>
         <Button type="primary" htmlType="submit" loading={updateName.isPending}>
           Lưu
@@ -51,7 +51,9 @@ export function EditProfilePage() {
           Cài đặt
         </Typography.Title>
         <Space orientation="vertical" size="middle">
-          <PushToggle />
+          <div data-guide="user.push">
+            <PushToggle />
+          </div>
         </Space>
       </div>
     </Space>

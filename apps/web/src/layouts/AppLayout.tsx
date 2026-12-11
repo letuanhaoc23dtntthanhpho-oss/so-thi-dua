@@ -3,10 +3,12 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
-import { APP_NAME } from '@sotd/shared'
+import { APP_NAME, SCHOOL_NAME } from '@sotd/shared'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { HealthTag } from '../components/HealthTag'
 import { useAuth } from '../auth/AuthProvider'
+import { useAuthProviders } from '../api/auth'
+import { ROBOT_SIZE } from '../assistant/layout-for'
 import { DefaultPageHeader, PageHeaderContext } from './PageHeader'
 import { PageTransition, StaggerRows } from '../components/motion'
 const UserMenu = lazy(() => import('./UserMenu').then((m) => ({ default: m.UserMenu })))
@@ -101,9 +103,10 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
                   to={only.path}
                   aria-current={active ? 'page' : undefined}
                   style={cell(active)}
+                  data-guide={entry.guide}
                 >
                   {entry.icon}
-                  <span>{entry.shortLabel}</span>
+                  <span data-guide={only.guide}>{entry.shortLabel}</span>
                 </Link>
               )
             }
@@ -114,6 +117,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
                 aria-haspopup="dialog"
                 aria-expanded={group?.key === entry.key}
                 style={cell(active)}
+                data-guide={entry.guide}
                 onClick={() => setGroup(entry)}
               >
                 {entry.icon}
@@ -128,6 +132,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               to={entry.path}
               aria-current={active ? 'page' : undefined}
               style={cell(active)}
+              data-guide={entry.guide}
             >
               {entry.icon}
               <span>{entry.label}</span>
@@ -139,6 +144,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
             type="button"
             aria-haspopup="dialog"
             aria-expanded={open}
+            data-guide="nav.more"
             style={cell(false)}
             onClick={() => setOpen(true)}
           >
@@ -162,6 +168,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               key={item.key}
               to={item.path}
               onClick={() => setOpen(false)}
+              data-guide={item.guide}
               style={{ padding: '12px 4px', display: 'flex', gap: 12, alignItems: 'center' }}
             >
               {item.icon}
@@ -183,6 +190,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               key={item.key}
               to={item.path}
               onClick={() => setGroup(null)}
+              data-guide={item.guide}
               aria-current={isPathActive(pathname, item.path) ? 'page' : undefined}
               style={{ padding: '12px 4px' }}
             >
@@ -213,7 +221,7 @@ function SiderBrand({ collapsed }: { collapsed: boolean }) {
         srcSet="/images/logo-128.png 1x, /images/logo-256.png 2x"
         width={collapsed ? 40 : 48}
         height={collapsed ? 40 : 48}
-        alt="Logo Trường PTDT Nội trú THCS và THPT thành phố Quảng Ninh"
+        alt={`Logo ${SCHOOL_NAME}`}
         style={{ flexShrink: 0 }}
       />
       {!collapsed && (
@@ -229,6 +237,8 @@ function SiderBrand({ collapsed }: { collapsed: boolean }) {
 
 export function AppLayout() {
   const { me } = useAuth()
+  // Chừa chỗ cuối trang cho robot trợ lý (góc phải dưới) để không che phân trang/nút cuối trang.
+  const robotRoom = useAuthProviders().data?.assistant === true ? ROBOT_SIZE + 16 : 0
   const screens = Grid.useBreakpoint()
   const { pathname } = useLocation()
   const [openKeys, setOpenKeys] = useState<string[]>([])
@@ -275,13 +285,25 @@ export function AppLayout() {
                 ? {
                     key: e.key,
                     icon: e.icon,
-                    label: e.label,
+                    label: <span data-guide={e.guide}>{e.label}</span>,
                     children: e.children.map((l) => ({
                       key: l.key,
-                      label: <Link to={l.path}>{l.label}</Link>
+                      label: (
+                        <Link to={l.path} data-guide={l.guide}>
+                          {l.label}
+                        </Link>
+                      )
                     }))
                   }
-                : { key: e.key, icon: e.icon, label: <Link to={e.path}>{e.label}</Link> }
+                : {
+                    key: e.key,
+                    icon: e.icon,
+                    label: (
+                      <Link to={e.path} data-guide={e.guide}>
+                        {e.label}
+                      </Link>
+                    )
+                  }
             )}
             style={{ borderInlineEnd: 0, paddingTop: 16 }}
           />
@@ -329,7 +351,9 @@ export function AppLayout() {
           role="main"
           style={{
             padding: 16,
-            paddingBottom: mobile ? `calc(${BAR_HEIGHT + 16}px + env(safe-area-inset-bottom))` : 16,
+            paddingBottom: mobile
+              ? `calc(${BAR_HEIGHT + 16 + robotRoom}px + env(safe-area-inset-bottom))`
+              : 16 + robotRoom,
             outline: 'none'
           }}
         >

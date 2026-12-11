@@ -13,7 +13,7 @@ import {
   Upload
 } from 'antd'
 import { UploadOutlined } from '@ant-design/icons'
-import type { ImportKind, ImportPreviewDto, ImportRowIssue } from '@sotd/shared'
+import type { GuideTargetId, ImportKind, ImportPreviewDto, ImportRowIssue } from '@sotd/shared'
 import {
   importTemplateUrl,
   useCommitImport,
@@ -223,17 +223,20 @@ export function ImportButton({
   kind,
   title,
   invalidate,
-  query
+  query,
+  guide
 }: {
   kind: ImportKind
   title: string
   invalidate?: ImportModalProps['invalidate']
   query?: ImportQuery
+  /** Điểm neo cho trợ lý robot (`data-guide`). */
+  guide?: GuideTargetId
 }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button icon={<UploadOutlined />} onClick={() => setOpen(true)}>
+      <Button icon={<UploadOutlined />} onClick={() => setOpen(true)} data-guide={guide}>
         Nhập Excel
       </Button>
       <ImportModal

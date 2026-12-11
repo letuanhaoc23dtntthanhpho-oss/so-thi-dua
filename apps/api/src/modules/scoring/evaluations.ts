@@ -170,7 +170,9 @@ export function createEvaluationService(deps: ScoringDeps) {
         }
         const data: Prisma.EvaluationUpdateInput = {}
         let deduction = row.deduction.toNumber()
-        if (input.levels !== undefined || input.extra !== undefined) {
+        if (input.levels !== undefined ||
+          input.extras !== undefined ||
+          input.legacyExtra !== undefined) {
           if (row.criterionId === null && row.source === 'REMINDER') {
             throw new HttpError(400, 'validation_failed', 'Dòng Nhắc nhở không có mức trừ')
           }
@@ -187,14 +189,21 @@ export function createEvaluationService(deps: ScoringDeps) {
             ...l,
             quantity: qty.get(l.levelId) ?? l.quantity
           }))
-          const extra = input.extra === undefined ? cur.extra : input.extra
+          // Client cũ (`legacyExtra`): chỉ thay phần tử đầu, giữ các dòng còn lại.
+          let extras = input.extras ?? cur.extras
+          if (input.extras === undefined && input.legacyExtra !== undefined) {
+            const first = cur.extras[0]
+            if (JSON.stringify(first) !== JSON.stringify(input.legacyExtra)) {
+              extras = [input.legacyExtra, ...cur.extras.slice(1)]
+            }
+          }
           const unchanged =
             levels.every((l, i) => l.quantity === cur.levels[i]!.quantity) &&
-            JSON.stringify(extra) === JSON.stringify(cur.extra)
+            JSON.stringify(extras) === JSON.stringify(cur.extras)
           // Dòng đã điều chỉnh qua đề nghị (details.adjustment): giữ nguyên điểm đặt tay nếu
           // người sửa không đổi mức/phát sinh; nếu đổi thì tính lại và bỏ adjustment (ghi đè có chủ ý).
           if (!unchanged) {
-            const next: EvaluationDetails = { levels, extra }
+            const next: EvaluationDetails = { levels, extras }
             const r = criterionScore(row.maxScore.toNumber(), next)
             data.details = next as unknown as Prisma.InputJsonValue
             data.score = r.score

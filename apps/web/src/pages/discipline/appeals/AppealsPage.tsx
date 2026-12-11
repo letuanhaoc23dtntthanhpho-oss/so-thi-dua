@@ -101,7 +101,13 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
   ]
 
   const actions: RowAction<AppealDto>[] = [
-    { key: 'view', label: 'Xem', icon: <EyeOutlined />, onClick: (a) => open(a.id) },
+    {
+      key: 'view',
+      label: 'Xem',
+      icon: <EyeOutlined />,
+      guide: 'appeals.row',
+      onClick: (a) => open(a.id)
+    },
     {
       key: 'accept',
       label: 'Duyệt',
@@ -130,6 +136,7 @@ function AppealsContent({ canResolve }: { canResolve: boolean }) {
         />
       )}
       <SearchPanel<AppealFilters>
+        guide="appeals.filter"
         initialValues={state.filters}
         defaultValues={DEFAULTS}
         onSearch={state.apply}

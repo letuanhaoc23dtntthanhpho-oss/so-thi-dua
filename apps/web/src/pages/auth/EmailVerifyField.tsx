@@ -10,10 +10,12 @@ const RESEND_SEC = 60
 
 interface Props {
   ticket: SignupTicket | null | undefined
+  /** Nhãn nút gửi mã lần đầu (mặc định "Gửi mã"). */
+  sendLabel?: string
 }
 
 /** Ô email + mã xác minh gửi qua thư ngay trong form đăng ký. */
-export function EmailVerifyField({ ticket }: Props) {
+export function EmailVerifyField({ ticket, sendLabel = 'Gửi mã' }: Props) {
   const form = Form.useFormInstance()
   const sendCode = useSignupSendCode()
   const verify = useSignupVerifyCode()
@@ -116,6 +118,7 @@ export function EmailVerifyField({ ticket }: Props) {
           prefix={<MailOutlined />}
           autoComplete="username"
           inputMode="email"
+          data-guide="register.email"
           readOnly={verified || codeSent}
           onChange={() => setEmailError(undefined)}
           suffix={
@@ -126,10 +129,11 @@ export function EmailVerifyField({ ticket }: Props) {
       {!verified && !codeSent && (
         <Button
           style={{ marginBottom: 16 }}
+          data-guide="register.send-code"
           loading={sendCode.isPending}
           onClick={() => void send()}
         >
-          Gửi mã
+          {sendLabel}
         </Button>
       )}
       {!verified && codeSent && (
@@ -142,6 +146,7 @@ export function EmailVerifyField({ ticket }: Props) {
         >
           <Input
             inputMode="numeric"
+            data-guide="register.code"
             maxLength={6}
             autoComplete="one-time-code"
             onChange={() => setCodeError(undefined)}

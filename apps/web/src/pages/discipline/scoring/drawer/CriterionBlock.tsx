@@ -1,6 +1,14 @@
-import { Checkbox, Input, Space, Typography } from 'antd'
+import { Button, Checkbox, Input, Space, Typography } from 'antd'
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { ScoreInput } from '../../../../components/ScoreInput'
-import { EXTRA_POINTS_MAX, criterionScore, isQuarter, type EvaluationDetails } from '@sotd/shared'
+import {
+  EXTRAS_MAX,
+  EXTRA_POINTS_MAX,
+  criterionScore,
+  isQuarter,
+  type EvaluationDetails,
+  type ExtraItem
+} from '@sotd/shared'
 import { AnimatedNumber } from '../../../../components/motion'
 import { formatScore, levelPointsText } from '../../content/CriteriaSheet'
 
@@ -19,40 +27,48 @@ export interface BlockCriterion {
   levels: BlockLevel[]
 }
 /** Giá trị người chấm nhập cho một tiêu chí. */
+export interface ExtraRow {
+  points: number | null
+  reason: string
+}
 export interface CriterionValue {
   quantities: Record<string, number>
-  extraPoints: number | null
-  extraReason: string
+  extras: ExtraRow[]
 }
 
-export const emptyValue = (): CriterionValue => ({
-  quantities: {},
-  extraPoints: null,
-  extraReason: ''
-})
+export const emptyValue = (): CriterionValue => ({ quantities: {}, extras: [] })
 
 export function valueFromDetails(d: EvaluationDetails): CriterionValue {
   return {
     quantities: Object.fromEntries(d.levels.map((l) => [l.levelId, Math.min(1, l.quantity)])),
-    extraPoints: d.extra?.points ?? null,
-    extraReason: d.extra?.reason ?? ''
+    extras: d.extras.map((e) => ({ points: e.points, reason: e.reason }))
   }
 }
 
-/** Phát sinh hợp lệ: không nhập, hoặc điểm 0,25..10 bước 0,25 kèm lý do. */
-export function extraError(v: CriterionValue): string | null {
-  if (v.extraPoints === null || v.extraPoints === 0) return null
-  if (!isQuarter(v.extraPoints) || v.extraPoints < 0.25 || v.extraPoints > EXTRA_POINTS_MAX) {
+/** Một dòng phát sinh hợp lệ: bỏ trống hẳn, hoặc điểm 0,25..10 bước 0,25 kèm lý do. */
+export function extraRowError(r: ExtraRow): string | null {
+  if (!r.points) return r.reason.trim() === '' ? null : 'Vui lòng nhập điểm phát sinh'
+  if (!isQuarter(r.points) || r.points < 0.25 || r.points > EXTRA_POINTS_MAX) {
     return `Điểm phát sinh từ 0,25 đến ${EXTRA_POINTS_MAX}, bước 0,25`
   }
-  if (v.extraReason.trim() === '') return 'Vui lòng nhập lý do phát sinh'
+  if (r.reason.trim() === '') return 'Vui lòng nhập lý do phát sinh'
   return null
 }
 
-export function extraOf(v: CriterionValue): { points: number; reason: string } | null {
-  return v.extraPoints && v.extraPoints > 0
-    ? { points: v.extraPoints, reason: v.extraReason.trim() }
-    : null
+/** Lỗi đầu tiên trong các dòng phát sinh (null nếu hợp lệ). */
+export function extraError(v: CriterionValue): string | null {
+  for (const r of v.extras) {
+    const e = extraRowError(r)
+    if (e) return e
+  }
+  return null
+}
+
+/** Các dòng phát sinh gửi lên API (bỏ dòng trống). */
+export function extrasOf(v: CriterionValue): ExtraItem[] {
+  return v.extras
+    .filter((r) => r.points && r.points > 0)
+    .map((r) => ({ points: r.points as number, reason: r.reason.trim() }))
 }
 
 export function detailsOf(levels: BlockLevel[], v: CriterionValue): EvaluationDetails {
@@ -65,7 +81,7 @@ export function detailsOf(levels: BlockLevel[], v: CriterionValue): EvaluationDe
       unit: l.unit,
       quantity: v.quantities[l.id] ?? 0
     })),
-    extra: extraOf(v)
+    extras: extrasOf(v)
   }
 }
 
@@ -86,7 +102,6 @@ export interface CriterionBlockProps {
 /** Một tiêu chí: tiêu đề + "đã trừ X / max", các mức trừ (ô chọn, mỗi mức một lần), dòng Phát sinh. */
 export function CriterionBlock({ criterion: c, value, onChange, disabled }: CriterionBlockProps) {
   const deducted = deductionOf(c, value)
-  const error = extraError(value)
 
   const setQty = (id: string, n: number) =>
     onChange({ ...value, quantities: { ...value.quantities, [id]: n } })
@@ -94,6 +109,7 @@ export function CriterionBlock({ criterion: c, value, onChange, disabled }: Crit
   return (
     <section
       aria-label={c.name}
+      data-guide="scoring.criterion"
       style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12 }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -110,6 +126,7 @@ export function CriterionBlock({ criterion: c, value, onChange, disabled }: Crit
           return (
             <Checkbox
               key={l.id}
+              data-guide="scoring.level"
               checked={q >= 1}
               disabled={disabled}
               onChange={(e) => setQty(l.id, e.target.checked ? 1 : 0)}
@@ -121,31 +138,66 @@ export function CriterionBlock({ criterion: c, value, onChange, disabled }: Crit
           )
         })}
         <div>
-          <Typography.Text type="secondary">Phát sinh</Typography.Text>
-          <Space.Compact block style={{ marginTop: 4 }}>
-            <ScoreInput
-              aria-label={`Điểm phát sinh ${c.name}`}
-              placeholder="Điểm"
-              style={{ width: 96 }}
-              step={0.25}
-              min={0}
-              max={EXTRA_POINTS_MAX}
+          {value.extras.length > 0 && <Typography.Text type="secondary">Phát sinh</Typography.Text>}
+          {value.extras.map((row, i) => {
+            const error = extraRowError(row)
+            const setRow = (patch: Partial<ExtraRow>) =>
+              onChange({
+                ...value,
+                extras: value.extras.map((r, j) => (j === i ? { ...r, ...patch } : r))
+              })
+            return (
+              <div key={i} style={{ marginTop: 4 }}>
+                <Space.Compact block>
+                  <ScoreInput
+                    aria-label={`Điểm phát sinh ${c.name} ${i + 1}`}
+                    placeholder="Điểm"
+                    style={{ width: 96 }}
+                    step={0.25}
+                    min={0}
+                    max={EXTRA_POINTS_MAX}
+                    disabled={disabled}
+                    value={row.points}
+                    status={error ? 'error' : undefined}
+                    onChange={(n) => setRow({ points: n })}
+                  />
+                  <Input
+                    aria-label={`Lý do phát sinh ${c.name} ${i + 1}`}
+                    placeholder="Lý do"
+                    maxLength={200}
+                    disabled={disabled}
+                    value={row.reason}
+                    status={error ? 'error' : undefined}
+                    onChange={(e) => setRow({ reason: e.target.value })}
+                  />
+                  <Button
+                    aria-label={`Xóa phát sinh ${c.name} ${i + 1}`}
+                    icon={<DeleteOutlined />}
+                    disabled={disabled}
+                    onClick={() =>
+                      onChange({ ...value, extras: value.extras.filter((_, j) => j !== i) })
+                    }
+                  />
+                </Space.Compact>
+                {error && <Typography.Text type="danger">{error}</Typography.Text>}
+              </div>
+            )
+          })}
+          {value.extras.length < EXTRAS_MAX && (
+            <Button
+              type="dashed"
+              size="small"
+              data-guide="scoring.extra"
+              icon={<PlusOutlined />}
               disabled={disabled}
-              value={value.extraPoints}
-              status={error ? 'error' : undefined}
-              onChange={(n) => onChange({ ...value, extraPoints: n })}
-            />
-            <Input
-              aria-label={`Lý do phát sinh ${c.name}`}
-              placeholder="Lý do"
-              maxLength={200}
-              disabled={disabled}
-              value={value.extraReason}
-              status={error ? 'error' : undefined}
-              onChange={(e) => onChange({ ...value, extraReason: e.target.value })}
-            />
-          </Space.Compact>
-          {error && <Typography.Text type="danger">{error}</Typography.Text>}
+              style={{ marginTop: 4 }}
+              onClick={() =>
+                onChange({ ...value, extras: [...value.extras, { points: null, reason: '' }] })
+              }
+            >
+              Thêm lỗi phát sinh
+            </Button>
+          )}
         </div>
       </Space>
     </section>

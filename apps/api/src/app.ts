@@ -20,7 +20,7 @@ import { createSessionService } from './modules/auth/session.service'
 import { createOtpService } from './modules/auth/otp.service'
 import { createSignupService } from './modules/auth/signup.service'
 import { createAuthService } from './modules/auth/auth.service'
-import { authRoutes } from './modules/auth/auth.routes'
+import { authRoutes, providersRoutes } from './modules/auth/auth.routes'
 import type { GoogleOAuth } from './lib/google-oauth'
 import { googleRoutes } from './modules/auth/google.routes'
 import { requestLogSerializer } from './lib/log-serializers'
@@ -54,6 +54,10 @@ import { timetableRoutes } from './modules/timetable/timetable.routes'
 import { announcementsRoutes } from './modules/announcements/announcements.routes'
 import { leaveRoutes } from './modules/leave/leave.routes'
 import type { PushSender } from './lib/push'
+import type { AssistantModel } from './lib/assistant-model'
+import { createAssistantService } from './modules/assistant/assistant.service'
+import { loadKnowledge } from './modules/assistant/knowledge'
+import { assistantRoutes } from './modules/assistant/assistant.routes'
 import { createNotifier } from './modules/push/notifier'
 import { pushRoutes } from './modules/push/push.routes'
 
@@ -74,6 +78,8 @@ export type AppDeps = {
   push: PushSender
   /** null/undefined = đăng nhập Google tắt. */
   google?: GoogleOAuth | null
+  /** null/undefined = trợ lý robot tắt (route trả 404 `assistant_disabled`). */
+  assistant?: AssistantModel | null
   /** Chỉ test: bắt log (bật log mức info khi NODE_ENV=test). */
   logStream?: NodeJS.WritableStream
 }
@@ -133,7 +139,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     mailer: deps.mailer
   })
   const account = createAccountService({ prisma: deps.prisma, clock: deps.clock, sessions })
-  authPlugin(app, { prisma: deps.prisma, sessions })
+  authPlugin(app, {
+    prisma: deps.prisma,
+    sessions,
+    cookieSecure: deps.env.SESSION_COOKIE_SECURE
+  })
   // Dùng bởi các module gửi thông báo.
   const notifier = createNotifier({
     prisma: deps.prisma,
@@ -149,7 +159,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(pushRoutes({ prisma: deps.prisma, push: deps.push, clock: deps.clock }), {
     prefix: '/api/v1'
   })
-  await app.register(authRoutes({ env: deps.env, auth, signup, clock: deps.clock }), { prefix: '/api/v1' })
+  await app.register(
+    providersRoutes({
+      google: deps.google != null,
+      assistant: deps.assistant != null,
+      assistantAudience: deps.env.ASSISTANT_AUDIENCE
+    }),
+    { prefix: '/api/v1' }
+  )
+  await app.register(authRoutes({ env: deps.env, auth, signup, clock: deps.clock }), {
+    prefix: '/api/v1'
+  })
   await app.register(
     googleRoutes({
       env: deps.env,
@@ -275,6 +295,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(leaveRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
     prefix: '/api/v1'
   })
+
+  await app.register(
+    assistantRoutes({
+      env: deps.env,
+      clock: deps.clock,
+      assistant: deps.assistant
+        ? createAssistantService({
+            model: deps.assistant,
+            knowledge: loadKnowledge({
+              file: deps.env.ASSISTANT_KNOWLEDGE_FILE,
+              warn: (msg) => app.log.warn(msg)
+            }),
+            logger: { warn: (o, m) => app.log.warn(o, m) }
+          })
+        : null
+    }),
+    { prefix: '/api/v1' }
+  )
 
   return app
 }

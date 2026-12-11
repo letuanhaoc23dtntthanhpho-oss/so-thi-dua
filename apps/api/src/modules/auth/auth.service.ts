@@ -207,7 +207,11 @@ export function createAuthService(deps: {
       await sessions.revokeAll(user.id)
     },
 
-    async login(email: string, password: string): Promise<{ userId: string; token: string }> {
+    async login(
+      email: string,
+      password: string,
+      remember = true
+    ): Promise<{ userId: string; token: string }> {
       const user = await prisma.user.findUnique({
         where: { email },
         select: { id: true, passwordHash: true }
@@ -221,7 +225,7 @@ export function createAuthService(deps: {
       const ctx = await loadAuthUser(prisma, user.id)
       if (ctx?.lockedAt) throw accountLockedError()
       if (ctx && ctx.role === 'STUDENT' && ctx.classDeleted) throw classDeletedError(ctx.className)
-      return { userId: user.id, token: await sessions.create(user.id) }
+      return { userId: user.id, token: await sessions.create(user.id, { persistent: remember }) }
     },
 
     async logout(token: string): Promise<void> {

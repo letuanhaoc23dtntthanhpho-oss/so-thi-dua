@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PrismaClient } from '../../src/lib/prisma'
+import { APP_NAME } from '@sotd/shared'
 import { createTestApp } from '../helpers/app'
 import { loginAs } from '../helpers/auth'
 import { resetDb } from '../helpers/db'
@@ -225,7 +226,7 @@ describe('xóa lớp', () => {
       [d.s1.user, d.s2, d.s3, d.s5, d.s6].map((u) => u.email).sort()
     )
     for (const m of mailer.sent) {
-      expect(m.subject).toBe('Lớp 10A1 đã bị xóa khỏi Sổ Thi Đua')
+      expect(m.subject).toBe('Lớp 10A1 đã bị xóa khỏi ' + APP_NAME)
       expect(m.text).toContain('liên hệ quản trị để mở lại lớp')
     }
     expect(mailer.sent.some((m) => m.to === d.s4.email)).toBe(false)

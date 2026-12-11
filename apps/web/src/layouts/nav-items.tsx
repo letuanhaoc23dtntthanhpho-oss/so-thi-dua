@@ -5,14 +5,22 @@ import {
   SettingOutlined,
   TeamOutlined
 } from '@ant-design/icons'
-import type { Capabilities } from '@sotd/shared'
+import type { Capabilities, GuideTargetId } from '@sotd/shared'
 
-export type NavLeaf = { key: string; path: string; label: string; icon?: ReactNode }
+export type NavLeaf = {
+  key: string
+  path: string
+  label: string
+  icon?: ReactNode
+  /** Điểm neo cho trợ lý robot (`data-guide`). */
+  guide?: GuideTargetId
+}
 export type NavGroup = {
   key: string
   label: string
   /** Nhãn ngắn trên thanh dưới (mobile). */
   shortLabel: string
+  guide?: GuideTargetId
   icon: ReactNode
   children: NavLeaf[]
 }
@@ -41,24 +49,39 @@ export function navLeaves(entries: NavEntry[]): NavLeaf[] {
 
 export function navFor(c: Capabilities): NavEntry[] {
   const disciplineLeaves: (NavLeaf & { show: boolean })[] = [
-    { key: 'score', path: '/ne-nep/cham-diem', label: 'Chấm điểm', show: c.score },
-    { key: 'appeals', path: '/ne-nep/xem-lai', label: 'Xem lại', show: c.viewAppeals },
+    {
+      key: 'score',
+      path: '/ne-nep/cham-diem',
+      label: 'Chấm điểm',
+      guide: 'nav.scoring',
+      show: c.score
+    },
+    {
+      key: 'appeals',
+      path: '/ne-nep/xem-lai',
+      label: 'Xem lại',
+      guide: 'nav.appeals',
+      show: c.viewAppeals
+    },
     {
       key: 'summary',
       path: '/ne-nep/tong-ket',
       label: 'Tổng kết điểm nề nếp',
+      guide: 'nav.summary',
       show: c.viewDisciplineSummary
     },
     {
       key: 'content',
       path: '/ne-nep/noi-dung',
       label: 'Nội dung chấm',
+      guide: 'nav.content',
       show: c.manageCriteria
     },
     {
       key: 'staff',
       path: '/ne-nep/nhan-su',
       label: 'Quản lý nhân sự chấm nề nếp',
+      guide: 'nav.staff',
       show: c.manageRedFlags
     }
   ]
@@ -69,6 +92,7 @@ export function navFor(c: Capabilities): NavEntry[] {
       key: 'discipline',
       label: 'Quản lý nề nếp',
       shortLabel: 'Nề nếp',
+      guide: 'nav.discipline',
       icon: icon(<SafetyCertificateOutlined />),
       children,
       show: children.length > 0
@@ -77,6 +101,7 @@ export function navFor(c: Capabilities): NavEntry[] {
       key: 'manage',
       path: '/quan-ly',
       label: 'Quản lý tài khoản',
+      guide: 'nav.manage',
       icon: icon(<SettingOutlined />),
       show: c.approveUsers || c.manageOrg
     },
@@ -84,6 +109,7 @@ export function navFor(c: Capabilities): NavEntry[] {
       key: 'classes',
       path: '/lop',
       label: 'Quản lý lớp học',
+      guide: 'nav.classes',
       icon: icon(<TeamOutlined />),
       show: c.approveUsers
     },
@@ -92,6 +118,7 @@ export function navFor(c: Capabilities): NavEntry[] {
       path: c.viewAcademics ? '/hoc-vu' : '/hoc-vu/ra-vao-truong',
       label: c.viewAcademics ? 'Học vụ' : 'Quản lý học sinh ra/vào trường',
       icon: icon(<BookOutlined />),
+      guide: 'nav.academics',
       show: c.viewAcademics || c.viewLeave
     }
   ]

@@ -85,6 +85,7 @@ function ContentListView() {
       key: 'open',
       label: 'Mở',
       icon: <FolderOpenOutlined />,
+      guide: 'content.open',
       onClick: (c) => void navigate(`/ne-nep/noi-dung/${c.id}`)
     },
     {
@@ -115,6 +116,7 @@ function ContentListView() {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
+        addGuide="content.add"
         onAdd={() => setForm({ mode: 'create' })}
         exportHref={exportUrl('/scoring/categories/list/export', state.filterParams)}
       >

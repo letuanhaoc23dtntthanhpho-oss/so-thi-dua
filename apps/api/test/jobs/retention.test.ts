@@ -110,7 +110,7 @@ describe('runRetention', () => {
         maxScore: 5,
         score: 5,
         deduction: 0,
-        details: { levels: [], extra: null },
+        details: { levels: [], extras: [] },
         classId: cls.id,
         scorerName: 'x',
         createdAt: new Date('2026-11-10T00:00:00Z')

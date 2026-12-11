@@ -295,8 +295,8 @@ export async function seedDemo(
             picked.set(Math.floor(rand() * cr.levels.length), 1)
           }
         }
-        const extra =
-          rand() < 0.06 ? { points: 0.5, reason: 'Vi phạm phát sinh ngoài biểu điểm' } : null
+        const extras =
+          rand() < 0.06 ? [{ points: 0.5, reason: 'Vi phạm phát sinh ngoài biểu điểm' }] : []
         const details: EvaluationDetails = {
           levels: [...picked.entries()].map(([li, quantity]) => {
             const l = cr.levels[li] as CreatedCategory['criteria'][number]['levels'][number]
@@ -309,7 +309,7 @@ export async function seedDemo(
               quantity
             }
           }),
-          extra
+          extras
         }
         const { score, deduction } = criterionScore(cr.maxScore, details)
         const id = randomUUID()
@@ -347,7 +347,7 @@ export async function seedDemo(
           maxScore: 0,
           score: 0,
           deduction: 0,
-          details: { levels: [], extra: null },
+          details: { levels: [], extras: [] },
           note: 'Chưa đổ rác cuối giờ',
           scorerId: scorer.id as string,
           scorerName: scorer.fullName,

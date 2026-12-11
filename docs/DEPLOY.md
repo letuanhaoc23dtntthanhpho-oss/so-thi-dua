@@ -122,3 +122,26 @@ Tùy chọn. Chưa cấu hình thì nút "Tiếp tục với Google" tự ẩn, 
 Google có thể mất từ 5 phút đến vài giờ để cấu hình mới có hiệu lực; trong lúc đó nút Google có thể báo lỗi `redirect_uri_mismatch` hoặc `invalid_client` — chờ rồi thử lại, kiểm tra URI khớp từng ký tự.
 
 Lưu ý vận hành: Quản trị `Gỡ liên kết Google` chỉ bỏ liên kết hiện tại; lần đăng nhập Google tiếp theo bằng cùng email sẽ tự liên kết lại. Muốn chặn truy cập hãy `Khóa tài khoản`.
+
+## 11. Bật trợ lý robot AI
+
+Tùy chọn. Không có `GEMINI_API_KEY` thì robot tự ẩn (`GET /api/v1/auth/providers` trả `assistant: false`), phần còn lại của web chạy bình thường.
+
+1. Vào [Google AI Studio](https://aistudio.google.com/apikey), đăng nhập tài khoản Google của nhà trường và bấm **Create API key** (gói miễn phí).
+2. Ghi khóa vào `/srv/sotd/.env` (hoặc nhập khi chạy `setup-env.sh`):
+   ```
+   GEMINI_API_KEY=...
+   GEMINI_MODEL=gemini-flash-latest
+   ASSISTANT_DAILY_LIMIT=1000
+   ASSISTANT_AUDIENCE=staff
+   ```
+   Không commit hay dán khóa vào tài liệu/chat. `GEMINI_MODEL` mặc định là bản Flash mới nhất; đổi tên model ở đây nếu Google ngừng bản cũ.
+3. Chạy `sotd up -d api` để API nạp biến mới.
+
+**Đối tượng (`ASSISTANT_AUDIENCE`):** mặc định `staff` = chỉ người đã đăng nhập, ACTIVE, không bị khóa và không phải học sinh (giáo viên, GVCN, Phó HT, HT, Quản trị, Bảo vệ) mới thấy và dùng robot; khách/học sinh/tài khoản chờ duyệt không thấy robot và `POST /assistant/chat` trả 403 `assistant_forbidden`. Lý do: điều khoản Gemini API (hiệu lực 23/03/2026) yêu cầu người dùng từ 18 tuổi và cấm ứng dụng hướng tới người dưới 18; học sinh là trẻ vị thành niên. Chỉ đặt `all` khi nhà trường chấp nhận rủi ro này hoặc đã đổi sang nhà cung cấp cho phép trẻ vị thành niên.
+
+Giới hạn (bộ đếm trong bộ nhớ, đếm lại khi API khởi động lại): khách (chỉ khi `all`) 60 câu/giờ/IP (IPv6 tính theo /64) và tối đa 30% `ASSISTANT_DAILY_LIMIT` câu/ngày cho mọi khách, người đã đăng nhập 30 câu/giờ/tài khoản, cả hệ thống `ASSISTANT_DAILY_LIMIT` câu/ngày (giờ VN) để không vượt hạn mức miễn phí. Kiểm `TRUST_PROXY=true` để IP khách đúng khi chạy sau Caddy. Quá giới hạn trả 429 `assistant_rate_limited`; Gemini lỗi/quá 20 giây trả 503 `assistant_unavailable`.
+
+Quyền riêng tư: chỉ câu hỏi (đã che email và số dài), lịch sử chat ngắn, trang đang mở, vai trò và quyền được gửi tới Google Gemini; không gửi tên, email, điểm hay dữ liệu học sinh. Log chỉ ghi độ dài câu hỏi.
+
+**Sửa tri thức của robot không cần build lại:** tệp mặc định là `apps/api/knowledge/knowledge.md` (đã nằm trong image). Muốn sửa trên VPS: chép tệp ra `/srv/sotd/knowledge.md`, thêm vào dịch vụ `api` của `docker-compose.prod.yml` mục `volumes: - /srv/sotd/knowledge.md:/data/knowledge.md:ro`, đặt `ASSISTANT_KNOWLEDGE_FILE=/data/knowledge.md` trong `.env` rồi `sotd up -d api`. Bảng "Điểm neo" trong tệp phải khớp danh mục ở `packages/shared/src/guide-targets.ts` (id lạ chỉ bị cảnh báo trong log).

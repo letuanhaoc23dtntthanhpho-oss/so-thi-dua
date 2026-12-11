@@ -97,7 +97,15 @@ export function CriteriaTab({ categoryId }: { categoryId: string }) {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
-        extra={<ImportButton kind="criteria" title="Nhập Excel tiêu chí" query={{ categoryId }} />}
+        extra={
+          <ImportButton
+            kind="criteria"
+            title="Nhập Excel tiêu chí"
+            query={{ categoryId }}
+            guide="content.import-criteria"
+          />
+        }
+        addGuide="content.add-criterion"
         onAdd={() => setForm({ mode: 'create' })}
         exportHref={exportUrl('/criteria/list/export', { ...state.filterParams, categoryId })}
       >

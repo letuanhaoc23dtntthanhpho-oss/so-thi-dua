@@ -33,7 +33,9 @@ export function PrivacyPage() {
       </Typography.Paragraph>
 
       <Typography.Paragraph>
-        Khi bạn dùng nút Tiếp tục với Google, hệ thống chỉ nhận họ tên, địa chỉ email và mã định danh tài khoản Google của bạn để đăng nhập; hệ thống không nhận và không lưu mật khẩu Google.
+        Khi bạn dùng nút Tiếp tục với Google, hệ thống chỉ nhận họ tên, địa chỉ email và mã định
+        danh tài khoản Google của bạn để đăng nhập; hệ thống không nhận và không lưu mật khẩu
+        Google.
       </Typography.Paragraph>
 
       <Typography.Title level={3}>Ai xem được dữ liệu</Typography.Title>
@@ -42,6 +44,21 @@ export function PrivacyPage() {
       </Typography.Paragraph>
       <Typography.Paragraph>
         Bảo vệ chỉ thấy họ tên, lớp và giờ đi/về — không thấy lý do xin ra ngoài.
+      </Typography.Paragraph>
+
+      <Typography.Title level={3}>Trợ lý AI</Typography.Title>
+      <Typography.Paragraph>
+        Hiện nay trợ lý robot chỉ dành cho giáo viên và cán bộ nhà trường. Khi bạn hỏi trợ lý, câu
+        hỏi của bạn (đã che email và dãy số dài như số điện thoại, số căn cước), vài câu hội thoại
+        gần nhất, trang đang mở, vai trò và quyền của bạn được gửi tới Google Gemini (gói miễn phí)
+        để trả lời. Hệ thống không gửi họ tên, email, điểm hay dữ liệu học sinh. Với gói miễn phí,
+        Google có thể dùng nội dung câu hỏi để cải thiện sản phẩm của họ và người kiểm duyệt của
+        Google có thể đọc các câu hỏi đó.
+      </Typography.Paragraph>
+      <Typography.Paragraph>
+        Máy chủ của nhà trường không lưu nội dung câu hỏi (chỉ ghi độ dài câu hỏi); lịch sử trò
+        chuyện chỉ nằm tạm trên trình duyệt của bạn đến khi đóng tab. Vì vậy, tuyệt đối đừng nhập
+        thông tin cá nhân khi hỏi trợ lý.
       </Typography.Paragraph>
 
       <Typography.Title level={3}>Dữ liệu được giữ bao lâu</Typography.Title>

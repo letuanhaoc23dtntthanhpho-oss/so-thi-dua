@@ -35,7 +35,7 @@ const base = async () => {
     maxScore: 5,
     score: 5,
     deduction: 0,
-    details: { levels: [], extra: null },
+    details: { levels: [], extras: [] },
     scorerName: 'Thử'
   }
 }

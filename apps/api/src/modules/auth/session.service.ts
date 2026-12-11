@@ -2,11 +2,25 @@
 import type { Clock } from '../../lib/clock'
 import type { PrismaClient } from '../../lib/prisma'
 
-export const SESSION_TTL_MS = 30 * 24 * 3600_000
+const DAY_MS = 24 * 3600_000
+/** Phiên ghi nhớ đăng nhập: 90 ngày trượt. */
+export const SESSION_TTL_MS = 90 * DAY_MS
+/** Phiên không ghi nhớ: 24 giờ trượt. */
+export const SHORT_SESSION_TTL_MS = DAY_MS
+/** Phiên ghi nhớ: gia hạn tối đa 1 lần/ngày. Phiên 24 giờ: tối đa 1 lần/giờ (1 ngày vô nghĩa với TTL 24 giờ). */
+export const SESSION_RENEW_AFTER_MS = DAY_MS
+export const SHORT_SESSION_RENEW_AFTER_MS = 3600_000
+
+export interface ResolvedSession {
+  userId: string
+  persistent: boolean
+  /** true nếu vừa kéo dài hạn → cần gửi lại cookie. */
+  renewed: boolean
+}
 
 export interface SessionService {
-  create(userId: string): Promise<string>
-  resolveUserId(token: string): Promise<string | null>
+  create(userId: string, opts?: { persistent?: boolean }): Promise<string>
+  resolve(token: string): Promise<ResolvedSession | null>
   revoke(token: string): Promise<void>
   revokeAll(userId: string): Promise<void>
   /** Hủy mọi phiên của người dùng trừ phiên có token keepToken. */
@@ -24,14 +38,16 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
 export function createSessionService(deps: { prisma: PrismaClient; clock: Clock }): SessionService {
   const { prisma, clock } = deps
   return {
-    async create(userId) {
+    async create(userId, opts) {
+      const persistent = opts?.persistent ?? true
       const token = randomBytes(32).toString('base64url')
       const now = clock.now()
       await prisma.authSession.create({
         data: {
           userId,
           tokenHash: hashToken(token),
-          expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
+          expiresAt: new Date(now.getTime() + (persistent ? SESSION_TTL_MS : SHORT_SESSION_TTL_MS)),
+          persistent,
           createdAt: now,
           lastUsedAt: now
         }
@@ -39,7 +55,7 @@ export function createSessionService(deps: { prisma: PrismaClient; clock: Clock 
       return token
     },
 
-    async resolveUserId(token) {
+    async resolve(token) {
       const tokenHash = hashToken(token)
       const session = await prisma.authSession.findUnique({ where: { tokenHash } })
       if (!session) return null
@@ -48,8 +64,16 @@ export function createSessionService(deps: { prisma: PrismaClient; clock: Clock 
         await prisma.authSession.deleteMany({ where: { id: session.id } })
         return null
       }
-      await prisma.authSession.updateMany({ where: { id: session.id }, data: { lastUsedAt: now } })
-      return session.userId
+      const ttl = session.persistent ? SESSION_TTL_MS : SHORT_SESSION_TTL_MS
+      const throttle = session.persistent ? SESSION_RENEW_AFTER_MS : SHORT_SESSION_RENEW_AFTER_MS
+      const renewed = session.expiresAt.getTime() - now.getTime() < ttl - throttle
+      await prisma.authSession.updateMany({
+        where: { id: session.id },
+        data: renewed
+          ? { lastUsedAt: now, expiresAt: new Date(now.getTime() + ttl) }
+          : { lastUsedAt: now }
+      })
+      return { userId: session.userId, persistent: session.persistent, renewed }
     },
 
     async revoke(token) {

@@ -55,6 +55,21 @@ describe('scoringBatchSchema', () => {
     expect(e({ points: 1, reason: '  ' })).toBe(false)
     expect(e({ points: 1, reason: 'x'.repeat(201) })).toBe(false)
   })
+  it('extras: nhiều dòng, tối đa 10; extra cũ được đổi thành extras', () => {
+    const parse = (item: object) =>
+      p({ mode: 'SCORE', items: [{ criterionId: id, levels: [], ...item }] })
+    const row = { points: 1, reason: 'x' }
+    expect(parse({ extras: [row, row] }).success).toBe(true)
+    expect(parse({ extras: Array(10).fill(row) }).success).toBe(true)
+    expect(parse({ extras: Array(11).fill(row) }).success).toBe(false)
+    expect(parse({ extras: [{ points: 0, reason: 'x' }] }).success).toBe(false)
+    const old = parse({ extra: row })
+    expect(old.success && old.data.mode === 'SCORE' && old.data.items[0]!.extras).toEqual([row])
+    const none = parse({ extra: null })
+    expect(none.success && none.data.mode === 'SCORE' && none.data.items[0]!.extras).toEqual([])
+    const absent = parse({})
+    expect(absent.success && absent.data.mode === 'SCORE' && absent.data.items[0]!.extras).toEqual([])
+  })
   it('SKIP', () => {
     expect(p({ mode: 'SKIP', images: ['x'] }).success).toBe(false)
     expect(p({ mode: 'SKIP' }).success).toBe(true)
@@ -100,7 +115,23 @@ describe('evaluationPatchSchema / undoSchema', () => {
     expect(
       evaluationPatchSchema.safeParse({ levels: [{ levelId: id, quantity: 1 }] }).success
     ).toBe(true)
-    expect(evaluationPatchSchema.safeParse({ extra: null }).success).toBe(true)
+    expect(evaluationPatchSchema.safeParse({ extras: [] }).success).toBe(true)
+    const old = evaluationPatchSchema.safeParse({ extra: { points: 1, reason: 'x' } })
+    expect(old.success && old.data.legacyExtra).toEqual({ points: 1, reason: 'x' })
+    expect(old.success && old.data.extras).toBeUndefined()
+    const both = evaluationPatchSchema.safeParse({
+      extras: [{ points: 2, reason: 'y' }],
+      extra: { points: 1, reason: 'x' }
+    })
+    expect(both.success && both.data.legacyExtra).toBeUndefined()
+    expect(both.success && both.data.extras).toEqual([{ points: 2, reason: 'y' }])
+    // client cũ gửi extra:null kèm thay đổi khác = không đổi phát sinh (không xóa nhầm)
+    const legacyNull = evaluationPatchSchema.safeParse({ note: 'x', extra: null })
+    expect(legacyNull.success && legacyNull.data).toEqual({ note: 'x' })
+    expect(evaluationPatchSchema.safeParse({ extra: null }).success).toBe(false)
+    expect(
+      evaluationPatchSchema.safeParse({ extras: Array(11).fill({ points: 1, reason: 'x' }) }).success
+    ).toBe(false)
   })
   it('undo 1..100 id', () => {
     expect(undoSchema.safeParse({ evaluationIds: [] }).success).toBe(false)

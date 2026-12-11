@@ -33,11 +33,11 @@ const LV = randomUUID()
 /** Đặt điểm tiêu chí (tối đa 5) bằng dòng phát sinh (mỗi mức chỉ chọn 1 lần nên không dùng số lượng). */
 const set = (score: number) => ({
   levels: [{ levelId: LV, quantity: 0 }],
-  extra: { points: 5 - score, reason: 'Đặt điểm' }
+  extras: [{ points: 5 - score, reason: 'Đặt điểm' }]
 })
 const details = {
   levels: [{ levelId: LV, code: 'V1', description: 'Vi phạm', points: 1, unit: null, quantity: 0 }],
-  extra: null
+  extras: []
 }
 
 const enc = new TextEncoder()
@@ -88,16 +88,50 @@ describe('PATCH /evaluations/:id', () => {
     expect(ok.json()).toMatchObject({ score: 4, deduction: 1 })
     expect(ok.json().details.levels[0].quantity).toBe(1)
     const extra = await me.api.patch(`/evaluations/${ev.id}`, {
-      extra: { points: 0.75, reason: 'Hỏng khóa' }
+      extras: [
+        { points: 0.5, reason: 'Hỏng khóa' },
+        { points: 0.25, reason: 'Nứt cửa' }
+      ]
     })
     expect(extra.json()).toMatchObject({ score: 3.25, deduction: 1.75 })
+    expect(extra.json().details.extras).toHaveLength(2)
     const over = await me.api.patch(`/evaluations/${ev.id}`, {
       levels: [{ levelId: LV, quantity: 1 }],
-      extra: { points: 10, reason: 'Hư hỏng nặng' }
+      extras: [{ points: 10, reason: 'Hư hỏng nặng' }]
     })
     expect(over.json()).toMatchObject({ score: 0, deduction: 5 })
-    const clearedExtra = await me.api.patch(`/evaluations/${ev.id}`, { extra: null })
-    expect(clearedExtra.json().details.extra).toBeNull()
+    const clearedExtra = await me.api.patch(`/evaluations/${ev.id}`, { extras: [] })
+    expect(clearedExtra.json().details.extras).toEqual([])
+    // client PWA cũ vẫn gửi dạng extra
+    const legacy = await me.api.patch(`/evaluations/${ev.id}`, {
+      extra: { points: 1, reason: 'Dạng cũ' }
+    })
+    expect(legacy.json().details.extras).toEqual([{ points: 1, reason: 'Dạng cũ' }])
+    // bundle cũ với ≥ 2 phát sinh: chỉ thay phần tử đầu, giữ phần còn lại
+    const two = [
+      { points: 0.5, reason: 'A' },
+      { points: 0.25, reason: 'B' }
+    ]
+    await me.api.patch(`/evaluations/${ev.id}`, { extras: two })
+    const keep = await me.api.patch(`/evaluations/${ev.id}`, {
+      levels: [{ levelId: LV, quantity: 1 }],
+      extra: two[0]
+    })
+    expect(keep.json().details.extras).toEqual(two)
+    expect(keep.json()).toMatchObject({ deduction: 1.75, score: 3.25 })
+    const swap = await me.api.patch(`/evaluations/${ev.id}`, {
+      extra: { points: 1, reason: 'Khác' }
+    })
+    expect(swap.json().details.extras).toEqual([{ points: 1, reason: 'Khác' }, two[1]])
+    expect(swap.json()).toMatchObject({ deduction: 2.25 })
+    await me.api.patch(`/evaluations/${ev.id}`, { extras: [{ points: 1, reason: 'Dạng cũ' }] })
+    // client cũ gửi extra:null kèm ghi chú: giữ nguyên phát sinh, điểm không đổi
+    const before = (await me.api.get(`/evaluations/${ev.id}`)).json()
+    const stale = await me.api.patch(`/evaluations/${ev.id}`, { note: 'ghi chú', extra: null })
+    expect(stale.statusCode).toBe(200)
+    expect(stale.json().details.extras).toEqual(before.details.extras)
+    expect(stale.json().details.extra).toEqual(before.details.extras[0])
+    expect(stale.json().score).toBe(before.score)
     const cleared = await me.api.patch(`/evaluations/${ev.id}`, { note: '' })
     expect(cleared.json().note).toBeNull()
     expect((await me.api.patch(`/evaluations/${ev.id}`, {})).statusCode).toBe(400)

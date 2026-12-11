@@ -15,16 +15,18 @@ test('Đăng ký → xác minh email trong form → chờ duyệt → GVCN duy�
   const sinceMs = Date.now() - 1000
 
   await page.goto('/dang-ky')
-  await page.getByLabel('Họ tên').fill(fullName)
-  await page.getByLabel('Lớp', { exact: true }).click()
-  await page.locator('.ant-select-dropdown').getByTitle(lane.className, { exact: true }).click()
   await page.getByLabel('Email').fill(email)
-  await page.getByRole('button', { name: 'Gửi mã' }).click()
+  await page.getByRole('button', { name: 'Gửi mã xác minh' }).click()
   const mail = await readLatestMail(email, 'Mã xác minh', { sinceMs })
   await page.getByLabel('Mã xác minh').fill(extractCode(mail.text))
   await page.getByRole('button', { name: 'Xác minh', exact: true }).click()
   await expect(page.getByText('✓ Đã xác minh')).toBeVisible()
-  await page.getByLabel('Mật khẩu').fill(E2E_PASSWORD)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(E2E_PASSWORD)
+  await page.getByLabel('Xác nhận lại mật khẩu').fill(E2E_PASSWORD)
+  await page.getByRole('button', { name: 'Tiếp theo' }).click()
+  await page.getByLabel('Họ tên').fill(fullName)
+  await page.getByLabel('Lớp', { exact: true }).click()
+  await page.locator('.ant-select-dropdown').getByTitle(lane.className, { exact: true }).click()
 
   // Hồ sơ học sinh bắt buộc: bỏ trống thì báo lỗi, không tạo tài khoản.
   await page.getByRole('button', { name: 'Đăng ký' }).click()
@@ -89,7 +91,8 @@ test('Tiếp tục với Google (giả) → email đã xác minh, không có m�
   await expect(page).toHaveURL(/\/dang-ky/)
   await expect(page.getByText('✓ Đã xác minh')).toBeVisible()
   await expect(page.getByLabel('Email')).toHaveValue(email)
-  await expect(page.getByLabel('Mật khẩu')).toHaveCount(0)
+  await expect(page.getByLabel('Mật khẩu', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tiếp theo' }).click()
 
   await page.getByLabel('Họ tên').fill(`HS Google ${lane.code} ${stamp}`)
   await page.getByLabel('Lớp', { exact: true }).click()

@@ -88,9 +88,20 @@ export function ForgotPasswordPage() {
             { type: 'email', message: 'Email không hợp lệ' }
           ]}
         >
-          <Input prefix={<MailOutlined />} autoComplete="username" inputMode="email" />
+          <Input
+            prefix={<MailOutlined />}
+            autoComplete="username"
+            inputMode="email"
+            data-guide="forgot.email"
+          />
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={forgot.isPending}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          block
+          loading={forgot.isPending}
+          data-guide="forgot.send"
+        >
           Gửi mã
         </Button>
         <div style={{ marginTop: 16, textAlign: 'center' }}>

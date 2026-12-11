@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Grid, Typography, theme } from 'antd'
 import { Outlet } from 'react-router'
+import { APP_NAME } from '@sotd/shared'
 import { OfflineBanner } from '../components/OfflineBanner'
 
 /** Tiêu đề trang xác thực: in hoa, gạch chân (D-110). */
@@ -99,6 +100,12 @@ export function AuthLayout() {
         }}
       >
         <OfflineBanner />
+        <Typography.Title
+          level={2}
+          style={{ color: '#c8102e', fontWeight: 700, textAlign: 'center', margin: '0 0 16px' }}
+        >
+          {APP_NAME}
+        </Typography.Title>
         <Outlet />
       </main>
       <BottomWaves height={mobile ? 64 : 150} />

@@ -35,7 +35,7 @@ const prismaCode = (e: unknown): string | undefined =>
 const invalid = (message: string, details?: unknown) =>
   new HttpError(400, 'validation_failed', message, details)
 
-const EMPTY: EvaluationDetails = { levels: [], extra: null }
+const EMPTY: EvaluationDetails = { levels: [], extras: [] }
 
 export function createBatchService(deps: ScoringDeps) {
   const { prisma, clock, storage, logger } = deps
@@ -127,7 +127,7 @@ export function createBatchService(deps: ScoringDeps) {
           unit: l.unit,
           quantity: qty.get(l.id) ?? 0
         })),
-        extra: it?.extra ? { points: it.extra.points, reason: it.extra.reason } : null
+        extras: (it?.extras ?? []).map((e) => ({ points: e.points, reason: e.reason }))
       }
       const { score, deduction } = criterionScore(max, details)
       return {

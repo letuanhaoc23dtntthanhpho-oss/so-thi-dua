@@ -90,9 +90,9 @@ it('có trừ mà chưa ảnh ⇒ Lưu phiếu tắt; có ảnh ⇒ gửi SCORE 
           { levelId: 'l1', quantity: 0 },
           { levelId: 'l2', quantity: 1 }
         ],
-        extra: null
+        extras: []
       },
-      { criterionId: 'k2', levels: [], extra: null }
+      { criterionId: 'k2', levels: [], extras: [] }
     ]
   })
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
@@ -106,20 +106,22 @@ it('không trừ ⇒ "Không vi phạm – Lưu" gửi SCORE đủ tiêu chí, i
   expect((batches[0]!.items as unknown[]).length).toBe(2)
 })
 
-it('phát sinh thiếu lý do ⇒ chặn; đủ lý do ⇒ gửi extra', async () => {
+it('phát sinh thiếu lý do ⇒ chặn; đủ lý do ⇒ gửi extras', async () => {
   const { user, batches } = setup()
-  const pts = await screen.findByLabelText('Điểm phát sinh Gọn gàng')
+  const addButtons = await screen.findAllByRole('button', { name: /Thêm lỗi phát sinh/ })
+  await user.click(addButtons[1]!)
+  const pts = await screen.findByLabelText('Điểm phát sinh Gọn gàng 1')
   await user.type(pts, '1')
   expect(await screen.findByText('Vui lòng nhập lý do phát sinh')).toBeInTheDocument()
   await addPhotos(user)
   const save = screen.getByRole('button', { name: 'Lưu phiếu' })
   expect(save).toBeDisabled()
-  await user.type(screen.getByLabelText('Lý do phát sinh Gọn gàng'), 'Bừa bộn')
+  await user.type(screen.getByLabelText('Lý do phát sinh Gọn gàng 1'), 'Bừa bộn')
   await waitFor(() => expect(save).toBeEnabled())
   await user.click(save)
   await waitFor(() => expect(batches).toHaveLength(1))
   expect(batches[0]).toMatchObject({
-    items: [{ criterionId: 'k1' }, { criterionId: 'k2', extra: { points: 1, reason: 'Bừa bộn' } }]
+    items: [{ criterionId: 'k1' }, { criterionId: 'k2', extras: [{ points: 1, reason: 'Bừa bộn' }] }]
   })
 })
 
@@ -176,4 +178,31 @@ it('"Xem tiêu chí" mở bảng tiêu chí', async () => {
   await user.click(await screen.findByRole('button', { name: /Xem tiêu chí/ }))
   expect(await screen.findByText('Tiêu chí chấm điểm')).toBeInTheDocument()
   expect((await screen.findAllByText('Nội dung vi phạm')).length).toBeGreaterThan(0)
+})
+
+it('thêm 2 dòng lỗi phát sinh ⇒ tổng trừ đúng, payload extras 2 phần tử, nút ẩn khi đủ 10', async () => {
+  const { user, batches } = setup()
+  const add = (await screen.findAllByRole('button', { name: /Thêm lỗi phát sinh/ }))[1]!
+  await user.click(add)
+  await user.click(add)
+  await user.type(await screen.findByLabelText('Điểm phát sinh Gọn gàng 1'), '1')
+  await user.type(screen.getByLabelText('Lý do phát sinh Gọn gàng 1'), 'A')
+  await user.type(screen.getByLabelText('Điểm phát sinh Gọn gàng 2'), '0.5')
+  await user.type(screen.getByLabelText('Lý do phát sinh Gọn gàng 2'), 'B')
+  expect(screen.getByTestId('deducted-k2').textContent).toContain('1,5')
+  await addPhotos(user)
+  await user.click(screen.getByRole('button', { name: 'Lưu phiếu' }))
+  await waitFor(() => expect(batches).toHaveLength(1))
+  expect(batches[0]).toMatchObject({
+    items: [
+      { criterionId: 'k1' },
+      {
+        criterionId: 'k2',
+        extras: [
+          { points: 1, reason: 'A' },
+          { points: 0.5, reason: 'B' }
+        ]
+      }
+    ]
+  })
 })

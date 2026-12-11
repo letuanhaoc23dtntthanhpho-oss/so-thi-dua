@@ -3,7 +3,7 @@ import { Button, Card, Empty, Grid, Pagination, Popconfirm, Spin, Table, Tooltip
 import type { ColumnType } from 'antd/es/table'
 import { QueryErrorResult } from '../QueryState'
 import { useStaggerIn } from '../motion'
-import { PAGE_SIZE_OPTIONS as TABLE_PAGE_SIZE_OPTIONS } from '@sotd/shared'
+import { PAGE_SIZE_OPTIONS as TABLE_PAGE_SIZE_OPTIONS, type GuideTargetId } from '@sotd/shared'
 
 export type RowAction<T> = {
   key: string
@@ -12,6 +12,8 @@ export type RowAction<T> = {
   onClick(row: T): void
   danger?: boolean
   confirm?: string
+  /** Điểm neo cho trợ lý robot (`data-guide`). */
+  guide?: GuideTargetId
   hidden?(row: T): boolean
   disabled?(row: T): boolean
 }
@@ -75,6 +77,7 @@ function RowActions<T extends object>({ row, actions }: { row: T; actions: RowAc
               danger={a.danger}
               icon={a.icon}
               aria-label={a.label}
+              data-guide={a.guide}
               disabled={a.disabled?.(row)}
               onClick={a.confirm ? undefined : () => a.onClick(row)}
               style={{ minWidth: 24, minHeight: 24 }}

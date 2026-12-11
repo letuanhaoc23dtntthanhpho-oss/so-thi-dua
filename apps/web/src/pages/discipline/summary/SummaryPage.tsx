@@ -23,8 +23,8 @@ export function SummaryPage() {
           activeKey: current,
           onChange: (k) => void navigate(`/ne-nep/tong-ket/${k}`),
           items: [
-            { key: 'xep-hang', label: 'Xếp hạng tuần' },
-            { key: 'chi-tiet', label: 'Chi tiết điểm' }
+            { key: 'xep-hang', label: <span data-guide="summary.ranking-tab">Xếp hạng tuần</span> },
+            { key: 'chi-tiet', label: <span data-guide="summary.detail-tab">Chi tiết điểm</span> }
           ]
         }}
       />

@@ -102,6 +102,7 @@ export function DisciplineTeachersTab() {
       )}
       <ResultPanel
         extra={<ImportButton kind="disciplineTeachers" title="Nhập Excel giáo viên nề nếp" />}
+        addGuide="staff.add-teacher"
         onAdd={() => setAdding(true)}
         exportHref={exportUrl('/admin/discipline-teachers/list/export', state.filterParams)}
       >

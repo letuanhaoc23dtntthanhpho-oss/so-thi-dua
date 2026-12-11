@@ -49,6 +49,7 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/auth/signup/ticket`]: 'public',
   [`DELETE ${P}/auth/signup/ticket`]: 'public',
   [`GET ${P}/auth/providers`]: 'public',
+  [`POST ${P}/assistant/chat`]: 'public',
   [`GET ${P}/auth/google/start`]: 'public',
   [`GET ${P}/auth/google/callback`]: 'public',
   [`POST ${P}/auth/register`]: 'public',

@@ -62,13 +62,15 @@ export function ScoringPage() {
     <Empty description="Chưa có nội dung chấm nào" />
   ) : (
     <>
-      <Segmented
-        block
-        options={list.map((c) => ({ value: c.id, label: c.name }))}
-        value={categoryId}
-        onChange={(v) => setParams({ tab: v })}
-        style={{ marginBottom: 12 }}
-      />
+      <div data-guide="scoring.category">
+        <Segmented
+          block
+          options={list.map((c) => ({ value: c.id, label: c.name }))}
+          value={categoryId}
+          onChange={(v) => setParams({ tab: v })}
+          style={{ marginBottom: 12 }}
+        />
+      </div>
       <TargetList key={categoryId} categoryId={categoryId} onPick={setTarget} />
     </>
   )
@@ -82,7 +84,7 @@ export function ScoringPage() {
             void navigate(k === 'lich-su' ? '/ne-nep/cham-diem/lich-su' : '/ne-nep/cham-diem'),
           items: [
             { key: 'cham', label: 'Chấm điểm' },
-            { key: 'lich-su', label: 'Lịch sử' }
+            { key: 'lich-su', label: <span data-guide="scoring.history-tab">Lịch sử</span> }
           ]
         }}
       />

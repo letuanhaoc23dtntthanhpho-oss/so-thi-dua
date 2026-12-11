@@ -69,7 +69,7 @@ function DetailBody({ detail, onClose }: { detail: EvaluationDetailDto; onClose:
       const p = patchOf(detail, value)
       if (JSON.stringify(valueFromDetails(detail.details)) !== JSON.stringify(value)) {
         input.levels = p.levels
-        input.extra = p.extra
+        input.extras = p.extras
       }
     }
     if (note.trim() !== (detail.note ?? '')) input.note = note.trim()

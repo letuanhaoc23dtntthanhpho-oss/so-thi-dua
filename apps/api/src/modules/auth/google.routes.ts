@@ -9,9 +9,9 @@ import { HttpError } from '../../lib/http-error'
 import { createWindowLimiter } from '../../lib/window-limiter'
 import type { PrismaClient } from '../../lib/prisma'
 import { GOOGLE_OAUTH_LIMIT } from '../../lib/rate-limits'
-import { SESSION_COOKIE } from '../../plugins/auth'
+import { setSessionCookie } from '../../plugins/auth'
 import { loadAuthUser } from './auth-user'
-import { SESSION_TTL_MS, type SessionService } from './session.service'
+import { type SessionService } from './session.service'
 import { SIGNUP_COOKIE, signupCookieOptions, type SignupService } from './signup.service'
 
 export const OAUTH_COOKIE = 'sotd_oauth'
@@ -99,8 +99,6 @@ export function googleRoutes(deps: {
   }
 
   return async (app) => {
-    app.get('/auth/providers', async () => ({ google: google != null }))
-
     if (!google) {
       app.get('/auth/google/start', async () => {
         throw new HttpError(404, 'not_found', 'Không tìm thấy')
@@ -257,13 +255,7 @@ export function googleRoutes(deps: {
         // Máy dùng chung: phiên của người khác (nếu có) bị thay bằng phiên của người vừa đăng nhập.
         if (request.sessionToken) await sessions.revoke(request.sessionToken)
         const token = await sessions.create(user.id)
-        reply.setCookie(SESSION_COOKIE, token, {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: env.SESSION_COOKIE_SECURE,
-          path: '/',
-          maxAge: SESSION_TTL_MS / 1000
-        })
+        setSessionCookie(reply, token, true, env.SESSION_COOKIE_SECURE)
         return go(oauth.next)
       }
     )

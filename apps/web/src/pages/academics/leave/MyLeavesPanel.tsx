@@ -122,7 +122,11 @@ export function MyLeavesPanel() {
           <DayField label="Đến ngày" />
         </Form.Item>
       </SearchPanel>
-      <ResultPanel onAdd={() => setOpen(true)} addLabel="Xin ra ngoài">
+      <ResultPanel
+        onAdd={() => setOpen(true)}
+        addLabel="Xin ra ngoài"
+        addGuide="academics.request-leave"
+      >
         <DataTable<LeaveDto>
           rows={q.data?.items ?? []}
           rowKey={(l) => l.id}

@@ -264,6 +264,7 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
       key: 'students',
       label: 'Học sinh',
       icon: <TeamOutlined />,
+      guide: 'classes.students',
       onClick: (c) => setStudentsOf(c),
       hidden: (c) => !!c.deletedAt
     },
@@ -336,6 +337,7 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
       </SearchPanel>
       <ResultPanel
         extra={isAdmin ? <ImportButton kind="classes" title="Nhập Excel lớp" /> : null}
+        addGuide="classes.add"
         onAdd={isAdmin ? () => setForm({ mode: 'create' }) : undefined}
         exportHref={exportUrl('/classes/list/export', state.filterParams)}
       >
@@ -375,13 +377,14 @@ function ClassesView({ isAdmin }: { isAdmin: boolean }) {
             label="Tên lớp"
             rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên lớp' }]}
           >
-            <Input maxLength={50} placeholder="Ví dụ 10A1" />
+            <Input maxLength={50} placeholder="Ví dụ 10A1" data-guide="classes.name" />
           </Form.Item>
         )}
         {isAdmin && (
           <Form.Item name="homeroomTeacherId" label="GVCN">
             <Select
               aria-label="GVCN"
+              data-guide="classes.homeroom"
               allowClear
               showSearch
               optionFilterProp="label"

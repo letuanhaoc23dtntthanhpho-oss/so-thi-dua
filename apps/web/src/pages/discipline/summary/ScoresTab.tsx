@@ -160,6 +160,7 @@ export function ScoresTab() {
       key: 'appeal',
       label: 'Đề nghị xem lại',
       icon: <SendOutlined />,
+      guide: 'summary.appeal',
       onClick: (r) => setAppealRow(r),
       hidden: (r) => !r.canAppeal
     },
@@ -177,6 +178,7 @@ export function ScoresTab() {
       key: 'edit',
       label: 'Sửa',
       icon: <EditOutlined />,
+      guide: 'summary.edit',
       onClick: (r) => setEditRow(r),
       hidden: (r) => !r.canEdit
     },

@@ -1,6 +1,6 @@
 ﻿import { useRef, useState } from 'react'
 import { App, Button, Grid, Image, Spin } from 'antd'
-import { CameraOutlined, CloseCircleFilled } from '@ant-design/icons'
+import { CameraOutlined, CloseCircleFilled, PictureOutlined } from '@ant-design/icons'
 import { compressImage } from '../lib/image'
 
 export type PickedPhoto = { uid: string; base64: string; previewUrl: string }
@@ -17,11 +17,14 @@ export function PhotoPicker({ max, value, onChange, disabled }: PhotoPickerProps
   const { message } = App.useApp()
   const screens = Grid.useBreakpoint()
   const inputRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const narrow = !screens.md
   const [busy, setBusy] = useState(false)
 
   async function onFiles(list: FileList | null) {
     const files = Array.from(list ?? [])
     if (inputRef.current) inputRef.current.value = ''
+    if (cameraRef.current) cameraRef.current.value = ''
     if (files.length === 0) return
     const room = Math.max(0, max - value.length)
     if (files.length > room) message.warning(`Tối đa ${max} ảnh`)
@@ -54,11 +57,23 @@ export function PhotoPicker({ max, value, onChange, disabled }: PhotoPickerProps
         accept="image/*"
         multiple={max > 1}
         aria-label="Chọn ảnh"
-        capture={screens.md ? undefined : 'environment'}
         style={{ display: 'none' }}
         disabled={disabled || busy}
         onChange={(e) => void onFiles(e.target.files)}
       />
+      {narrow && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          multiple={max > 1}
+          capture="environment"
+          aria-label="Chụp ảnh bằng camera"
+          style={{ display: 'none' }}
+          disabled={disabled || busy}
+          onChange={(e) => void onFiles(e.target.files)}
+        />
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <Image.PreviewGroup>
           {value.map((p, i) => (
@@ -83,13 +98,31 @@ export function PhotoPicker({ max, value, onChange, disabled }: PhotoPickerProps
           ))}
         </Image.PreviewGroup>
         {busy && <Spin />}
-        {value.length < max && (
+        {value.length < max && narrow && (
+          <>
+            <Button
+              icon={<CameraOutlined />}
+              disabled={disabled || busy}
+              onClick={() => cameraRef.current?.click()}
+            >
+              Chụp ảnh
+            </Button>
+            <Button
+              icon={<PictureOutlined />}
+              disabled={disabled || busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              Chọn ảnh từ máy
+            </Button>
+          </>
+        )}
+        {value.length < max && !narrow && (
           <Button
-            icon={<CameraOutlined />}
+            icon={<PictureOutlined />}
             disabled={disabled || busy}
             onClick={() => inputRef.current?.click()}
           >
-            Thêm ảnh
+            Chọn ảnh
           </Button>
         )}
       </div>

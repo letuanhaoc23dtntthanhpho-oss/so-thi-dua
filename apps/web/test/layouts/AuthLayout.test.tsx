@@ -4,8 +4,8 @@ import { expect, it } from 'vitest'
 import { AuthLayout } from '../../src/layouts/AuthLayout'
 import { renderWithProviders } from '../utils/render'
 
-it('trang xác thực không hiện logo và tên trường', () => {
+it('trang xác thực hiện chữ tên ứng dụng, không có logo', () => {
   renderWithProviders(<AuthLayout />, { route: '/dang-nhap' })
+  expect(screen.getByText(APP_NAME)).toBeInTheDocument()
   expect(screen.queryByRole('img', { name: /Logo/ })).toBeNull()
-  expect(screen.queryByText(APP_NAME)).toBeNull()
 })

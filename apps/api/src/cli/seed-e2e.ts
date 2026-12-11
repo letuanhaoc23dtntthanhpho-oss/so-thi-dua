@@ -193,7 +193,7 @@ export async function seedE2e(
             unit: l.unit,
             quantity: 1
           })),
-          extra: { points: 0.5, reason: 'Vi phạm phát sinh' }
+          extras: [{ points: 0.5, reason: 'Vi phạm phát sinh' }]
         },
         classId: cls.id,
         scorerId: redFlag.id,

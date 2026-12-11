@@ -104,6 +104,7 @@ export function RedFlagsTab() {
       </SearchPanel>
       <ResultPanel
         extra={<ImportButton kind="redFlags" title="Nhập Excel cờ đỏ" />}
+        addGuide="staff.add-redflag"
         onAdd={() => setAdding(true)}
         exportHref={exportUrl('/admin/students/red-flags/export', state.filterParams)}
       >

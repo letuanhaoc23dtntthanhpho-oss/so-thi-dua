@@ -4,6 +4,7 @@ import {
   isQuarter,
   isValidLevelPoints,
   isValidMaxScore,
+  normalizeDetails,
   rawDeduction,
   schoolLevelOf,
   type EvaluationDetails,
@@ -20,10 +21,10 @@ const lv = (code: string, points: number, quantity: number): LevelSnapshot => ({
 })
 const d = (
   levels: LevelSnapshot[],
-  extra: EvaluationDetails['extra'] = null
+  extras: EvaluationDetails['extras'] = []
 ): EvaluationDetails => ({
   levels,
-  extra
+  extras
 })
 
 describe('isQuarter / isValid*', () => {
@@ -58,7 +59,7 @@ describe('criterionScore', () => {
     expect(criterionScore(10, d([lv('V3', 3, 5)]))).toEqual({ score: 0, deduction: 10 })
   })
   it('phát sinh cộng vào', () => {
-    expect(criterionScore(10, d([lv('V1', 0.25, 2)], { points: 1.5, reason: 'x' }))).toEqual({
+    expect(criterionScore(10, d([lv('V1', 0.25, 2)], [{ points: 1.5, reason: 'x' }]))).toEqual({
       score: 8,
       deduction: 2
     })
@@ -79,4 +80,39 @@ describe('schoolLevelOf', () => {
     ['13A', 'OTHER'],
     ['', 'OTHER']
   ])('%s ⇒ %s', (n, k) => expect(schoolLevelOf(n)).toBe(k))
+})
+
+describe('nhiều dòng phát sinh', () => {
+  it('rawDeduction cộng 3 dòng phát sinh', () => {
+    const det = d(
+      [lv('a', 1, 1)],
+      [
+        { points: 0.5, reason: 'x' },
+        { points: 1, reason: 'y' },
+        { points: 0.25, reason: 'z' }
+      ]
+    )
+    expect(rawDeduction(det)).toBe(2.75)
+    expect(criterionScore(2, det)).toEqual({ score: 0, deduction: 2 })
+  })
+})
+
+describe('normalizeDetails', () => {
+  it('dạng cũ extra object → extras 1 dòng', () => {
+    expect(normalizeDetails({ levels: [], extra: { points: 1, reason: 'x' } })).toEqual({
+      levels: [],
+      extras: [{ points: 1, reason: 'x' }]
+    })
+  })
+  it('extra null / thiếu → extras rỗng', () => {
+    expect(normalizeDetails({ levels: [], extra: null }).extras).toEqual([])
+    expect(normalizeDetails({ levels: [] }).extras).toEqual([])
+    expect(normalizeDetails(null)).toEqual({ levels: [], extras: [] })
+  })
+  it('dạng mới giữ nguyên và giữ adjustment', () => {
+    const adj = { newScore: 1, appealId: 'a' }
+    expect(
+      normalizeDetails({ levels: [], extras: [{ points: 2, reason: 'q' }], adjustment: adj })
+    ).toEqual({ levels: [], extras: [{ points: 2, reason: 'q' }], adjustment: adj })
+  })
 })

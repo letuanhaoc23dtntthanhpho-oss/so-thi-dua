@@ -19,7 +19,7 @@ import type { Clock } from '../../lib/clock'
 import type { PrismaClient } from '../../lib/prisma'
 import type { ObjectStorage } from '../../lib/storage'
 import type { AuthUser } from '../../plugins/auth'
-import { detailsOf, evaluationInclude } from '../scoring/evaluation-dto'
+import { detailsForClient, evaluationInclude } from '../scoring/evaluation-dto'
 import { assertExportSize, skipTake } from '../../lib/table'
 import { capabilitiesOf } from '../auth/auth-user'
 import {
@@ -104,7 +104,7 @@ export function createResultService(deps: {
       maxScore: row.maxScore.toNumber(),
       score: row.score.toNumber(),
       deduction: row.deduction.toNumber(),
-      details: detailsOf(row),
+      details: detailsForClient(row),
       note: row.note,
       targetName: row.targetName,
       scorerName: actor.role === 'STUDENT' ? null : row.scorerName,

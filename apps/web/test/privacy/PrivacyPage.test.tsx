@@ -27,6 +27,7 @@ it('hiện liên hệ mặc định, đủ mục và câu bắt buộc', async (
   for (const h of [
     'Chúng tôi thu thập dữ liệu gì',
     'Ai xem được dữ liệu',
+    'Trợ lý AI',
     'Dữ liệu được giữ bao lâu',
     'Tuân thủ pháp luật',
     'Liên hệ'

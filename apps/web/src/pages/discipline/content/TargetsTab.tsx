@@ -113,7 +113,15 @@ export function TargetsTab({ categoryId }: { categoryId: string }) {
         </Form.Item>
       </SearchPanel>
       <ResultPanel
-        extra={<ImportButton kind="targets" title="Nhập Excel đối tượng" query={{ categoryId }} />}
+        extra={
+          <ImportButton
+            kind="targets"
+            title="Nhập Excel đối tượng"
+            query={{ categoryId }}
+            guide="content.import-targets"
+          />
+        }
+        addGuide="content.add-target"
         onAdd={() => setForm({ mode: 'create' })}
         exportHref={exportUrl('/scoring/targets/list/export', {
           ...state.filterParams,

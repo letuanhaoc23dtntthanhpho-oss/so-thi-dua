@@ -2,6 +2,7 @@ import {
   EDIT_WINDOW_MS,
   isAppealWindowOpen,
   type EvaluationDetails,
+  normalizeDetails,
   type EvaluationRowDto
 } from '@sotd/shared'
 import type { Prisma } from '../../generated/prisma/client.js'
@@ -24,12 +25,13 @@ export type EvaluationWithTarget = Prisma.EvaluationGetPayload<{
 
 /** Đọc `details` (JSON) thành kiểu có kiểu; dữ liệu hỏng ⇒ rỗng. */
 export function detailsOf(row: { details: Prisma.JsonValue }): EvaluationDetails {
-  const d = row.details as Partial<EvaluationDetails> | null
-  return {
-    levels: d?.levels ?? [],
-    extra: d?.extra ?? null,
-    ...(d?.adjustment ? { adjustment: d.adjustment } : {})
-  }
+  return normalizeDetails(row.details)
+}
+
+/** Chi tiết trả cho client: thêm `extra` (deprecated) cho bundle web cũ. */
+export function detailsForClient(row: { details: Prisma.JsonValue }): EvaluationDetails {
+  const d = detailsOf(row)
+  return { ...d, extra: d.extras[0] ?? null }
 }
 
 /** Lớp của dòng: CLASS ⇒ chính đối tượng; CUSTOM ⇒ lớp đang phụ trách (đã xóa mềm ⇒ null). */
@@ -64,7 +66,7 @@ export function toEvaluationRowDto(
     maxScore: row.maxScore.toNumber(),
     score: row.score.toNumber(),
     deduction: row.deduction.toNumber(),
-    details: detailsOf(row),
+    details: detailsForClient(row),
     note: row.note,
     targetId: row.classId ?? row.targetId ?? '',
     targetName: row.targetName,

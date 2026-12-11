@@ -109,10 +109,11 @@ model AuthSession {
   userId     String   @db.Uuid
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash  String   @unique // sha256(token); token gốc chỉ nằm trong cookie
-  expiresAt  DateTime // createdAt + 30 ngày
+  expiresAt  DateTime // trượt: 90 ngày (persistent) hoặc 24 giờ
   createdAt  DateTime @default(now())
   lastUsedAt DateTime @default(now())
   reauthAt   DateTime? // dấu xác nhận Google cho xóa tài khoản
+  persistent Boolean  @default(true) // false: cookie phiên trình duyệt, hạn 24 giờ trượt
 
   @@index([userId])
   @@index([expiresAt])

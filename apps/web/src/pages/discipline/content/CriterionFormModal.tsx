@@ -159,6 +159,7 @@ export function CriterionFormModal({
             ))}
             <Button
               type="dashed"
+              data-guide="content.add-level"
               icon={<PlusOutlined />}
               onClick={() => add({ code: '', description: '', points: null, unit: '' })}
             >

@@ -106,6 +106,7 @@ export function ManageLeavesPanel() {
       key: 'approve',
       label: 'Duyệt',
       icon: <CheckOutlined />,
+      guide: 'academics.approve-leave',
       hidden: (l) => !l.canApprove,
       disabled: (l) => approve.isPending && approve.variables?.id === l.id,
       onClick: (l) => void run(() => approve.mutateAsync({ id: l.id }), 'Đã duyệt đơn')

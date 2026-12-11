@@ -59,6 +59,7 @@ export async function createTestApp(
     storage,
     push,
     google: overrides?.google,
+    assistant: overrides?.assistant,
     logStream: overrides?.logStream
   })
 

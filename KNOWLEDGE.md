@@ -3,6 +3,8 @@
 Tài liệu tra cứu nhanh: **tính năng nào, nằm ở đâu trên web, ai dùng được, code ở file nào**.
 Bản web đang chạy: https://quangninhedu.com (commit `54c33ef`, 11/12/2026).
 
+> Trợ lý robot AI (D-123) dùng một tệp tri thức riêng: [`apps/api/knowledge/knowledge.md`](apps/api/knowledge/knowledge.md) (chủ web tự sửa; bảng "Điểm neo" phải khớp `packages/shared/src/guide-targets.ts`).
+
 > Cách đọc đường dẫn: `/ne-nep/cham-diem` là địa chỉ gõ sau tên miền. Cột "Code" là đường dẫn tính từ gốc repo.
 > API đều có tiền tố `/api/v1` (ví dụ `/api/v1/scoring/batches`).
 

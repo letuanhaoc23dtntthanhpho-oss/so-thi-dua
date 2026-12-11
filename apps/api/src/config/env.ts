@@ -52,7 +52,21 @@ const envSchema = z
     /** Trần đăng nhập THẤT BẠI mỗi IP mỗi 15 phút (mọi email). Test nới ra vì dùng chung một app/IP. */
     LOGIN_IP_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     /** Trần lượt start/callback Google mỗi IP mỗi 15 phút (cả trường có thể dùng chung một IP). */
-    GOOGLE_OAUTH_LIMIT_MAX: z.coerce.number().int().positive().default(300)
+    GOOGLE_OAUTH_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+    /** Khóa Gemini (bí mật, chỉ ở .env của máy chủ). Không có khóa = tắt trợ lý robot. */
+    GEMINI_API_KEY: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+    GEMINI_MODEL: z.preprocess(blankToUndefined, z.string().min(1).default('gemini-flash-latest')),
+    /** Nhà cung cấp mô hình trợ lý; chừa chỗ cho nhà cung cấp khác sau này (chưa làm). */
+    ASSISTANT_PROVIDER: z.preprocess(blankToUndefined, z.enum(['gemini']).default('gemini')),
+    /** Trần số câu hỏi trợ lý mỗi ngày VN (cả hệ thống) — bảo vệ hạn mức miễn phí của Gemini. */
+    ASSISTANT_DAILY_LIMIT: z.coerce.number().int().positive().default(1000),
+    /**
+     * Ai được dùng trợ lý. `staff` (mặc định) = chỉ người đã đăng nhập, ACTIVE, không phải học sinh —
+     * vì điều khoản Gemini API yêu cầu người dùng từ 18 tuổi (D-123). `all` = cả khách và học sinh.
+     */
+    ASSISTANT_AUDIENCE: z.preprocess(blankToUndefined, z.enum(['staff', 'all']).default('staff')),
+    /** Tệp tri thức khác để chủ web sửa trên VPS không cần build lại. */
+    ASSISTANT_KNOWLEDGE_FILE: z.preprocess(blankToUndefined, z.string().min(1).optional())
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {

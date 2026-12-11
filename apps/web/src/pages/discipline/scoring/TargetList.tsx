@@ -22,6 +22,7 @@ export function TargetList({ categoryId, onPick }: TargetListProps) {
     <div>
       <Input.Search
         aria-label="Tìm theo tên"
+        data-guide="scoring.search"
         placeholder="Tìm theo tên"
         allowClear
         value={q}
@@ -50,6 +51,7 @@ export function TargetList({ categoryId, onPick }: TargetListProps) {
           renderItem={(t) => (
             <List.Item
               key={t.id}
+              data-guide="scoring.target"
               onClick={() => onPick(t)}
               style={{ cursor: 'pointer', minHeight: 48 }}
               actions={[

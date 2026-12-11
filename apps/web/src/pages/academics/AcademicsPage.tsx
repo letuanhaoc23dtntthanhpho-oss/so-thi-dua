@@ -1,10 +1,17 @@
 ﻿import { Badge, Grid, Segmented } from 'antd'
+import type { GuideTargetId } from '@sotd/shared'
 import { PageHeader } from '../../layouts/PageHeader'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useAnnouncements } from '../../api/announcements'
 import { useAuth } from '../../auth/AuthProvider'
 import { ACADEMICS_TAB_PANELS } from './panels'
-import { academicsTabsFor } from './tabs'
+import { academicsTabsFor, type AcademicsTabKey } from './tabs'
+
+const TAB_GUIDE = {
+  'thoi-khoa-bieu': 'academics.timetable-tab',
+  'ra-vao-truong': 'academics.leave-tab',
+  'thong-bao': 'academics.announcements-tab'
+} as const satisfies Record<AcademicsTabKey, GuideTargetId>
 
 export function AcademicsPage() {
   const { me } = useAuth()
@@ -18,14 +25,17 @@ export function AcademicsPage() {
   if (!me) return null
   const tabs = academicsTabsFor(me.capabilities).map((t) => ({
     key: t.key,
-    label:
-      t.key === 'thong-bao' ? (
-        <Badge count={unread} offset={[8, -2]} size="small">
-          {t.label}
-        </Badge>
-      ) : (
-        t.label
-      )
+    label: (
+      <span data-guide={TAB_GUIDE[t.key]}>
+        {t.key === 'thong-bao' ? (
+          <Badge count={unread} offset={[8, -2]} size="small">
+            {t.label}
+          </Badge>
+        ) : (
+          t.label
+        )}
+      </span>
+    )
   }))
   const first = tabs[0]
   if (!first) return <Navigate to="/" replace />

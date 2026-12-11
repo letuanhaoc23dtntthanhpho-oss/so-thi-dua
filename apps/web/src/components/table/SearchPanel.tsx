@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, Form, Grid } from 'antd'
 import { DownOutlined, UpOutlined } from '@ant-design/icons'
+import type { GuideTargetId } from '@sotd/shared'
 import type { FilterValues } from './useTableState'
 
 export interface SearchPanelProps<F extends FilterValues> {
@@ -12,6 +13,8 @@ export interface SearchPanelProps<F extends FilterValues> {
   /** Các `<Form.Item name=…>`. */
   children: ReactNode
   title?: string
+  /** Điểm neo cho trợ lý robot (`data-guide`). */
+  guide?: GuideTargetId
 }
 
 function toText(v: unknown): string | undefined {
@@ -33,7 +36,8 @@ export function SearchPanel<F extends FilterValues>({
   onSearch,
   onReset,
   children,
-  title = 'Điều kiện tìm kiếm'
+  title = 'Điều kiện tìm kiếm',
+  guide
 }: SearchPanelProps<F>) {
   const screens = Grid.useBreakpoint()
   const [form] = Form.useForm()
@@ -64,6 +68,7 @@ export function SearchPanel<F extends FilterValues>({
     <Card
       size="small"
       title={title}
+      data-guide={guide}
       extra={
         <Button
           type="text"

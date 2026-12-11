@@ -66,7 +66,7 @@ describe('service worker', () => {
   it('push không có dữ liệu dùng mặc định', async () => {
     await pushEvent(null)
     const [title, opts] = fakeSelf.registration.showNotification.mock.calls[0] ?? []
-    expect(title).toBe('Sổ Thi Đua')
+    expect(title).toBe('Quảng Ninh Edu')
     expect(opts?.data).toEqual({ url: '/' })
   })
 

@@ -43,6 +43,13 @@ if [ -n "$GOOGLE_CLIENT_ID" ]; then
   case "$GOOGLE_CLIENT_SECRET" in *"'"*|*'"'*|*'#'*|*'\'*|*' '*) die "GOOGLE_CLIENT_SECRET không được chứa khoảng trắng hoặc ký tự nháy, # hay gạch ngược";; esac
 fi
 
+echo "Trợ lý robot AI (tùy chọn, hướng dẫn: docs/DEPLOY.md 'Bật trợ lý robot AI'). Để trống = ẩn robot."
+GEMINI_API_KEY=""
+read -r -s -p "GEMINI_API_KEY (để trống nếu chưa có): " GEMINI_API_KEY; echo
+case "$GEMINI_API_KEY" in *"'"*|*'"'*|*'#'*|*'\'*|*' '*) die "GEMINI_API_KEY không được chứa khoảng trắng hoặc ký tự nháy, # hay gạch ngược";; esac
+ask ASSISTANT_AUDIENCE "Ai được dùng robot: staff (giáo viên/cán bộ đã đăng nhập) hay all (cả khách và học sinh; Gemini yêu cầu từ 18 tuổi)" staff
+case "$ASSISTANT_AUDIENCE" in staff|all) ;; *) die "ASSISTANT_AUDIENCE chỉ nhận staff hoặc all";; esac
+
 PGPASS="$(openssl rand -hex 24)"
 umask 077
 mkdir -p "$SOTD_HOME"
@@ -78,6 +85,13 @@ MAIL_FROM="PTDT nội trú THCS và THPT TP Quảng Ninh <thongbao@$DOMAIN>"
 # Đăng nhập bằng Google: để trống = ẩn nút Google (docs/DEPLOY.md)
 GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
+
+# Trợ lý robot AI (Gemini): để trống = ẩn robot (docs/DEPLOY.md)
+GEMINI_API_KEY=$GEMINI_API_KEY
+GEMINI_MODEL=gemini-flash-latest
+ASSISTANT_DAILY_LIMIT=1000
+# staff = chỉ giáo viên/cán bộ đã đăng nhập (mặc định, vì Gemini API yêu cầu từ 18 tuổi); all = cả khách và học sinh
+ASSISTANT_AUDIENCE=$ASSISTANT_AUDIENCE
 
 SEED_ADMIN_EMAIL='$ADMIN_EMAIL'
 SEED_ADMIN_PASSWORD='$ADMIN_PASS'

@@ -26,13 +26,13 @@ async function loginCookie(secure: boolean) {
 }
 
 describe('session cookie', () => {
-  it('HttpOnly, SameSite=Lax, Path=/, 30 ngày, không Secure khi tắt', async () => {
+  it('HttpOnly, SameSite=Lax, Path=/, 90 ngày, không Secure khi tắt', async () => {
     const { res } = await loginCookie(false)
     const c = String(res.headers['set-cookie'])
     expect(c).toContain('HttpOnly')
     expect(c).toContain('SameSite=Lax')
     expect(c).toContain('Path=/')
-    expect(c).toContain('Max-Age=2592000')
+    expect(c).toContain('Max-Age=7776000')
     expect(c).not.toContain('Secure')
   })
   it('có Secure khi SESSION_COOKIE_SECURE=true', async () => {

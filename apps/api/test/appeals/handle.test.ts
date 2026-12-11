@@ -220,7 +220,7 @@ describe('POST /appeals/:id/accept', () => {
           levels: [
             { levelId: lv, code: 'V1', description: 'Vi phạm', points: 1, unit: null, quantity: 0 }
           ],
-          extra: null
+          extras: []
         }
       }
     })

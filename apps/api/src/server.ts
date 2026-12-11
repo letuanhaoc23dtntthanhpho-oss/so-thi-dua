@@ -8,6 +8,8 @@ import { LocalDiskStorage } from './lib/storage'
 import { createPushSender } from './lib/push'
 import { createGoogleOAuth } from './lib/google-oauth'
 import { fakeGoogleFromEnv } from './lib/fake-google'
+import { createGeminiModel } from './lib/assistant-model'
+import { fakeAssistantFromEnv } from './lib/fake-assistant'
 import { createNotifier } from './modules/push/notifier'
 import { startJobs } from './jobs'
 import { buildApp } from './app'
@@ -22,6 +24,7 @@ async function main() {
   })
   const push = createPushSender(env)
   const google = fakeGoogleFromEnv() ?? createGoogleOAuth(env)
+  const assistant = fakeAssistantFromEnv() ?? createGeminiModel(env)
   const app = await buildApp({
     env,
     prisma,
@@ -29,11 +32,13 @@ async function main() {
     clock: systemClock,
     storage,
     push,
-    google
+    google,
+    assistant
   })
   for (const w of productionWarnings(env)) app.log.warn(w)
   for (const w of googleConfigWarnings(env)) app.log.warn(w)
   if (!google) app.log.info('Đăng nhập Google: tắt (chưa đặt GOOGLE_CLIENT_ID/SECRET)')
+  if (!assistant) app.log.info('Trợ lý robot AI: tắt (chưa đặt GEMINI_API_KEY)')
   if (!push.enabled) app.log.info('Web Push: tắt (chưa đặt VAPID_*)')
 
   const roleNames = Object.values(Role)

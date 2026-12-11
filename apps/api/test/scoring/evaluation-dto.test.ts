@@ -6,7 +6,7 @@ import { resetDb } from '../helpers/db'
 import { createAppeal, createClass, createEvaluation, makeTarget } from '../helpers/factories'
 import type { PrismaClient } from '../../src/lib/prisma'
 import { loadAuthUser } from '../../src/modules/auth/auth-user'
-import { evaluationInclude, toEvaluationRowDto } from '../../src/modules/scoring/evaluation-dto'
+import { detailsOf, evaluationInclude, toEvaluationRowDto } from '../../src/modules/scoring/evaluation-dto'
 
 let app: FastifyInstance
 let prisma: PrismaClient
@@ -44,6 +44,15 @@ async function setup() {
   return { scorer, other, principal, row, cls, viewer }
 }
 
+describe('detailsOf (JSON cũ có extra)', () => {
+  it('chuẩn hóa extra → extras', () => {
+    expect(
+      detailsOf({ details: { levels: [], extra: { points: 1, reason: 'x' } } }).extras
+    ).toEqual([{ points: 1, reason: 'x' }])
+    expect(detailsOf({ details: { levels: [], extra: null } }).extras).toEqual([])
+  })
+})
+
 describe('toEvaluationRowDto', () => {
   it('ánh xạ dòng đối tượng riêng', async () => {
     const s = await setup()
@@ -55,7 +64,7 @@ describe('toEvaluationRowDto', () => {
       maxScore: 5,
       score: 5,
       deduction: 0,
-      details: { levels: [], extra: null },
+      details: { levels: [], extras: [] },
       photoCount: 2,
       mine: true,
       canEdit: true

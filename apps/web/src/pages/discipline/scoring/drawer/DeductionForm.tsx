@@ -10,7 +10,7 @@ import {
   deductionOf,
   emptyValue,
   extraError,
-  extraOf,
+  extrasOf,
   type CriterionValue
 } from './CriterionBlock'
 import { SkipButton, type FormProps } from './common'
@@ -43,7 +43,7 @@ export function DeductionForm(props: FormProps) {
           levelId: l.id,
           quantity: valueOf(c.id).quantities[l.id] ?? 0
         })),
-        extra: extraOf(valueOf(c.id))
+        extras: extrasOf(valueOf(c.id))
       }))
     })
   }
@@ -107,13 +107,16 @@ export function DeductionForm(props: FormProps) {
           <AnimatedNumber value={total} flash />
         </Typography.Text>
       </div>
-      <PhotoPicker max={MAX_PHOTOS} value={photos} onChange={setPhotos} disabled={saving} />
+      <div data-guide="scoring.photo">
+        <PhotoPicker max={MAX_PHOTOS} value={photos} onChange={setPhotos} disabled={saving} />
+      </div>
       {needPhoto && (
         <Alert type="info" showIcon title="Có điểm trừ — cần ít nhất 1 ảnh minh chứng" />
       )}
       <Button
         type="primary"
         block
+        data-guide="scoring.save"
         loading={saving}
         disabled={list.length === 0 || needPhoto || invalid}
         onClick={() => void onSave()}

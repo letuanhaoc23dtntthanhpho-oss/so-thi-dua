@@ -49,14 +49,16 @@ export type SignupVerifyCodeInput = z.infer<typeof signupVerifyCodeSchema>
 
 /** Vé đăng ký sau khi xác minh email (mã hoặc Google). */
 export type SignupTicket = { email: string; via: 'EMAIL' | 'GOOGLE'; fullName: string | null }
-export type AuthProviders = { google: boolean }
+export type AuthProviders = { google: boolean; assistant: boolean }
 
 export const GOOGLE_INTENTS = ['signin', 'reauth_delete'] as const
 export type GoogleIntent = (typeof GOOGLE_INTENTS)[number]
 
 export const loginSchema = z.object({
   email,
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu')
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+  /** Ghi nhớ đăng nhập (phiên 90 ngày); false → cookie phiên trình duyệt, hạn 24 giờ. */
+  remember: z.boolean().default(true)
 })
 export type LoginInput = z.infer<typeof loginSchema>
 

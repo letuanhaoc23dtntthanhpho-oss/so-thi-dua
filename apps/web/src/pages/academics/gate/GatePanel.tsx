@@ -149,6 +149,7 @@ export function GatePanel() {
         type="primary"
         danger
         size="large"
+        data-guide="academics.adhoc"
         onClick={() => setAdHocOpen(true)}
         style={{
           position: 'fixed',

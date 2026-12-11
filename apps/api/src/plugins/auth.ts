@@ -4,10 +4,26 @@ import { capabilitiesOf, loadAuthUser } from '../modules/auth/auth-user'
 import type { User } from '../generated/prisma/client.js'
 import { HttpError } from '../lib/http-error'
 import type { PrismaClient } from '../lib/prisma'
-import type { SessionService } from '../modules/auth/session.service'
+import { SESSION_TTL_MS, type SessionService } from '../modules/auth/session.service'
 import type { FastifyInstance } from 'fastify'
 
 export const SESSION_COOKIE = 'sid'
+
+/** Đặt cookie phiên: chỉ phiên ghi nhớ mới có maxAge (90 ngày); còn lại là cookie phiên trình duyệt. */
+export function setSessionCookie(
+  reply: { setCookie: (name: string, value: string, options: object) => unknown },
+  token: string,
+  persistent: boolean,
+  secure: boolean
+): void {
+  reply.setCookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/',
+    ...(persistent ? { maxAge: SESSION_TTL_MS / 1000 } : {})
+  })
+}
 
 export type AuthUser = Pick<
   User,
@@ -57,18 +73,19 @@ declare module 'fastify' {
 
 export function authPlugin(
   app: FastifyInstance,
-  deps: { prisma: PrismaClient; sessions: SessionService }
+  deps: { prisma: PrismaClient; sessions: SessionService; cookieSecure: boolean }
 ): void {
   app.decorateRequest('user', null)
   app.decorateRequest('sessionToken', null)
 
-  app.addHook('onRequest', async (request) => {
+  app.addHook('onRequest', async (request, reply) => {
     const token = request.cookies?.[SESSION_COOKIE]
     if (!token) return
-    const userId = await deps.sessions.resolveUserId(token)
-    if (!userId) return
-    const u = await loadAuthUser(deps.prisma, userId)
+    const session = await deps.sessions.resolve(token)
+    if (!session) return
+    const u = await loadAuthUser(deps.prisma, session.userId)
     if (!u) return
+    if (session.renewed) setSessionCookie(reply, token, session.persistent, deps.cookieSecure)
     request.sessionToken = token
     request.user = u
   })

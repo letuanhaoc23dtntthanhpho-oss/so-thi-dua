@@ -7,6 +7,7 @@ import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { ACCOUNT_HOME, DISCIPLINE_ROOT, homePathFor, navFor, navLeaves } from './layouts/nav-items'
 import { PRIVACY_PATH } from '@sotd/shared'
+import { AssistantRoot } from './assistant/AssistantRoot'
 
 /** `/` → mục đầu tiên trong menu của người dùng. */
 function HomeRedirect() {
@@ -179,6 +180,9 @@ export const appRoutes: RouteObject[] = [
   }
 ]
 
+/** Mọi route nằm dưới route gốc `AssistantRoot` (robot trợ lý + khung chat + tour có mặt ở mọi trang). */
 export function createAppRouter() {
-  return createBrowserRouter(appRoutes)
+  return createBrowserRouter([
+    { element: <AssistantRoot />, errorElement: <RouteError />, children: appRoutes }
+  ])
 }

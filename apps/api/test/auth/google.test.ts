@@ -53,10 +53,11 @@ describe('Google OAuth (code flow + PKCE)', () => {
 
   describe('providers + start', () => {
     it('providers phản ánh google bật/tắt (không cần X-App)', async () => {
-      expect((await get(`${P}/providers`)).json()).toEqual({ google: true })
+      expect((await get(`${P}/providers`)).json()).toEqual({ google: true, assistant: false })
       const off = await createTestApp({ google: null })
       expect((await off.app.inject({ method: 'GET', url: `${P}/providers` })).json()).toEqual({
-        google: false
+        google: false,
+        assistant: false
       })
       const s = await off.app.inject({ method: 'GET', url: `${P}/google/start` })
       expect(s.statusCode).toBe(404)

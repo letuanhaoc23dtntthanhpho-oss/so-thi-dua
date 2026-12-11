@@ -57,12 +57,14 @@ export function ApprovalsTab() {
       key: 'approve',
       label: 'Duyệt',
       icon: <CheckOutlined />,
+      guide: 'manage.approve',
       onClick: (u) => approve.mutate(u.id, { onError })
     },
     {
       key: 'reject',
       label: 'Từ chối',
       icon: <CloseOutlined />,
+      guide: 'manage.reject',
       danger: true,
       confirm: 'Từ chối tài khoản này?',
       hidden: (u) => u.status === 'REJECTED',

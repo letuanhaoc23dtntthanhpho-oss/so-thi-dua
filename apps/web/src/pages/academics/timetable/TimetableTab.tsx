@@ -129,7 +129,9 @@ export function TimetableTab() {
             placeholder="Chọn lớp"
           />
           {canEdit && screens.md && !editing && data && (
-            <Button onClick={() => setEditing(true)}>Sửa lịch</Button>
+            <Button onClick={() => setEditing(true)} data-guide="academics.edit-timetable">
+              Sửa lịch
+            </Button>
           )}
         </Space>
       )}

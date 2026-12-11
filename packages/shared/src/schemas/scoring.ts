@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { EvaluationRowDto } from '../dto'
-import { isQuarter } from '../deduction'
+import { EXTRAS_MAX, isQuarter } from '../deduction'
 import { isWeekStart } from '../time'
 import { dateRangeShape, refineDateRange, withPage } from '../table'
 
@@ -54,11 +54,24 @@ export const extraSchema = z.object({
 })
 export type ExtraInput = z.infer<typeof extraSchema>
 
-export const scoreItemSchema = z.object({
-  criterionId: uuid,
-  levels: z.array(levelQuantitySchema).max(30),
-  extra: extraSchema.nullable().optional()
-})
+/** Đổi `extra` cũ (object | null) thành `extras` — PWA/client cũ còn gửi dạng cũ trong giai đoạn chuyển tiếp. */
+function legacyExtra(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || !('extra' in v)) return v
+  const { extra, ...rest } = v as { extra: unknown } & Record<string, unknown>
+  if ('extras' in rest && rest.extras !== undefined) return rest
+  return extra === undefined ? rest : { ...rest, extras: extra === null ? [] : [extra] }
+}
+
+const extrasSchema = z.array(extraSchema).max(EXTRAS_MAX)
+
+export const scoreItemSchema = z.preprocess(
+  legacyExtra,
+  z.object({
+    criterionId: uuid,
+    levels: z.array(levelQuantitySchema).max(30),
+    extras: extrasSchema.default([])
+  })
+)
 export type ScoreItemInput = z.infer<typeof scoreItemSchema>
 
 const common = { batchId: uuid, categoryId: uuid, targetId: uuid }
@@ -111,16 +124,33 @@ export type EvaluationHistoryRowDto = EvaluationRowDto & { openAppeal: boolean }
 export type HistoryQuery = z.infer<typeof historyQuerySchema>
 export type HistoryExportQuery = z.infer<typeof historyExportQuerySchema>
 
-export const evaluationPatchSchema = z
-  .object({
-    levels: z.array(levelQuantitySchema).max(30).optional(),
-    extra: extraSchema.nullable().optional(),
-    note: note.nullable().optional(),
-    image: base64ImageSchema.optional()
-  })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), {
-    message: 'Không có gì để cập nhật'
-  })
+/**
+ * PATCH từ client cũ gửi `extra` (đơn). Không đổi thành `extras` (sẽ ghi đè cả danh sách) mà giữ làm dấu
+ * `legacyExtra`: máy chủ chỉ thay phần tử đầu. `extra: null` = "không đổi" (bản cũ luôn gửi kèm dù chỉ sửa
+ * ghi chú/mức). Client cũ không xóa được phát sinh. Nếu có `extras` (client mới) thì bỏ qua `extra`.
+ */
+function legacyPatchExtra(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || !('extra' in v)) return v
+  const { extra, ...rest } = v as { extra: unknown } & Record<string, unknown>
+  if (extra === null || extra === undefined || rest.extras !== undefined) return rest
+  return { ...rest, legacyExtra: extra }
+}
+
+export const evaluationPatchSchema = z.preprocess(
+  legacyPatchExtra,
+  z
+    .object({
+      levels: z.array(levelQuantitySchema).max(30).optional(),
+      extras: extrasSchema.optional(),
+      /** Dấu tương thích từ client cũ (xem legacyPatchExtra); không dùng từ client mới. */
+      legacyExtra: extraSchema.optional(),
+      note: note.nullable().optional(),
+      image: base64ImageSchema.optional()
+    })
+    .refine((v) => Object.values(v).some((x) => x !== undefined), {
+      message: 'Không có gì để cập nhật'
+    })
+)
 export type EvaluationPatchInput = z.infer<typeof evaluationPatchSchema>
 
 export const undoSchema = z.object({ evaluationIds: z.array(uuid).min(1).max(100) })

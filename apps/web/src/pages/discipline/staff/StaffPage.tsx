@@ -13,9 +13,19 @@ export function StaffPage() {
   const c = me.capabilities
   if (!c.manageRedFlags) return <Navigate to="/" replace />
   const tabs = [
-    { key: 'co-do', label: 'Cờ đỏ', children: <RedFlagsTab /> },
+    {
+      key: 'co-do',
+      label: <span data-guide="staff.redflag-tab">Cờ đỏ</span>,
+      children: <RedFlagsTab />
+    },
     ...(c.manageDisciplineTeachers
-      ? [{ key: 'gv-ne-nep', label: 'GV phụ trách nề nếp', children: <DisciplineTeachersTab /> }]
+      ? [
+          {
+            key: 'gv-ne-nep',
+            label: <span data-guide="staff.teacher-tab">GV phụ trách nề nếp</span>,
+            children: <DisciplineTeachersTab />
+          }
+        ]
       : [])
   ]
   const current = tabs.find((t) => t.key === tab)

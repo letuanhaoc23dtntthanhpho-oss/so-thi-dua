@@ -1,4 +1,5 @@
 import type { MailMessage, Mailer } from '../../src/lib/mailer'
+import type { AssistantModel } from '../../src/lib/assistant-model'
 import type { GoogleIdentity, GoogleOAuth } from '../../src/lib/google-oauth'
 
 export class FakeMailer implements Mailer {
@@ -50,5 +51,24 @@ export class FakeGoogle implements GoogleOAuth {
     if (p.nonce !== this.lastNonce) throw new Error('nonce mismatch')
     if (this.next instanceof Error) throw this.next
     return this.next
+  }
+}
+
+export type FakeAssistantInput = Parameters<AssistantModel['generate']>[0]
+
+/** Mô hình trợ lý giả: trả `next` (hoặc ném nếu là Error); ghi lại mọi lời gọi. */
+export class FakeAssistant implements AssistantModel {
+  calls: FakeAssistantInput[] = []
+  next: unknown | Error | ((input: FakeAssistantInput) => unknown) = {
+    kind: 'chat',
+    answer: 'Xin chào! Mình là trợ lý của Quảng Ninh Edu.',
+    steps: []
+  }
+
+  async generate(input: FakeAssistantInput): Promise<unknown> {
+    this.calls.push(input)
+    const n = this.next
+    if (n instanceof Error) throw n
+    return typeof n === 'function' ? (n as (i: FakeAssistantInput) => unknown)(input) : n
   }
 }

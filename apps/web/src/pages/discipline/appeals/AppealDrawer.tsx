@@ -201,6 +201,7 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
           <div>
             <ScoreInput
               aria-label="Điểm mới"
+              data-guide="appeals.new-score"
               addonBefore="Điểm mới"
               step={0.25}
               min={0}
@@ -224,10 +225,20 @@ function Body({ detail, onClose }: { detail: AppealDetailDto; onClose: () => voi
             {noteError && <div style={{ color: '#cf1322', marginTop: 4 }}>{noteError}</div>}
           </div>
           <Space>
-            <Button type="primary" loading={accept.isPending} onClick={onAccept}>
+            <Button
+              type="primary"
+              data-guide="appeals.accept"
+              loading={accept.isPending}
+              onClick={onAccept}
+            >
               Chấp nhận
             </Button>
-            <Button danger loading={reject.isPending} onClick={onReject}>
+            <Button
+              danger
+              data-guide="appeals.reject"
+              loading={reject.isPending}
+              onClick={onReject}
+            >
               Từ chối
             </Button>
           </Space>

@@ -36,14 +36,14 @@ function ContentDetailView() {
       ? [
           {
             key: 'targets',
-            label: 'Đối tượng',
+            label: <span data-guide="content.targets-tab">Đối tượng</span>,
             children: active === 'targets' ? <TargetsTab categoryId={category.id} /> : null
           }
         ]
       : []),
     {
       key: 'criteria',
-      label: 'Tiêu chí',
+      label: <span data-guide="content.criteria-tab">Tiêu chí</span>,
       children: active === 'criteria' ? <CriteriaTab categoryId={category.id} /> : null
     }
   ]

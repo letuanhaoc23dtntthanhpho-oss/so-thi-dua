@@ -140,7 +140,7 @@ describe('POST /scoring/batches — SCORE', () => {
           {
             criterionId: a.id,
             levels: [{ levelId: v3.id, quantity: 1 }],
-            extra: { points: 8, reason: 'Hư hỏng nặng' }
+            extras: [{ points: 8, reason: 'Hư hỏng nặng' }]
           },
           { criterionId: b.id, levels: [] }
         ],
@@ -151,13 +151,20 @@ describe('POST /scoring/batches — SCORE', () => {
     expect(res.json().evaluations[0]).toMatchObject({ score: 0, deduction: 10 })
   })
 
-  it('phát sinh cộng vào tổng trừ', async () => {
+  it('phát sinh (nhiều dòng) cộng vào tổng trừ', async () => {
     const { score, a, b, api } = await setup()
     const res = await api.post(
       '/scoring/batches',
       score(
         [
-          { criterionId: a.id, levels: [], extra: { points: 1.5, reason: 'Vỡ kính' } },
+          {
+            criterionId: a.id,
+            levels: [],
+            extras: [
+              { points: 1.5, reason: 'Vỡ kính' },
+              { points: 0.5, reason: 'Bẩn tường' }
+            ]
+          },
           { criterionId: b.id, levels: [] }
         ],
         { images: [jpegBase64()] }
@@ -165,8 +172,11 @@ describe('POST /scoring/batches — SCORE', () => {
     )
     expect(res.statusCode).toBe(201)
     const r0 = res.json().evaluations[0]
-    expect(r0).toMatchObject({ score: 8.5, deduction: 1.5 })
-    expect(r0.details.extra).toEqual({ points: 1.5, reason: 'Vỡ kính' })
+    expect(r0).toMatchObject({ score: 8, deduction: 2 })
+    expect(r0.details.extras).toEqual([
+      { points: 1.5, reason: 'Vỡ kính' },
+      { points: 0.5, reason: 'Bẩn tường' }
+    ])
   })
 
   it('có trừ mà 0 ảnh ⇒ 400, không ghi gì', async () => {
@@ -236,7 +246,7 @@ describe('POST /scoring/batches — SCORE', () => {
     expect(res.statusCode).toBe(400)
     res = await api.post(
       '/scoring/batches',
-      score([{ criterionId: a.id, levels: [], extra: { points: 1, reason: ' ' } }, none[1]!], {
+      score([{ criterionId: a.id, levels: [], extras: [{ points: 1, reason: ' ' }] }, none[1]!], {
         images: [jpegBase64()]
       })
     )

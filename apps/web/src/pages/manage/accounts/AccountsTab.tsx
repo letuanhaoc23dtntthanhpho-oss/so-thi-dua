@@ -122,6 +122,7 @@ export function AccountsTab() {
       key: 'edit',
       label: 'Sửa',
       icon: <EditOutlined />,
+      guide: 'manage.edit-role',
       hidden: live,
       disabled: adminOnly,
       onClick: setRoleTarget
@@ -130,6 +131,7 @@ export function AccountsTab() {
       key: 'lock',
       label: 'Khóa',
       icon: <LockOutlined />,
+      guide: 'manage.lock',
       danger: true,
       confirm:
         'Khóa tài khoản này? Người này sẽ bị đăng xuất và không đăng nhập được cho tới khi mở khóa.',
@@ -149,6 +151,7 @@ export function AccountsTab() {
       key: 'reset',
       label: 'Đặt lại mật khẩu',
       icon: <KeyOutlined />,
+      guide: 'manage.reset-password',
       hidden: (u) => live(u) || adminOnly(u) || (u.googleLinked && !u.hasPassword),
       onClick: setResetTarget
     },

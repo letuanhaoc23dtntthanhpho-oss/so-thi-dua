@@ -50,6 +50,7 @@ export function GateCard({ leave, action, busy, onAction }: GateCardProps) {
             block
             size="large"
             type="primary"
+            data-guide="academics.gate-action"
             loading={busy}
             disabled={notYet}
             onClick={onAction}

@@ -21,7 +21,14 @@ export function ManagePage() {
         tabs={{
           activeKey: current.key,
           onChange: (key) => void navigate(`/quan-ly/${key}`),
-          items: tabs.map((t) => ({ key: t.key, label: t.label }))
+          items: tabs.map((t) => ({
+            key: t.key,
+            label: (
+              <span data-guide={t.key === 'duyet' ? 'manage.approvals-tab' : 'manage.accounts-tab'}>
+                {t.label}
+              </span>
+            )
+          }))
         }}
       />
       <Panel />

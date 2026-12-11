@@ -97,6 +97,7 @@ export function RankingTab() {
         <Form.Item name="tuan" label="Tuần">
           <Select
             aria-label="Tuần"
+            data-guide="summary.week"
             loading={weeksQ.isLoading}
             options={(weeks?.weeks ?? []).map((w) => ({
               value: w.weekStart,
@@ -116,6 +117,7 @@ export function RankingTab() {
         />
       )}
       <ResultPanel
+        exportGuide="summary.export"
         exportHref={week ? exportUrl('/reports/weekly/export', { weekStart: week }) : undefined}
       >
         {q.error ? (

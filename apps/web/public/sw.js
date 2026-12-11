@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {}
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Sổ Thi Đua', {
+    self.registration.showNotification(data.title || 'Quảng Ninh Edu', {
       body: data.body || '',
       tag: data.tag,
       icon: '/icons/icon-192.png',

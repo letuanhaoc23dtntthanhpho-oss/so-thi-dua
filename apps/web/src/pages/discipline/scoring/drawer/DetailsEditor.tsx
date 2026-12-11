@@ -4,7 +4,7 @@ import { formatScore, levelPointsText } from '../../content/CriteriaSheet'
 import {
   CriterionBlock,
   extraError,
-  extraOf,
+  extrasOf,
   type BlockCriterion,
   type CriterionValue
 } from './CriterionBlock'
@@ -60,24 +60,24 @@ export const detailsValidator = (_: unknown, v: CriterionValue | undefined) => {
   return e ? Promise.reject(new Error(e)) : Promise.resolve()
 }
 
-/** `levels` + `extra` gửi cho PATCH /evaluations/:id. */
+/** `levels` + `extras` gửi cho PATCH /evaluations/:id. */
 export function patchOf(
   row: EditableRow,
   v: CriterionValue
-): Pick<EvaluationPatchInput, 'levels' | 'extra'> {
+): Pick<EvaluationPatchInput, 'levels' | 'extras'> {
   return {
     levels: row.details.levels.map((l) => ({
       levelId: l.levelId,
       quantity: v.quantities[l.levelId] ?? 0
     })),
-    extra: extraOf(v)
+    extras: extrasOf(v)
   }
 }
 
 /** Chi tiết chỉ đọc: các mức đã trừ × số lượng + phát sinh. */
 export function DetailsView({ details }: { details: EvaluationDetails }) {
   const used = details.levels.filter((l) => l.quantity > 0)
-  if (used.length === 0 && !details.extra && !details.adjustment) {
+  if (used.length === 0 && details.extras.length === 0 && !details.adjustment) {
     return <Typography.Text type="secondary">Không vi phạm</Typography.Text>
   }
   return (
@@ -94,12 +94,12 @@ export function DetailsView({ details }: { details: EvaluationDetails }) {
           )}
         </div>
       ))}
-      {details.extra && (
-        <div>
+      {details.extras.map((e, i) => (
+        <div key={i}>
           <Tag>Phát sinh</Tag>
-          {formatScore(details.extra.points)} điểm — {details.extra.reason}
+          {e.reason} (−{formatScore(e.points)})
         </div>
-      )}
+      ))}
       {details.adjustment && (
         <div>
           Điều chỉnh theo đề nghị xem lại: điểm mới {formatScore(details.adjustment.newScore)}

@@ -1,4 +1,5 @@
 import {
+  APP_NAME,
   TEACHER_ROLES,
   type ClassDeleteImpactDto,
   type ClassDto,
@@ -315,9 +316,9 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
       })
       await notifyStudents(
         recipients,
-        `Lớp ${name} đã bị xóa khỏi Sổ Thi Đua`,
+        `Lớp ${name} đã bị xóa khỏi ${APP_NAME}`,
         (fullName) =>
-          `Chào ${fullName},\n\nLớp ${name} đã bị xóa khỏi Sổ Thi Đua nên bạn tạm thời không đăng nhập được. ` +
+          `Chào ${fullName},\n\nLớp ${name} đã bị xóa khỏi ${APP_NAME} nên bạn tạm thời không đăng nhập được. ` +
           `Vui lòng liên hệ quản trị để mở lại lớp.\n`
       )
     },
@@ -345,7 +346,7 @@ export function createClassService(deps: ClassServiceDeps): ClassService {
         recipients,
         `Lớp ${c.name} đã được mở lại`,
         (fullName) =>
-          `Chào ${fullName},\n\nLớp ${c.name} đã được mở lại trên Sổ Thi Đua. Bạn có thể đăng nhập lại bình thường.\n`
+          `Chào ${fullName},\n\nLớp ${c.name} đã được mở lại trên ${APP_NAME}. Bạn có thể đăng nhập lại bình thường.\n`
       )
       return toDto(await load(id))
     }

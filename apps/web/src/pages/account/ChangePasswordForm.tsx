@@ -36,7 +36,7 @@ export function ChangePasswordForm() {
           name="currentPassword"
           rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại' }]}
         >
-          <Input.Password autoComplete="current-password" />
+          <Input.Password autoComplete="current-password" data-guide="account.password" />
         </Form.Item>
         <Form.Item
           label="Mật khẩu mới"

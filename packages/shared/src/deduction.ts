@@ -8,14 +8,42 @@ export type LevelSnapshot = {
   unit: string | null
   quantity: number
 }
+export type ExtraItem = { points: number; reason: string }
+/** Tối đa số dòng lỗi phát sinh mỗi tiêu chí. */
+export const EXTRAS_MAX = 10
+
 export type EvaluationDetails = {
   levels: LevelSnapshot[]
-  extra: { points: number; reason: string } | null
+  extras: ExtraItem[]
+  /** @deprecated Chỉ để bundle web cũ còn hiển thị trong giai đoạn chuyển tiếp (= extras[0] ?? null); không lưu DB. */
+  extra?: ExtraItem | null
   /** Dấu vết điều chỉnh qua đề nghị xem lại: điểm đặt tay, không tính từ mức trừ. */
   adjustment?: { newScore: number; appealId: string }
 }
 
-export const EMPTY_DETAILS: EvaluationDetails = { levels: [], extra: null }
+export const EMPTY_DETAILS: EvaluationDetails = { levels: [], extras: [] }
+
+/**
+ * Chuẩn hóa JSON chi tiết đọc từ DB/client cũ: dạng cũ `extra` (object | null) → `extras`.
+ * Không ném lỗi với dữ liệu lạ.
+ */
+export function normalizeDetails(raw: unknown): EvaluationDetails {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as {
+    levels?: unknown
+    extras?: unknown
+    extra?: unknown
+    adjustment?: EvaluationDetails['adjustment']
+  }
+  let extras: ExtraItem[] = []
+  if (Array.isArray(r.extras)) extras = r.extras as ExtraItem[]
+  else if (r.extra && typeof r.extra === 'object') extras = [r.extra as ExtraItem]
+  const out: EvaluationDetails = {
+    levels: Array.isArray(r.levels) ? (r.levels as LevelSnapshot[]) : [],
+    extras
+  }
+  if (r.adjustment) out.adjustment = r.adjustment
+  return out
+}
 
 /** Hữu hạn và là bội số của 0,25. */
 export function isQuarter(n: number): boolean {
@@ -36,7 +64,7 @@ export function isValidLevelPoints(n: number): boolean {
 export function rawDeduction(d: EvaluationDetails): number {
   let sum = 0
   for (const l of d.levels) sum += l.points * l.quantity
-  if (d.extra) sum += d.extra.points
+  for (const e of d.extras) sum += e.points
   return sum
 }
 

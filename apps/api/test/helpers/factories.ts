@@ -175,7 +175,7 @@ export async function createEvaluation(
       maxScore,
       score,
       deduction: maxScore - score,
-      details: i.details ?? { levels: [], extra: null },
+      details: i.details ?? { levels: [], extras: [] },
       note: i.note ?? null,
       photoKeys: i.photoKeys ?? [],
       scorerId: i.scorerId ?? null,

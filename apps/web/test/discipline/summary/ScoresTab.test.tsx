@@ -20,7 +20,7 @@ const row: ScoreRowDto = {
     levels: [
       { levelId: 'l1', code: 'V1', description: 'Rác', points: 1, unit: 'lỗi', quantity: 1 }
     ],
-    extra: null
+    extras: []
   },
   source: 'MANUAL',
   criterionId: 'k1',
@@ -193,7 +193,7 @@ it('GV nề nếp: Sửa gửi PATCH', async () => {
   await waitFor(() =>
     expect(patch).toEqual({
       levels: [{ levelId: 'l1', quantity: 0 }],
-      extra: null,
+      extras: [],
       note: 'Hơi bẩn'
     })
   )

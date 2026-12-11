@@ -164,6 +164,7 @@ export function AnnouncementsTab() {
             : undefined
         }
         addLabel="Tạo thông báo"
+        addGuide="academics.add-announcement"
         exportHref={canManage ? exportUrl('/announcements/export', table.filterParams) : undefined}
         extra={
           unread > 0 ? (

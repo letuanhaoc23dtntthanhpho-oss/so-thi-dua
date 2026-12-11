@@ -27,10 +27,10 @@ import type { Env } from '../../config/env'
 import type { Clock } from '../../lib/clock'
 import { HttpError } from '../../lib/http-error'
 import { createWindowLimiter } from '../../lib/window-limiter'
-import { requireAuth, SESSION_COOKIE } from '../../plugins/auth'
+import { assistantAllowed, type AssistantAudience } from '../assistant/audience'
+import { requireAuth, SESSION_COOKIE, setSessionCookie } from '../../plugins/auth'
 import type { AuthService } from './auth.service'
 import { toMe } from './me'
-import { SESSION_TTL_MS } from './session.service'
 import {
   SIGNUP_COOKIE,
   SIGNUP_COOKIE_PATH,
@@ -38,6 +38,21 @@ import {
   signupTicketMissing,
   type SignupService
 } from './signup.service'
+
+/** `GET /auth/providers` (công khai): tính năng nào của máy chủ đang bật, để web ẩn/hiện nút. */
+export function providersRoutes(deps: {
+  google: boolean
+  assistant: boolean
+  assistantAudience: AssistantAudience
+}): FastifyPluginAsync {
+  return async (app) => {
+    // `assistant` phụ thuộc người xem (D-123): robot chỉ hiện khi người này được phép dùng.
+    app.get('/auth/providers', async (request) => ({
+      google: deps.google,
+      assistant: deps.assistant && assistantAllowed(deps.assistantAudience, request.user)
+    }))
+  }
+}
 
 export function authRoutes(deps: {
   env: Env
@@ -76,15 +91,9 @@ export function authRoutes(deps: {
     const app = instance.withTypeProvider<ZodTypeProvider>()
     const setSession = (
       reply: { setCookie: (n: string, v: string, o: object) => unknown },
-      token: string
-    ) =>
-      reply.setCookie(SESSION_COOKIE, token, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: env.SESSION_COOKIE_SECURE,
-        path: '/',
-        maxAge: SESSION_TTL_MS / 1000
-      })
+      token: string,
+      persistent = true
+    ) => setSessionCookie(reply, token, persistent, env.SESSION_COOKIE_SECURE)
 
     app.post(
       '/auth/signup/send-code',
@@ -169,13 +178,17 @@ export function authRoutes(deps: {
       async (request, reply) => {
         let result: { userId: string; token: string }
         try {
-          result = await auth.login(request.body.email, request.body.password)
+          result = await auth.login(
+            request.body.email,
+            request.body.password,
+            request.body.remember
+          )
         } catch (err) {
           limiter.add(loginIpKey(request), loginIpLimit())
           throw err
         }
         const { userId, token } = result
-        setSession(reply, token)
+        setSession(reply, token, request.body.remember)
         return me(userId)
       }
     )

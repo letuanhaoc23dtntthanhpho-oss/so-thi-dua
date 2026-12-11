@@ -84,20 +84,25 @@ export function UserMenu() {
       </div>
       <Divider style={{ margin: '4px 0 8px' }} />
       <StaggerRows deps={[]}>
-        <Link to="/tai-khoan/thong-tin" onClick={close} style={rowStyle}>
+        <Link to="/tai-khoan/thong-tin" onClick={close} style={rowStyle} data-guide="user.profile">
           <RowIcon>
             <IdcardOutlined />
           </RowIcon>
           <span>Xem thông tin cá nhân</span>
         </Link>
-        <Link to="/tai-khoan/chinh-sua" onClick={close} style={rowStyle}>
+        <Link to="/tai-khoan/chinh-sua" onClick={close} style={rowStyle} data-guide="user.edit">
           <RowIcon>
             <EditOutlined />
           </RowIcon>
           <span>Thay đổi thông tin cá nhân</span>
         </Link>
         {user.hasPassword && (
-          <Link to="/tai-khoan/doi-mat-khau" onClick={close} style={rowStyle}>
+          <Link
+            to="/tai-khoan/doi-mat-khau"
+            onClick={close}
+            style={rowStyle}
+            data-guide="user.password"
+          >
             <RowIcon>
               <KeyOutlined />
             </RowIcon>
@@ -106,6 +111,7 @@ export function UserMenu() {
         )}
         <button
           type="button"
+          data-guide="user.delete"
           style={{ ...rowStyle, color: '#cf1322' }}
           onClick={() => {
             close()
@@ -119,6 +125,7 @@ export function UserMenu() {
         </button>
         <button
           type="button"
+          data-guide="user.logout"
           style={rowStyle}
           onClick={() => {
             close()
@@ -143,6 +150,7 @@ export function UserMenu() {
     <button
       type="button"
       aria-label="Tài khoản"
+      data-guide="user.avatar"
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={mobile ? () => setOpen(true) : undefined}

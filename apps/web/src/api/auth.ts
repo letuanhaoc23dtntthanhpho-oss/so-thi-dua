@@ -134,9 +134,11 @@ export function useDiscardSignupTicket() {
   })
 }
 
+/** `assistant` phụ thuộc người xem (ASSISTANT_AUDIENCE) nên khóa truy vấn gồm id người dùng: đăng nhập/đăng xuất tự tải lại. */
 export function useAuthProviders() {
+  const userId = useMe().data?.user.id ?? 'guest'
   return useQuery({
-    queryKey: ['auth-providers'],
+    queryKey: ['auth-providers', userId],
     queryFn: () => apiFetch<AuthProviders>('/auth/providers'),
     staleTime: 5 * 60_000
   })

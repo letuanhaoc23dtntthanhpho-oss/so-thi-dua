@@ -33,7 +33,7 @@ const row: EvaluationRowDto = {
         quantity: 3
       }
     ],
-    extra: null
+    extras: []
   },
   source: 'MANUAL',
   criterionId: 'c1',
@@ -47,6 +47,8 @@ const row: EvaluationRowDto = {
   scorerName: 'Cô Hoa',
   mine: true,
   canEdit: true,
+  canDelete: false,
+  adjustedByAppeal: false,
   photoCount: 1,
   createdAt: '2026-12-08T13:15:00Z',
   updatedAt: '2026-12-08T13:15:00Z'
@@ -60,7 +62,7 @@ const reminder: EvaluationRowDto = {
   criterionName: 'Nhắc nhở',
   score: 0,
   deduction: 0,
-  details: { levels: [], extra: null },
+  details: { levels: [], extras: [] },
   mine: false,
   note: 'Chưa đổ rác'
 } as EvaluationRowDto
@@ -164,7 +166,7 @@ it('màn hẹp hiện dạng thẻ', async () => {
   expect((await screen.findAllByText('P101')).length).toBeGreaterThan(0)
   expect(document.querySelector('table')).toBeNull()
 })
-it('mở chi tiết, sửa số lượng mức chỉ gửi levels + extra', async () => {
+it('mở chi tiết, sửa số lượng mức chỉ gửi levels + extras', async () => {
   mockHistory()
   mockDetail()
   const bodies: unknown[] = []
@@ -181,7 +183,7 @@ it('mở chi tiết, sửa số lượng mức chỉ gửi levels + extra', asyn
   await user.click(await screen.findByRole('checkbox', { name: /\(V1\)/ }))
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
   await waitFor(() =>
-    expect(bodies).toEqual([{ levels: [{ levelId: 'l1', quantity: 0 }], extra: null }])
+    expect(bodies).toEqual([{ levels: [{ levelId: 'l1', quantity: 0 }], extras: [] }])
   )
 })
 
@@ -192,7 +194,8 @@ it('phát sinh thiếu lý do bị chặn, không PATCH', async () => {
   server.use(http.patch('*/api/v1/evaluations/e1', () => (patched++, HttpResponse.json(row))))
   const { user } = renderWithProviders(<HistoryTab />, { me: teacher })
   await user.click((await screen.findAllByRole('button', { name: 'Xem' }))[0]!)
-  await user.type(await screen.findByLabelText('Điểm phát sinh Vệ sinh'), '1')
+  await user.click(await screen.findByRole('button', { name: /Thêm lỗi phát sinh/ }))
+  await user.type(await screen.findByLabelText('Điểm phát sinh Vệ sinh 1'), '1')
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
   expect(await screen.findByText('Vui lòng nhập lý do phát sinh')).toBeInTheDocument()
   expect(patched).toBe(0)

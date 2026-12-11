@@ -128,7 +128,9 @@ it('?loi=google_linked_other hiện Alert đúng câu; mã lạ bị bỏ qua', 
 it('UA Zalo: bấm nút Google mở hướng dẫn, không đổi location', async () => {
   setViewport(1440)
   server.use(providersHandler(true))
-  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 13) Zalo/1.0')
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'Mozilla/5.0 (Linux; Android 13) Zalo/1.0'
+  )
   const { user, router } = renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
   await user.click(await screen.findByRole('link', { name: 'Tiếp tục với Google' }))
   expect(await screen.findByText('Mở bằng trình duyệt để đăng nhập Google')).toBeInTheDocument()
@@ -141,4 +143,35 @@ it('nút Google nằm dưới nút Đăng nhập', async () => {
   const google = await screen.findByRole('link', { name: /Tiếp tục với Google/ })
   const submit = screen.getByRole('button', { name: 'Đăng nhập' })
   expect(submit.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+async function loginBody(uncheck: boolean) {
+  setViewport(1440)
+  let body: unknown = null
+  server.use(
+    http.post('*/api/v1/auth/login', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json(
+        { error: { code: 'invalid_credentials', message: 'x' } },
+        { status: 401 }
+      )
+    })
+  )
+  const { user } = renderWithProviders(<LoginPage />, { route: '/dang-nhap' })
+  const box = screen.getByRole('checkbox', { name: 'Ghi nhớ đăng nhập' })
+  expect(box).toBeChecked()
+  if (uncheck) await user.click(box)
+  await user.type(screen.getByLabelText('Email'), 'an@truong.vn')
+  await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123')
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+  await waitFor(() => expect(body).not.toBeNull())
+  return body as { remember: boolean }
+}
+
+it('Ghi nhớ đăng nhập: mặc định tích, gửi remember: true', async () => {
+  expect((await loginBody(false)).remember).toBe(true)
+})
+
+it('bỏ tích Ghi nhớ đăng nhập gửi remember: false', async () => {
+  expect((await loginBody(true)).remember).toBe(false)
 })

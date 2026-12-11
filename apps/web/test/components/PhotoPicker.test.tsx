@@ -41,14 +41,37 @@ it('nút xóa ảnh 1 => onChange([])', async () => {
   expect(onChange).toHaveBeenCalledWith([])
 })
 
-it('capture=environment chỉ ở màn hẹp', () => {
+it('màn hẹp: 2 nút Chụp ảnh (capture) và Chọn ảnh từ máy (không capture)', () => {
   setViewport(390)
-  const { unmount } = renderWithProviders(
-    <PhotoPicker max={4} value={[]} onChange={() => undefined} />
-  )
-  expect(screen.getByLabelText('Chọn ảnh')).toHaveAttribute('capture', 'environment')
-  unmount()
+  renderWithProviders(<PhotoPicker max={4} value={[]} onChange={() => undefined} />)
+  expect(screen.getByRole('button', { name: /Chụp ảnh/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Chọn ảnh từ máy/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Chọn ảnh$/ })).toBeNull()
+  expect(screen.getByLabelText('Chụp ảnh bằng camera')).toHaveAttribute('capture', 'environment')
+  expect(screen.getByLabelText('Chọn ảnh')).not.toHaveAttribute('capture')
+})
+
+it('màn rộng: 1 nút Chọn ảnh, không có input capture', () => {
   setViewport(1440)
   renderWithProviders(<PhotoPicker max={4} value={[]} onChange={() => undefined} />)
+  expect(screen.getByRole('button', { name: /Chọn ảnh/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Chụp ảnh/ })).toBeNull()
+  expect(screen.queryByLabelText('Chụp ảnh bằng camera')).toBeNull()
   expect(screen.getByLabelText('Chọn ảnh')).not.toHaveAttribute('capture')
+})
+
+it('nút Chụp ảnh bấm vào input capture; Chọn ảnh từ máy bấm vào input thư viện', async () => {
+  setViewport(390)
+  const { user } = renderWithProviders(
+    <PhotoPicker max={4} value={[]} onChange={() => undefined} />
+  )
+  const cam = screen.getByLabelText('Chụp ảnh bằng camera')
+  const gallery = screen.getByLabelText('Chọn ảnh')
+  const camClick = vi.spyOn(cam, 'click')
+  const galleryClick = vi.spyOn(gallery, 'click')
+  await user.click(screen.getByRole('button', { name: /Chụp ảnh/ }))
+  expect(camClick).toHaveBeenCalledTimes(1)
+  expect(galleryClick).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: /Chọn ảnh từ máy/ }))
+  expect(galleryClick).toHaveBeenCalledTimes(1)
 })
