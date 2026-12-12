@@ -291,7 +291,11 @@ describe('access matrix over every registered route', () => {
       const put = `/timetable/classes/${fx.ids.classA}`
       for (const k of ACTOR_KEYS) {
         const adminLike = k === 'admin' || k === 'principal' || k === 'vice'
-        const a = (await fx.actors[k].api.put(put, { slots: [] })).statusCode
+        const ver = (await fx.actors.admin.api.get(`/timetable?classId=${fx.ids.classA}`)).json()
+          .version
+        const a = (
+          await fx.actors[k].api.put(put, { week: '2026-12-07', baseVersion: ver, slots: [] })
+        ).statusCode
         const b = (await fx.actors[k].api.get('/timetable/teachers')).statusCode
         if (adminLike) {
           expect([k, a, b]).toEqual([k, 200, 200])

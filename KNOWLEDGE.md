@@ -194,8 +194,12 @@ Code: `apps/web/src/pages/academics/` (danh sách tab ở `tabs.ts`).
 
 ### 7.1. Thời khóa biểu — `/hoc-vu/thoi-khoa-bieu`
 
-Ai xem: mọi người trừ Bảo vệ; ai sửa: Giáo viên, GVCN, Quản lý. Chọn lớp → lưới buổi/tiết; **Sửa lịch** mở trình sửa lưới (chọn môn, giáo viên), có xác nhận khi bỏ thay đổi chưa lưu.
-Code: `academics/timetable/`. API: `GET /timetable`, `GET /timetable/teachers`, `PUT /timetable/classes/:classId`.
+Ai xem: mọi người trừ Bảo vệ; ai sửa: Quản lý (`isAdmin`: Quản trị, Hiệu trưởng, PHT), chỉ từ `md` trở lên (D-124).
+- **Theo tuần**: nút "Tuần này (dd/mm) | Tuần sau (dd/mm)" cho mọi người; chỉ hai tuần này (giờ VN). Tuần chưa có lịch riêng của một lớp dùng lịch gần nhất trước đó. Lưới 10 hàng: sáng 5 tiết, chiều 5 tiết.
+- **Sửa toàn trường** (`SchoolTimetableEditor.tsx`): bảng HTML như file `Mau_TKB.xlsx` — hàng 1: THỨ | TIẾT | tên lớp (gộp 2 cột), hàng 2: Sáng | Chiều; thân: Thứ 2..7 (gộp 5 hàng) × tiết 1..5; lớp theo khối 6→12; tiêu đề và 2 cột đầu cố định. Ô gõ `Môn` hoặc `Môn - GV` (gõ " - " ⇒ `AutoComplete` chọn GV, bỏ dấu), dán vùng từ Excel. Ô lỗi/GV trùng tiết (`findTeacherClashes`) tô đỏ + tooltip, nút Lưu tắt. Chỉ gửi các lớp đã đổi kèm `baseVersion`; 409 `timetable_conflict` ⇒ "Tải lại". Có thay đổi chưa lưu ⇒ hỏi khi chuyển tab/tuần/lớp và cảnh báo `beforeunload`.
+- **Sửa từng lớp** (`TimetableGridEditor.tsx`): lưới 10 × 6 của một lớp; cùng cách nhập; trùng tiết kiểm tra với các lớp khác cùng tuần. Dữ liệu dùng chung với "Sửa toàn trường" (lưu xong làm mới truy vấn `['timetable']`).
+- Hai trình sửa tải lười (`lazy`) để giữ gói chính dưới giới hạn 350 KB.
+Code: `academics/timetable/`. API: `GET /timetable?week=`, `GET /timetable/school?week=`, `GET /timetable/teachers`, `PUT /timetable/school`, `PUT /timetable/classes/:classId`. Điểm neo: `timetable.week`, `timetable.school-tab`, `timetable.class-tab`, `timetable.save`.
 
 ### 7.2. Quản lý học sinh ra/vào trường — `/hoc-vu/ra-vao-truong`
 
@@ -287,7 +291,7 @@ Lệnh quản trị trên máy chủ (`apps/api/src/cli/`): `db:seed` (tạo Qu�
 | Khóa / đổi vai trò / đặt lại mật khẩu | Quản lý tài khoản → Danh sách tài khoản |
 | Tạo lớp, gán GVCN, lớp trưởng | Quản lý lớp học |
 | Xem/sửa hồ sơ học sinh | Quản lý lớp học → Học sinh |
-| Sửa thời khóa biểu | Học vụ → Thời khóa biểu → Sửa lịch |
+| Sửa thời khóa biểu | Học vụ → Thời khóa biểu → Sửa toàn trường / Sửa từng lớp |
 | Học sinh xin ra ngoài | Học vụ → Quản lý học sinh ra/vào trường |
 | Bảo vệ ghi nhận ra/về | Quản lý học sinh ra/vào trường (màn hình cổng) |
 | Đăng thông báo | Học vụ → Thông báo → Tạo thông báo |

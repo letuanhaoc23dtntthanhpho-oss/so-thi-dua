@@ -105,15 +105,15 @@ enum OtpPurpose {
 }
 
 model AuthSession {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @db.Uuid
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash  String   @unique // sha256(token); token gốc chỉ nằm trong cookie
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique // sha256(token); token gốc chỉ nằm trong cookie
   expiresAt  DateTime // trượt: 90 ngày (persistent) hoặc 24 giờ
-  createdAt  DateTime @default(now())
-  lastUsedAt DateTime @default(now())
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
   reauthAt   DateTime? // dấu xác nhận Google cho xóa tài khoản
-  persistent Boolean  @default(true) // false: cookie phiên trình duyệt, hạn 24 giờ trượt
+  persistent Boolean   @default(true) // false: cookie phiên trình duyệt, hạn 24 giờ trượt
 
   @@index([userId])
   @@index([expiresAt])
@@ -144,22 +144,23 @@ model SignupVerification {
 }
 
 model Class {
-  id                String          @id @default(uuid()) @db.Uuid
+  id                String               @id @default(uuid()) @db.Uuid
   name              String // duy nhất trong các lớp CHƯA xóa (index SQL class_name_active)
   deletedAt         DateTime? // xóa mềm (D-06)
-  deletedById       String?         @db.Uuid
-  homeroomTeacherId String?         @db.Uuid
-  homeroomTeacher   User?           @relation("ClassHomeroom", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
-  monitorId         String?         @unique @db.Uuid
-  monitor           User?           @relation("ClassMonitor", fields: [monitorId], references: [id], onDelete: SetNull)
-  students          User[]          @relation("ClassStudents")
+  deletedById       String?              @db.Uuid
+  homeroomTeacherId String?              @db.Uuid
+  homeroomTeacher   User?                @relation("ClassHomeroom", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  monitorId         String?              @unique @db.Uuid
+  monitor           User?                @relation("ClassMonitor", fields: [monitorId], references: [id], onDelete: SetNull)
+  students          User[]               @relation("ClassStudents")
   evaluations       Evaluation[]
   targets           ScoringTarget[]
   appeals           Appeal[]
   timetableSlots    TimetableSlot[]
+  timetableWeeks    TimetableClassWeek[]
   leaveRequests     LeaveRequest[]
   announcements     Announcement[]
-  createdAt         DateTime        @default(now())
+  createdAt         DateTime             @default(now())
 }
 
 // "Nội dung chấm" (D-92). Tên duy nhất trong các bản chưa xóa: index một phần viết tay (category_name_active).
@@ -351,14 +352,17 @@ model TimetableSlot {
   classId     String     @db.Uuid
   class       Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
   dayOfWeek   Int // 2..7 (Thứ 2..Thứ 7)
-  session     DaySession // MORNING (tiết 1..5) | AFTERNOON (tiết 1..4)
+  session     DaySession // MORNING (tiết 1..5) | AFTERNOON (tiết 1..5)
   period      Int
   subject     String
   teacherId   String?    @db.Uuid // GV dạy (tùy chọn) — chỉ để hiển thị, không gắn quyền
   teacherName String? // bản chụp tên GV
   updatedAt   DateTime   @updatedAt
 
-  @@unique([classId, dayOfWeek, session, period])
+  weekStart DateTime @db.Date // Thứ 2 (VN) của tuần áp dụng (D-124)
+
+  @@unique([classId, weekStart, dayOfWeek, session, period])
+  @@index([weekStart])
 }
 
 model LeaveRequest {
@@ -438,4 +442,17 @@ model AnnouncementRead {
   readAt         DateTime     @default(now())
 
   @@id([announcementId, userId])
+}
+
+// Đánh dấu "lớp này có lịch riêng cho tuần này" (kể cả lịch rỗng) — D-124.
+model TimetableClassWeek {
+  classId     String   @db.Uuid
+  class       Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  weekStart   DateTime @db.Date
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+  revision    Int      @default(0)
+
+  @@id([classId, weekStart])
+  @@index([weekStart])
 }

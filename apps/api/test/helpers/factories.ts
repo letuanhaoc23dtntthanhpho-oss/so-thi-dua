@@ -256,10 +256,14 @@ export async function createPushSubscription(
   })
 }
 
+/** Tuần mặc định của test (clock cố định 2026-12-09 ⇒ Thứ 2 = 2026-12-07). */
+export const TEST_WEEK = '2026-12-07'
+
 export async function createTimetableSlot(
   prisma: PrismaClient,
   i: {
     classId: string
+    weekStart?: string
     dayOfWeek?: number
     session?: DaySession
     period?: number
@@ -268,9 +272,16 @@ export async function createTimetableSlot(
     teacherName?: string | null
   }
 ): Promise<TimetableSlot> {
+  const weekStart = new Date(`${i.weekStart ?? TEST_WEEK}T00:00:00.000Z`)
+  await prisma.timetableClassWeek.upsert({
+    where: { classId_weekStart: { classId: i.classId, weekStart } },
+    create: { classId: i.classId, weekStart },
+    update: {}
+  })
   return prisma.timetableSlot.create({
     data: {
       classId: i.classId,
+      weekStart,
       dayOfWeek: i.dayOfWeek ?? 2,
       session: i.session ?? 'MORNING',
       period: i.period ?? 1,

@@ -1,4 +1,4 @@
-// Lưới Lịch (9 hàng × 6 cột) thuần: đọc vùng dán từ bảng tính, đọc ô `Môn - <GV>`, lưới ⇄ danh sách ô.
+// Lưới Lịch (10 hàng × 6 cột) thuần: đọc vùng dán từ bảng tính, đọc ô `Môn - <GV>`, lưới ⇄ danh sách ô.
 import { normalizeEmail } from './account'
 import type { TimetableSlotDto } from './dto'
 import type { DaySession } from './enums'
@@ -219,4 +219,158 @@ export function gridToSlots(
     })
   })
   return { ok: true, slots }
+}
+
+// ---- Toàn trường (D-124) ----
+
+export type TeacherClash = {
+  teacherId: string
+  dayOfWeek: number
+  session: DaySession
+  period: number
+  classIds: string[]
+}
+
+/** GV đứng ≥ 2 lớp cùng (thứ, buổi, tiết). Kết quả sắp theo thứ, buổi, tiết, GV. */
+export function findTeacherClashes(
+  classes: readonly {
+    classId: string
+    slots: readonly {
+      dayOfWeek: number
+      session: DaySession
+      period: number
+      teacherId: string | null
+    }[]
+  }[]
+): TeacherClash[] {
+  const map = new Map<string, TeacherClash>()
+  for (const c of classes) {
+    for (const s of c.slots) {
+      if (!s.teacherId) continue
+      const key = `${s.teacherId}|${s.dayOfWeek}|${s.session}|${s.period}`
+      const cur = map.get(key)
+      if (!cur) {
+        map.set(key, {
+          teacherId: s.teacherId,
+          dayOfWeek: s.dayOfWeek,
+          session: s.session,
+          period: s.period,
+          classIds: [c.classId]
+        })
+      } else if (!cur.classIds.includes(c.classId)) cur.classIds.push(c.classId)
+    }
+  }
+  return [...map.values()]
+    .filter((x) => x.classIds.length >= 2)
+    .sort(
+      (a, b) =>
+        a.dayOfWeek - b.dayOfWeek ||
+        (a.session === b.session ? 0 : a.session === 'MORNING' ? -1 : 1) ||
+        a.period - b.period ||
+        a.teacherId.localeCompare(b.teacherId)
+    )
+}
+
+/** Nhãn GV ghi vào ô: họ tên; trùng họ tên (không dấu) với GV khác ⇒ email. */
+export function teacherCellLabel(
+  teacher: TimetableTeacherRef,
+  teachers: readonly TimetableTeacherRef[]
+): string {
+  const dup = teachers.filter((t) => foldVi(t.fullName) === foldVi(teacher.fullName)).length > 1
+  return dup ? teacher.email : teacher.fullName
+}
+
+/** Khối của lớp (số đầu của tên, vd "10A1" ⇒ 10); 0 nếu không đọc được. */
+export function gradeOfClassName(name: string): number {
+  const m = /^\s*(\d{1,2})/.exec(name)
+  return m ? Number(m[1]) : 0
+}
+
+/** Thứ tự lớp: khối tăng dần (không đọc được ⇒ cuối), rồi tên tự nhiên. */
+export function compareClassesBySchoolOrder(a: { name: string }, b: { name: string }): number {
+  const ga = gradeOfClassName(a.name) || Infinity
+  const gb = gradeOfClassName(b.name) || Infinity
+  if (ga !== gb) return ga < gb ? -1 : 1
+  return a.name.localeCompare(b.name, 'vi', { numeric: true })
+}
+
+/** 30 hàng: Thứ 2..7 × tiết 1..5 (cột Thứ gộp dọc 5 hàng). */
+export const SCHOOL_GRID_ROWS: readonly { dayOfWeek: number; period: number }[] =
+  TIMETABLE_DAYS.flatMap((dayOfWeek) =>
+    Array.from({ length: TIMETABLE_PERIODS.MORNING }, (_, i) => ({ dayOfWeek, period: i + 1 }))
+  )
+export const SCHOOL_GRID_SESSIONS: readonly DaySession[] = ['MORNING', 'AFTERNOON']
+
+export function emptySchoolGrid(classCount: number): TimetableGrid {
+  return SCHOOL_GRID_ROWS.map(() => Array.from({ length: classCount * 2 }, () => ''))
+}
+
+/** Cột `col` ⇒ lớp thứ mấy + buổi. */
+export function schoolColInfo(col: number): { classIndex: number; session: DaySession } {
+  return { classIndex: Math.floor(col / 2), session: col % 2 === 0 ? 'MORNING' : 'AFTERNOON' }
+}
+
+/** Dán vùng vào lưới toàn trường (ô ngoài lưới bị bỏ, đếm vào `ignored`). */
+export function schoolPasteInto(
+  grid: TimetableGrid,
+  at: { row: number; col: number },
+  table: string[][]
+): { grid: TimetableGrid; ignored: number } {
+  return pasteIntoGrid(grid, at, table)
+}
+
+/** Lịch các lớp ⇒ lưới toàn trường (thứ tự cột theo thứ tự `classes`). */
+export function schoolSlotsToGrid(
+  classes: readonly { slots: readonly TimetableSlotDto[] }[],
+  teachers: readonly TimetableTeacherRef[]
+): TimetableGrid {
+  const grid = emptySchoolGrid(classes.length)
+  classes.forEach((c, ci) => {
+    for (const s of c.slots) {
+      const row = SCHOOL_GRID_ROWS.findIndex(
+        (r) => r.dayOfWeek === s.dayOfWeek && r.period === s.period
+      )
+      const target = grid[row]
+      if (!target) continue
+      let teacherLabel: string | null = null
+      if (s.teacherId) {
+        const ref = teachers.find((t) => t.id === s.teacherId)
+        teacherLabel = ref ? teacherCellLabel(ref, teachers) : s.teacherName
+      }
+      target[ci * 2 + (s.session === 'MORNING' ? 0 : 1)] = formatCellText({
+        subject: s.subject,
+        teacherLabel
+      })
+    }
+  })
+  return grid
+}
+
+/** Hai cột (sáng, chiều) của một lớp trong lưới toàn trường ⇒ ô; hoặc lỗi từng ô. */
+export function schoolGridToClassSlots(
+  grid: TimetableGrid,
+  classIndex: number,
+  teachers: readonly TimetableTeacherRef[]
+):
+  | { ok: true; slots: TimetableCellInput[] }
+  | { ok: false; errors: { row: number; col: number; message: string }[] } {
+  const errors: { row: number; col: number; message: string }[] = []
+  const slots: TimetableCellInput[] = []
+  SCHOOL_GRID_SESSIONS.forEach((session, si) => {
+    const col = classIndex * 2 + si
+    SCHOOL_GRID_ROWS.forEach((r, row) => {
+      const p = parseCellText(grid[row]?.[col] ?? '', teachers)
+      if (p.kind === 'error') errors.push({ row, col, message: p.message })
+      else if (p.kind === 'ok') {
+        slots.push({
+          dayOfWeek: r.dayOfWeek,
+          session,
+          period: r.period,
+          subject: p.subject,
+          teacherId: p.teacherId
+        })
+      }
+    })
+  })
+  return errors.length ? { ok: false, errors } : { ok: true, slots }
 }

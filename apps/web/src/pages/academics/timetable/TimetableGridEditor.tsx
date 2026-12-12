@@ -1,253 +1,282 @@
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { Alert, App as AntdApp, Button, Input, Popconfirm, Skeleton, Space, Typography } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, App as AntdApp, Button, Skeleton, Space, Tooltip, Typography } from 'antd'
 import {
   TIMETABLE_DAYS,
   TIMETABLE_GRID_ROWS,
   gridCellLabel,
   gridToSlots,
   parseCellText,
-  parseClipboardTable,
   pasteIntoGrid,
   slotsToGrid,
+  type TimetableDto,
   type TimetableGrid,
-  type TimetableSlotDto,
+  type TimetableSchoolDto,
   type TimetableTeacherDto
 } from '@sotd/shared'
-import { useSaveTimetable, useTimetableTeachers } from '../../../api/timetable'
+import {
+  useSaveTimetable,
+  useTimetable,
+  useTimetableSchool,
+  useTimetableTeachers
+} from '../../../api/timetable'
+import { ApiError } from '../../../api/client'
 import { errorMessage } from '../../../lib/errors'
+import { clashCellKey, clashMessages } from './clash'
+import { CellInput, useGridEditing, warnBeforeUnload } from './grid-edit'
 import { GridHead, RowHeads, useGridStyles } from './grid-style'
+import { readSaveFailure } from './save-errors'
+import { weekLabel } from './week'
 
 export interface TimetableGridEditorProps {
   classId: string
   className: string
-  slots: TimetableSlotDto[]
-  onDone: () => void
+  /** Thứ 2 của tuần đang sửa. */
+  week: string
+  onDirtyChange?: (dirty: boolean) => void
+  /** Máy chủ báo tuần không còn hợp lệ (qua tuần mới). */
+  onInvalidWeek?: () => void
 }
 
 const ROWS = TIMETABLE_GRID_ROWS.length
 const COLS = TIMETABLE_DAYS.length
-const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
 
 export function TimetableGridEditor(props: TimetableGridEditorProps) {
   const teachers = useTimetableTeachers(true)
-  if (teachers.error) return <Alert type="error" title={errorMessage(teachers.error)} />
-  if (!teachers.data) return <Skeleton active />
-  return <Editor {...props} teachers={teachers.data} />
+  const data = useTimetable(props.classId, props.week, true)
+  const school = useTimetableSchool(props.week, true)
+  const err = teachers.error ?? data.error ?? school.error
+  if (err) return <Alert type="error" title={errorMessage(err)} />
+  if (!teachers.data || !data.data || !school.data) return <Skeleton active />
+  return (
+    <Editor
+      key={`${props.classId}|${props.week}`}
+      {...props}
+      teachers={teachers.data}
+      data={data.data}
+      school={school.data}
+      reload={async () => (await data.refetch()).data}
+    />
+  )
 }
 
 function Editor({
   classId,
   className,
-  slots,
-  onDone,
-  teachers
-}: TimetableGridEditorProps & { teachers: TimetableTeacherDto[] }) {
+  week,
+  onDirtyChange,
+  onInvalidWeek,
+  teachers,
+  data,
+  school,
+  reload
+}: TimetableGridEditorProps & {
+  teachers: TimetableTeacherDto[]
+  data: TimetableDto
+  school: TimetableSchoolDto
+  reload: () => Promise<TimetableDto | undefined>
+}) {
   const { message } = AntdApp.useApp()
   const save = useSaveTimetable()
   const styles = useGridStyles()
-  const [initial] = useState(() => slotsToGrid(slots, teachers))
+  const [base, setBase] = useState(data)
+  // Nền so sánh chỉ tính lại khi dữ liệu lịch đổi, không tính lại khi danh sách GV tải lại.
+  const [baseTeachers, setBaseTeachers] = useState(teachers)
+  const initial = useMemo(() => slotsToGrid(base.slots, baseTeachers), [base, baseTeachers])
   const [grid, setGrid] = useState<TimetableGrid>(initial)
-  const [active, setActive] = useState({ row: 0, col: 0 })
-  const [editing, setEditing] = useState<string | null>(null)
-  const cells = useRef(new Map<string, HTMLTableCellElement>())
-  const skipBlur = useRef(false)
+  const [serverMarks, setServerMarks] = useState(new Map<string, string>())
+  const [conflict, setConflict] = useState<string | null>(null)
 
-  const parsed = grid.map((row) => row.map((t) => parseCellText(t, teachers)))
-  const errorCount = parsed.flat().filter((p) => p.kind === 'error').length
   const dirty = JSON.stringify(grid) !== JSON.stringify(initial)
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  useEffect(() => warnBeforeUnload(dirty), [dirty])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
-  const focusCell = (row: number, col: number) =>
-    setTimeout(() => cells.current.get(`${row}:${col}`)?.focus(), 0)
-  const move = (row: number, col: number) => {
-    const r = clamp(row, ROWS - 1)
-    const c = clamp(col, COLS - 1)
-    setActive({ row: r, col: c })
-    focusCell(r, c)
+  const adopt = (d: TimetableDto) => {
+    setBase(d)
+    setBaseTeachers(teachers)
+    setGrid(slotsToGrid(d.slots, teachers))
+    setServerMarks(new Map())
+    setConflict(null)
   }
-  const setCell = (row: number, col: number, value: string) =>
-    setGrid((g) => g.map((r, i) => (i === row ? r.map((t, j) => (j === col ? value : t)) : r)))
+  const stale = data.version !== base.version
+  useEffect(() => {
+    if (stale && !dirty) adopt(data)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stale, dirty, data])
 
-  const commit = (dRow: number, dCol: number) => {
-    if (editing === null) return
-    skipBlur.current = true
-    setCell(active.row, active.col, editing.trim())
-    setEditing(null)
-    move(active.row + dRow, active.col + dCol)
+  const changeGrid: typeof setGrid = (v) => {
+    setServerMarks(new Map())
+    setGrid(v)
   }
-  const cancel = () => {
-    skipBlur.current = true
-    setEditing(null)
-    focusCell(active.row, active.col)
-  }
+  const ed = useGridEditing({
+    grid,
+    setGrid: changeGrid,
+    rows: ROWS,
+    cols: COLS,
+    pasteInto: pasteIntoGrid,
+    onIgnored: (n) => void message.info(`Bỏ qua ${n} ô nằm ngoài lưới`)
+  })
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
-    if (editing !== null) return
-    const { row, col } = active
-    switch (e.key) {
-      case 'ArrowUp':
-        e.preventDefault()
-        return move(row - 1, col)
-      case 'ArrowDown':
-        e.preventDefault()
-        return move(row + 1, col)
-      case 'ArrowLeft':
-        e.preventDefault()
-        return move(row, col - 1)
-      case 'ArrowRight':
-        e.preventDefault()
-        return move(row, col + 1)
-      case 'Enter':
-      case 'F2':
-        e.preventDefault()
-        skipBlur.current = false
-        return setEditing(grid[row]?.[col] ?? '')
-      case 'Delete':
-      case 'Backspace':
-        e.preventDefault()
-        return setCell(row, col, '')
-      default:
-        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          e.preventDefault()
-          skipBlur.current = false
-          setEditing(e.key)
+  const teacherName = (id: string) => teachers.find((t) => t.id === id)?.fullName ?? ''
+  const nameOfClass = (id: string) => school.classes.find((c) => c.id === id)?.name ?? className
+  const parsed = useMemo(
+    () => grid.map((row) => row.map((t) => parseCellText(t, teachers))),
+    [grid, teachers]
+  )
+  const clashes = useMemo(() => {
+    const mine: {
+      dayOfWeek: number
+      session: 'MORNING' | 'AFTERNOON'
+      period: number
+      teacherId: string | null
+    }[] = []
+    parsed.forEach((row, r) =>
+      row.forEach((p, c) => {
+        const rr = TIMETABLE_GRID_ROWS[r]
+        const day = TIMETABLE_DAYS[c]
+        if (p.kind === 'ok' && rr && day !== undefined) {
+          mine.push({
+            dayOfWeek: day,
+            session: rr.session,
+            period: rr.period,
+            teacherId: p.teacherId
+          })
         }
-    }
-  }
+      })
+    )
+    const others = school.classes
+      .filter((c) => c.id !== classId)
+      .map((c) => ({ classId: c.id, slots: c.slots }))
+    return clashMessages([...others, { classId, slots: mine }], nameOfClass, teacherName)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, school, teachers, classId])
 
-  const onPaste = (e: ClipboardEvent<HTMLTableElement>) => {
-    if (editing !== null) return
-    e.preventDefault()
-    const table = parseClipboardTable(e.clipboardData.getData('text/plain'))
-    const res = pasteIntoGrid(grid, active, table)
-    setGrid(res.grid)
-    if (res.ignored > 0) void message.info(`Bỏ qua ${res.ignored} ô nằm ngoài lưới`)
+  const cellMessage = (row: number, col: number): string | null => {
+    const p = parsed[row]?.[col]
+    if (p?.kind === 'error') return p.message
+    const r = TIMETABLE_GRID_ROWS[row]
+    const d = TIMETABLE_DAYS[col]
+    if (!r || d === undefined) return null
+    const k = clashCellKey(classId, d, r.session, r.period)
+    return serverMarks.get(k) ?? clashes.get(k) ?? null
   }
+  let errorCount = 0
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (cellMessage(r, c)) errorCount++
 
   const onSave = () => {
     const res = gridToSlots(grid, teachers)
     if (!res.ok) return
     save.mutate(
-      { classId, slots: res.slots },
+      { classId, week, baseVersion: base.version, slots: res.slots },
       {
-        onSuccess: () => {
+        onSuccess: (d) => {
+          adopt(d)
           void message.success(`Đã lưu lịch lớp ${className}`)
-          onDone()
         },
-        onError: (e) => void message.error(errorMessage(e))
+        onError: (e) => {
+          const f = readSaveFailure(e, {
+            defaultClassId: classId,
+            nameOfClass,
+            nameOfTeacher: teacherName
+          })
+          setServerMarks(f.marks)
+          setConflict(f.conflict ? f.message : null)
+          if (e instanceof ApiError && e.code === 'invalid_week') onInvalidWeek?.()
+          void message.error(f.message)
+        }
       }
     )
+  }
+  const onReload = async () => {
+    const d = await reload()
+    if (d) adopt(d)
   }
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Text type="secondary">
-        Mỗi ô ghi "Môn - Họ tên hoặc email giáo viên" (có thể bỏ phần giáo viên). Có thể dán vùng ô
-        copy từ Excel hoặc Google Sheets bằng Ctrl+V.
+        Mỗi ô ghi "Môn - Họ tên hoặc email giáo viên" (có thể bỏ phần giáo viên). Gõ " - " để chọn
+        giáo viên từ danh sách. Có thể dán vùng ô copy từ Excel hoặc Google Sheets bằng Ctrl+V.
       </Typography.Text>
+      {(conflict !== null || (stale && dirty)) && (
+        <Alert
+          type="warning"
+          showIcon
+          title={conflict ?? 'Lịch đã bị người khác sửa, hãy tải lại'}
+          action={
+            <Button size="small" onClick={() => void onReload()}>
+              Tải lại
+            </Button>
+          }
+        />
+      )}
       {errorCount > 0 && (
         <Alert type="error" showIcon title={`Còn ${errorCount} ô lỗi — sửa trước khi lưu.`} />
       )}
       <div style={styles.frame}>
-        <table
-          role="grid"
-          aria-label="Lưới sửa lịch"
-          style={styles.table}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-        >
+        <table {...ed.tableProps} aria-label="Lưới sửa lịch" style={styles.table}>
           <GridHead styles={styles} />
           <tbody>
             {TIMETABLE_GRID_ROWS.map((r, row) => (
               <tr key={`${r.session}${r.period}`}>
                 <RowHeads row={row} styles={styles} />
                 {TIMETABLE_DAYS.map((d, col) => {
-                  const isActive = active.row === row && active.col === col
+                  const isActive = ed.active.row === row && ed.active.col === col
                   const p = parsed[row]?.[col]
                   const raw = grid[row]?.[col] ?? ''
-                  const isError = p?.kind === 'error'
+                  const msg = cellMessage(row, col)
                   return (
                     <td
                       key={col}
-                      ref={(el) => {
-                        if (el) cells.current.set(`${row}:${col}`, el)
-                        else cells.current.delete(`${row}:${col}`)
-                      }}
+                      ref={ed.register(row, col)}
                       role="gridcell"
                       aria-label={gridCellLabel(row, col)}
                       aria-selected={isActive}
+                      aria-invalid={msg ? true : undefined}
                       tabIndex={isActive ? 0 : -1}
-                      onClick={() => setActive({ row, col })}
-                      onDoubleClick={() => {
-                        setActive({ row, col })
-                        skipBlur.current = false
-                        setEditing(raw)
-                      }}
+                      onClick={() => ed.setActive({ row, col })}
+                      onDoubleClick={() => ed.beginEdit(row, col, raw)}
                       style={{
                         ...styles.bodyCell(r.session, d),
-                        boxShadow: isError
-                          ? `inset 0 0 0 2px ${styles.token.colorError}`
-                          : undefined,
+                        boxShadow: msg ? `inset 0 0 0 2px ${styles.token.colorError}` : undefined,
+                        background: msg ? styles.token.colorErrorBg : undefined,
                         outline: isActive ? `2px solid ${styles.token.colorPrimary}` : undefined,
                         outlineOffset: -2,
                         cursor: 'cell'
                       }}
                     >
-                      {isActive && editing !== null ? (
-                        <Input.TextArea
-                          aria-label="Nội dung ô"
-                          autoFocus
-                          variant="borderless"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            width: '100%',
-                            height: '100%',
-                            borderRadius: 0,
-                            padding: '4px 8px',
-                            resize: 'none',
-                            lineHeight: 1.35,
-                            background: styles.token.colorBgElevated,
-                            boxShadow: `inset 0 0 0 2px ${styles.token.colorPrimary}`
-                          }}
-                          value={editing}
-                          onChange={(e) => setEditing(e.target.value)}
-                          onBlur={() => {
-                            if (skipBlur.current) {
-                              skipBlur.current = false
-                              return
-                            }
-                            commit(0, 0)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              commit(1, 0)
-                            } else if (e.key === 'Tab') {
-                              e.preventDefault()
-                              commit(0, 1)
-                            } else if (e.key === 'Escape') {
-                              e.preventDefault()
-                              cancel()
-                            }
-                          }}
+                      {ed.editing?.row === row && ed.editing.col === col ? (
+                        <CellInput
+                          initial={ed.editing.text}
+                          teachers={teachers}
+                          background={styles.token.colorBgElevated}
+                          outline={styles.token.colorPrimary}
+                          onCommit={ed.commit}
+                          onCancel={ed.cancel}
                         />
-                      ) : p?.kind === 'ok' ? (
-                        <>
-                          <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{p.subject}</div>
-                          {p.teacherId && (
-                            <div style={{ fontSize: 12, opacity: 0.85 }}>
-                              {teachers.find((t) => t.id === p.teacherId)?.fullName}
-                            </div>
-                          )}
-                        </>
-                      ) : isError ? (
-                        <>
-                          <div>{raw}</div>
-                          <Typography.Text type="danger" style={{ fontSize: 12 }}>
-                            {p.message}
-                          </Typography.Text>
-                        </>
-                      ) : null}
+                      ) : (
+                        <Tooltip title={msg}>
+                          <div>
+                            {p?.kind === 'ok' ? (
+                              <>
+                                <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{p.subject}</div>
+                                {p.teacherId && (
+                                  <div style={{ fontSize: 12, opacity: 0.85 }}>
+                                    {teacherName(p.teacherId)}
+                                  </div>
+                                )}
+                              </>
+                            ) : p?.kind === 'error' ? (
+                              <div>{raw}</div>
+                            ) : null}
+                            {msg && (
+                              <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                                {msg}
+                              </Typography.Text>
+                            )}
+                          </div>
+                        </Tooltip>
+                      )}
                     </td>
                   )
                 })}
@@ -257,22 +286,17 @@ function Editor({
         </table>
       </div>
       <Space wrap>
-        <Typography.Text>{`Lưu sẽ thay toàn bộ lịch của lớp ${className}.`}</Typography.Text>
-        <Button type="primary" disabled={errorCount > 0} loading={save.isPending} onClick={onSave}>
+        <Typography.Text>{`Lưu sẽ thay toàn bộ lịch của lớp ${className} trong ${weekLabel(week)}.`}</Typography.Text>
+        <Button
+          type="primary"
+          disabled={errorCount > 0 || !dirty}
+          loading={save.isPending}
+          onClick={onSave}
+          data-guide="timetable.save"
+        >
           Lưu
         </Button>
-        {dirty ? (
-          <Popconfirm
-            title="Bỏ các thay đổi chưa lưu?"
-            okText="Bỏ thay đổi"
-            cancelText="Tiếp tục sửa"
-            onConfirm={onDone}
-          >
-            <Button>Hủy</Button>
-          </Popconfirm>
-        ) : (
-          <Button onClick={onDone}>Hủy</Button>
-        )}
+        {dirty && <Button onClick={() => adopt(base)}>Hoàn tác thay đổi</Button>}
       </Space>
     </Space>
   )

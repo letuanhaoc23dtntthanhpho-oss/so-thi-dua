@@ -586,6 +586,7 @@ export async function seedDemo(
   // --- Thời khóa biểu: giáo viên của một tiết = (chỉ số lớp + chỉ số tiết) mod 10, nên cùng một
   // tiết 7 lớp luôn khác giáo viên (không trùng tiết). Môn theo cấp của lớp, mỗi GV dạy 2 môn.
   const allTeachers = [...homeroom, ...discipline, ...extras]
+  const tkbWeek = new Date(`${weekStartOf(vnDayKey(now))}T00:00:00.000Z`)
   const slots: Prisma.TimetableSlotCreateManyInput[] = []
   for (const [ci, c] of classes.entries()) {
     const high = isHighSchool(c.name)
@@ -599,6 +600,7 @@ export async function seedDemo(
       ]
       slots.push({
         classId: c.id,
+        weekStart: tkbWeek,
         dayOfWeek: day,
         session,
         period: p,
@@ -613,6 +615,9 @@ export async function seedDemo(
     }
   }
   await prisma.timetableSlot.createMany({ data: slots })
+  await prisma.timetableClassWeek.createMany({
+    data: classes.map((c) => ({ classId: c.id, weekStart: tkbWeek }))
+  })
 
   return {
     users: userCount,

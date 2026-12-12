@@ -101,3 +101,38 @@ describe('timetable view', () => {
     }
   })
 })
+
+describe('timetable theo tuần', () => {
+  let ctx: Awaited<ReturnType<typeof createTestApp>>
+  let app: typeof ctx.app
+  let prisma: typeof ctx.prisma
+  beforeEach(async () => {
+    ctx = await createTestApp()
+    ;({ app, prisma } = ctx)
+    await resetDb(prisma)
+  })
+  afterEach(async () => {
+    await app.close()
+  })
+
+  it('mặc định là tuần này; tuần sau kế thừa; chỉ nhận tuần này/sau', async () => {
+    const s = await setupTimetable(app, prisma)
+    const cur = await s.an.api.get('/timetable')
+    expect(cur.json().weekStart).toBe('2026-12-07')
+    expect(cur.json().version).toMatch(/^v2:/)
+    const nx = await s.an.api.get('/timetable?week=2026-12-14')
+    expect(nx.json().weekStart).toBe('2026-12-14')
+    expect(nx.json().slots).toHaveLength(4)
+    for (const w of ['2026-12-21', '2026-11-30', '2026-12-09', 'x']) {
+      const r = await s.an.api.get(`/timetable?week=${w}`)
+      expect([r.statusCode, r.json().error.code]).toEqual([400, 'invalid_week'])
+    }
+  })
+
+  it('lớp chưa có lịch => rỗng', async () => {
+    const s = await setupTimetable(app, prisma)
+    const c = await createClass(prisma, '11A1')
+    const r = await s.ad.api.get(`/timetable?classId=${c.id}`)
+    expect(r.json().slots).toEqual([])
+  })
+})

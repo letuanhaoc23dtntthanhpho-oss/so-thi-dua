@@ -168,6 +168,8 @@ export const ACCESS: Record<string, Access> = {
   // Học vụ (Bảo vệ không xem; chỉ Quản lý sửa Lịch)
   [`GET ${P}/timetable`]: NOT_GUARD,
   [`PUT ${P}/timetable/classes/:classId`]: ADMINS,
+  [`GET ${P}/timetable/school`]: ADMINS,
+  [`PUT ${P}/timetable/school`]: ADMINS,
   [`GET ${P}/timetable/teachers`]: ADMINS,
   [`GET ${P}/announcements`]: NOT_GUARD,
   [`POST ${P}/announcements/read-all`]: NOT_GUARD,

@@ -198,6 +198,26 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
       url: '/hoc-vu/ra-vao-truong',
       tag: 'leave-l1'
     }
+  ],
+  [
+    'timetable_changed',
+    { type: 'timetable_changed', className: '10A1', weekStart: '2026-12-14' },
+    {
+      title: 'Thời khóa biểu thay đổi',
+      body: 'Thời khóa biểu lớp 10A1 (tuần 14/12) vừa thay đổi',
+      url: '/hoc-vu/thoi-khoa-bieu',
+      tag: 'timetable-2026-12-14'
+    }
+  ],
+  [
+    'timetable_teaching_changed',
+    { type: 'timetable_teaching_changed', weekStart: '2026-12-14' },
+    {
+      title: 'Lịch dạy thay đổi',
+      body: 'Lịch dạy của bạn (tuần 14/12) vừa thay đổi',
+      url: '/hoc-vu/thoi-khoa-bieu',
+      tag: 'timetable-2026-12-14'
+    }
   ]
 ]
 

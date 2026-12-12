@@ -4,6 +4,7 @@ import type { PrismaClient } from '../lib/prisma'
 import type { ObjectStorage } from '../lib/storage'
 import { deletedAccountsStep, signupVerificationsStep } from './account-retention'
 import { announcementsStep } from './announcement-retention'
+import { timetableWeeksStep } from './timetable-retention'
 import { leaveRequestsStep } from './leave-retention'
 import { collectEvidenceKeys, deleteUnreferencedPhotos } from '../modules/scoring/photos'
 
@@ -113,6 +114,7 @@ export const retentionSteps: RetentionStep[] = [
   emailOtpsStep,
   leaveRequestsStep,
   announcementsStep,
+  timetableWeeksStep,
   signupVerificationsStep,
   deletedAccountsStep
 ]

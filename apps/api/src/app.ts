@@ -280,7 +280,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/api/v1'
   })
 
-  await app.register(timetableRoutes({ prisma: deps.prisma }), { prefix: '/api/v1' })
+  await app.register(timetableRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), { prefix: '/api/v1' })
 
   await app.register(
     announcementsRoutes({

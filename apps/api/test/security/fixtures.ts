@@ -422,7 +422,8 @@ export function sampleBody(
       mode: 'SKIP'
     },
     'POST /api/v1/scoring/undo': { evaluationIds: [randomUUID()] },
-    'PUT /api/v1/timetable/classes/:classId': { slots: [] }
+    'PUT /api/v1/timetable/classes/:classId': { week: '2026-12-07', baseVersion: 'x', slots: [] },
+    'PUT /api/v1/timetable/school': { week: '2026-12-07', baseVersion: 'x', classes: [] }
   }
   return bodies[k]
 }

@@ -17,7 +17,7 @@ Trên điện thoại, menu nằm ở thanh dưới màn hình (mục dư nằm 
 | Vai trò | Làm được gì |
 |---|---|
 | Học sinh | Xem Tổng kết lớp mình; xin ra ngoài; xem thời khóa biểu và thông báo. Có thể kiêm **Lớp trưởng** (gửi đề nghị xem lại, tạo đơn ra ngoài hộ bạn) hoặc **Cờ đỏ** (chấm điểm nề nếp, xem hàng đợi Xem lại) |
-| Giáo viên | Xem Tổng kết toàn trường, thời khóa biểu, thông báo; sửa thời khóa biểu và đăng thông báo. Có thể kiêm **GV phụ trách nề nếp** |
+| Giáo viên | Xem Tổng kết toàn trường, thời khóa biểu, thông báo; đăng thông báo. Có thể kiêm **GV phụ trách nề nếp** |
 | Giáo viên chủ nhiệm (GVCN) | Như Giáo viên, cộng: duyệt tài khoản học sinh lớp mình, quản lý lớp mình, duyệt đơn ra ngoài, gửi đề nghị xem lại, xem hồ sơ học sinh lớp mình |
 | Phó hiệu trưởng, Hiệu trưởng | Nhóm quản lý: quản lý tài khoản, lớp, nội dung chấm, nhân sự nề nếp, duyệt đơn |
 | Quản trị viên | Như nhóm quản lý, và sửa được mọi dòng điểm |
@@ -30,7 +30,7 @@ Quyền theo việc:
 - **Tổng kết điểm nề nếp**: mọi người trừ Bảo vệ (học sinh thấy lớp mình, GVCN thấy lớp chủ nhiệm, còn lại thấy toàn trường).
 - **Nội dung chấm, tiêu chí, gán Cờ đỏ**: Quản lý và GV phụ trách nề nếp. **Gán GV phụ trách nề nếp**: Quản lý.
 - **Duyệt tài khoản, Quản lý lớp học**: GVCN (lớp mình), Quản lý. **Danh sách tài khoản (khóa, đổi vai trò, đặt lại mật khẩu)**: Quản lý.
-- **Thời khóa biểu, Thông báo (xem)**: mọi người trừ Bảo vệ; **sửa thời khóa biểu, đăng thông báo**: Giáo viên, GVCN, Quản lý.
+- **Thời khóa biểu, Thông báo (xem)**: mọi người trừ Bảo vệ; **đăng thông báo**: Giáo viên, GVCN, Quản lý; **sửa thời khóa biểu**: Quản lý.
 - **Xin ra ngoài**: Học sinh. **Duyệt đơn ra ngoài**: GVCN, Quản lý. **Bấm Ra/Về ở cổng**: Bảo vệ, GVCN, Quản lý.
 
 Nếu người hỏi không có quyền làm một việc, hãy nói rõ ai làm được thay vì chỉ đường.
@@ -119,7 +119,10 @@ Mỗi dòng là một phần tử trên màn hình mà robot có thể chỉ t�
 | `classes.homeroom` | Ô chọn Giáo viên chủ nhiệm trong hộp thoại lớp | /lop | GVCN (lớp mình), Quản lý |
 | `classes.students` | Nút Học sinh (danh sách học sinh của lớp) | /lop | GVCN (lớp mình), Quản lý |
 | `academics.timetable-tab` | Tab Thời khóa biểu | /hoc-vu | Mọi người trừ Bảo vệ |
-| `academics.edit-timetable` | Nút Sửa lịch (thời khóa biểu) | /hoc-vu/thoi-khoa-bieu | Giáo viên, GVCN, Quản lý |
+| `timetable.week` | Nút chuyển Tuần này / Tuần sau (thời khóa biểu) | /hoc-vu/thoi-khoa-bieu | Mọi người trừ Bảo vệ |
+| `timetable.school-tab` | Tab Sửa toàn trường (thời khóa biểu, chỉ trên máy tính) | /hoc-vu/thoi-khoa-bieu | Quản lý |
+| `timetable.class-tab` | Tab Sửa từng lớp (thời khóa biểu, chỉ trên máy tính) | /hoc-vu/thoi-khoa-bieu | Quản lý |
+| `timetable.save` | Nút Lưu thời khóa biểu (khi đang sửa) | /hoc-vu/thoi-khoa-bieu | Quản lý |
 | `academics.leave-tab` | Tab Quản lý học sinh ra/vào trường | /hoc-vu | Học sinh, GVCN, Quản lý, Bảo vệ |
 | `academics.request-leave` | Nút Xin ra ngoài | /hoc-vu/ra-vao-truong | Học sinh |
 | `academics.approve-leave` | Nút Duyệt đơn ra ngoài | /hoc-vu/ra-vao-truong | GVCN, Quản lý |
@@ -298,11 +301,19 @@ Ai làm: GVCN (lớp mình), Quản lý.
 1. `nav.classes` — vào Quản lý lớp học.
 2. `classes.students` (text = tên lớp) — bấm nút Học sinh ở lớp cần xem.
 
-### Sửa thời khóa biểu
-Ai làm: Giáo viên, GVCN, Quản lý.
+### Xem thời khóa biểu theo tuần
+Ai làm: mọi người trừ Bảo vệ.
 1. `nav.academics` — vào Học vụ.
-2. `academics.timetable-tab` — mở tab Thời khóa biểu, chọn lớp.
-3. `academics.edit-timetable` — bấm Sửa lịch, chọn môn và giáo viên cho từng tiết rồi Lưu.
+2. `academics.timetable-tab` — mở tab Thời khóa biểu.
+3. `timetable.week` — chuyển giữa Tuần này và Tuần sau (tuần sau tự dùng lịch tuần này nếu chưa có lịch riêng).
+
+### Sửa thời khóa biểu
+Ai làm: Quản lý (Quản trị, Hiệu trưởng, Phó hiệu trưởng), trên máy tính hoặc máy tính bảng.
+1. `nav.academics` — vào Học vụ.
+2. `academics.timetable-tab` — mở tab Thời khóa biểu, chọn Tuần này hoặc Tuần sau (`timetable.week`).
+3. `timetable.school-tab` — Sửa toàn trường: bảng mọi lớp (theo khối 6 → 12), mỗi lớp hai cột Sáng/Chiều, 5 tiết mỗi buổi. Hoặc `timetable.class-tab` — Sửa từng lớp.
+4. Gõ "Môn" hoặc "Môn - Giáo viên" vào ô (gõ " - " để chọn giáo viên từ danh sách; có thể dán vùng ô từ Excel). Ô đỏ là ô lỗi hoặc giáo viên bị trùng tiết ở lớp khác.
+5. `timetable.save` — bấm Lưu (tắt khi còn ô lỗi). Nếu báo lịch đã bị người khác sửa thì bấm Tải lại. Lưu xong học sinh, GVCN và giáo viên liên quan nhận thông báo.
 
 ### Học sinh xin ra ngoài
 Ai làm: Học sinh.

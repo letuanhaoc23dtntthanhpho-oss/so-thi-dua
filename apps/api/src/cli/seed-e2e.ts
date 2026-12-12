@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { vnDayKey, weekStartOf } from '@sotd/shared'
 import type { Prisma, Role } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password'
 import { createCatalog, E2E_CATALOG, type CreatedCategory } from './seed-scoring-catalog'
@@ -80,9 +81,12 @@ export async function seedE2e(
   for (const code of o.lanes) {
     const x = code.toLowerCase()
     const cls = await prisma.class.create({ data: { name: `E2E-${code}` } })
+    const tkbWeek = new Date(`${weekStartOf(vnDayKey(now))}T00:00:00.000Z`)
+    await prisma.timetableClassWeek.create({ data: { classId: cls.id, weekStart: tkbWeek } })
     await prisma.timetableSlot.createMany({
       data: [1, 2, 3, 4, 5].map((period) => ({
         classId: cls.id,
+        weekStart: tkbWeek,
         dayOfWeek: 2,
         session: 'MORNING' as const,
         period,

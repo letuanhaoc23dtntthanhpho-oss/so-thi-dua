@@ -42,11 +42,11 @@ function rawLeave(studentId: string, extra: Record<string, unknown> = {}) {
 }
 
 describe('TimetableSlot', () => {
-  it('accepts Monday morning period 5, rejects afternoon period 5 and day 8', async () => {
+  it('accepts afternoon period 5, rejects period 6 and day 8', async () => {
     const { a } = await setup()
-    await createTimetableSlot(prisma, { classId: a.id, session: 'MORNING', period: 5 })
+    await createTimetableSlot(prisma, { classId: a.id, session: 'AFTERNOON', period: 5 })
     await expect(
-      createTimetableSlot(prisma, { classId: a.id, session: 'AFTERNOON', period: 5 })
+      createTimetableSlot(prisma, { classId: a.id, session: 'AFTERNOON', period: 6 })
     ).rejects.toThrow(/timetable_slot/)
     await expect(createTimetableSlot(prisma, { classId: a.id, dayOfWeek: 8 })).rejects.toThrow()
     await expect(createTimetableSlot(prisma, { classId: a.id, dayOfWeek: 1 })).rejects.toThrow()

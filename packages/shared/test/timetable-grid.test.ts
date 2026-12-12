@@ -9,7 +9,17 @@ import {
   parseCellText,
   parseClipboardTable,
   pasteIntoGrid,
-  slotsToGrid
+  slotsToGrid,
+  SCHOOL_GRID_ROWS,
+  compareClassesBySchoolOrder,
+  emptySchoolGrid,
+  findTeacherClashes,
+  gradeOfClassName,
+  schoolColInfo,
+  schoolGridToClassSlots,
+  schoolPasteInto,
+  schoolSlotsToGrid,
+  teacherCellLabel
 } from '../src/timetable-grid'
 
 const T = [
@@ -19,14 +29,14 @@ const T = [
 ]
 
 describe('khung lưới', () => {
-  it('9 hàng, 6 cột', () => {
-    expect(TIMETABLE_GRID_ROWS).toHaveLength(9)
+  it('10 hàng, 6 cột', () => {
+    expect(TIMETABLE_GRID_ROWS).toHaveLength(10)
     expect(TIMETABLE_GRID_ROWS[0]).toEqual({ session: 'MORNING', period: 1 })
     expect(TIMETABLE_GRID_ROWS[4]).toEqual({ session: 'MORNING', period: 5 })
     expect(TIMETABLE_GRID_ROWS[5]).toEqual({ session: 'AFTERNOON', period: 1 })
     expect(gridCellLabel(5, 0)).toBe('Thứ 2 Chiều tiết 1')
     const g = emptyTimetableGrid()
-    expect(g).toHaveLength(9)
+    expect(g).toHaveLength(10)
     expect(g.every((r) => r.length === 6 && r.every((c) => c === ''))).toBe(true)
   })
 })
@@ -63,11 +73,11 @@ describe('parseClipboardTable', () => {
 describe('pasteIntoGrid', () => {
   it('bỏ qua ô ngoài lưới, không sửa lưới gốc', () => {
     const g = emptyTimetableGrid()
-    const r = pasteIntoGrid(g, { row: 8, col: 4 }, [['A', 'B', 'C'], ['D']])
-    expect(r.grid[8]![4]).toBe('A')
-    expect(r.grid[8]![5]).toBe('B')
+    const r = pasteIntoGrid(g, { row: 9, col: 4 }, [['A', 'B', 'C'], ['D']])
+    expect(r.grid[9]![4]).toBe('A')
+    expect(r.grid[9]![5]).toBe('B')
     expect(r.ignored).toBe(2)
-    expect(g[8]![4]).toBe('')
+    expect(g[9]![4]).toBe('')
   })
   it('ô rỗng xóa ô', () => {
     const g = emptyTimetableGrid()
@@ -219,5 +229,84 @@ describe('slotsToGrid / gridToSlots', () => {
     g[4]![0] = 'A'
     const r = gridToSlots(g, T)
     expect(r.ok && r.slots.map((s) => s.subject)).toEqual(['A', 'B', 'C'])
+  })
+})
+
+describe('toàn trường (D-124)', () => {
+  const slot = (
+    classId: string,
+    d: number,
+    s: 'MORNING' | 'AFTERNOON',
+    p: number,
+    teacherId: string | null
+  ) => ({ classId, slots: [{ dayOfWeek: d, session: s, period: p, teacherId }] })
+
+  it('findTeacherClashes: cùng GV, cùng ô, ≥ 2 lớp', () => {
+    expect(
+      findTeacherClashes([
+        slot('a', 2, 'MORNING', 1, 't1'),
+        slot('b', 2, 'MORNING', 1, 't1'),
+        slot('c', 2, 'MORNING', 2, 't1'),
+        slot('d', 3, 'AFTERNOON', 5, null),
+        slot('e', 3, 'AFTERNOON', 5, null)
+      ])
+    ).toEqual([
+      { teacherId: 't1', dayOfWeek: 2, session: 'MORNING', period: 1, classIds: ['a', 'b'] }
+    ])
+    expect(findTeacherClashes([])).toEqual([])
+  })
+
+  it('teacherCellLabel: họ tên, trùng tên ⇒ email', () => {
+    expect(teacherCellLabel(T[0]!, T)).toBe('Nguyễn Văn Bình')
+    expect(teacherCellLabel(T[1]!, T)).toBe('hoa1@truong.vn')
+  })
+
+  it('khối và thứ tự lớp', () => {
+    expect(gradeOfClassName('10A1')).toBe(10)
+    expect(gradeOfClassName('Lớp X')).toBe(0)
+    const names = ['12A1', '6A10', '6A2', '10A1', 'Z'].map((name) => ({ name }))
+    expect(names.sort(compareClassesBySchoolOrder).map((x) => x.name)).toEqual([
+      '6A2',
+      '6A10',
+      '10A1',
+      '12A1',
+      'Z'
+    ])
+  })
+
+  it('lưới 30 hàng × 2 cột mỗi lớp, dán và đọc lại', () => {
+    expect(SCHOOL_GRID_ROWS).toHaveLength(30)
+    expect(SCHOOL_GRID_ROWS[5]).toEqual({ dayOfWeek: 3, period: 1 })
+    expect(schoolColInfo(3)).toEqual({ classIndex: 1, session: 'AFTERNOON' })
+    const g = emptySchoolGrid(2)
+    expect(g[0]).toHaveLength(4)
+    const r = schoolPasteInto(g, { row: 0, col: 1 }, [['Toán - Nguyễn Văn Bình', 'Lý']])
+    expect(r.ignored).toBe(0)
+    expect(schoolGridToClassSlots(r.grid, 0, T)).toEqual({
+      ok: true,
+      slots: [{ dayOfWeek: 2, session: 'AFTERNOON', period: 1, subject: 'Toán', teacherId: 't1' }]
+    })
+    const out1 = schoolGridToClassSlots(r.grid, 1, T)
+    expect(out1.ok && out1.slots[0]?.subject).toBe('Lý')
+    expect(schoolPasteInto(g, { row: 29, col: 3 }, [['a', 'b']]).ignored).toBe(1)
+    const back = schoolSlotsToGrid(
+      [
+        {
+          slots: [
+            {
+              id: 'x',
+              dayOfWeek: 2,
+              session: 'AFTERNOON',
+              period: 1,
+              subject: 'Toán',
+              teacherId: 't2',
+              teacherName: 'Trần Thị Hoa'
+            }
+          ]
+        }
+      ],
+      T
+    )
+    expect(back[0]![1]).toBe('Toán - hoa1@truong.vn')
   })
 })

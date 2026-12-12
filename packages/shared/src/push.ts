@@ -55,6 +55,11 @@ export type PushEvent =
       overdueMinutes: number
     }
   | { type: 'leave_ad_hoc'; leaveId: string; studentName: string; className: string | null }
+  | { type: 'timetable_changed'; className: string; weekStart: string }
+  | { type: 'timetable_teaching_changed'; weekStart: string }
+
+/** 'YYYY-MM-DD' -> 'DD/MM' */
+const dm = (d: string): string => d.slice(8, 10) + '/' + d.slice(5, 7)
 
 const cls = (className: string | null): string => (className ? ` · ${className}` : '')
 
@@ -158,6 +163,20 @@ function compose(e: PushEvent): PushMessage {
         body: `${e.studentName}${cls(e.className)} ra ngoài không có đơn — cần GVCN xác nhận`,
         url: '/hoc-vu/ra-vao-truong',
         tag: `leave-${e.leaveId}`
+      }
+    case 'timetable_changed':
+      return {
+        title: 'Thời khóa biểu thay đổi',
+        body: 'Thời khóa biểu lớp ' + e.className + ' (tuần ' + dm(e.weekStart) + ') vừa thay đổi',
+        url: '/hoc-vu/thoi-khoa-bieu',
+        tag: 'timetable-' + e.weekStart
+      }
+    case 'timetable_teaching_changed':
+      return {
+        title: 'Lịch dạy thay đổi',
+        body: 'Lịch dạy của bạn (tuần ' + dm(e.weekStart) + ') vừa thay đổi',
+        url: '/hoc-vu/thoi-khoa-bieu',
+        tag: 'timetable-' + e.weekStart
       }
   }
 }

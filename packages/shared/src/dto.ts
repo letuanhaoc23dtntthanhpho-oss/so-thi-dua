@@ -312,7 +312,36 @@ export type TimetableSlotDto = {
   teacherId: string | null
   teacherName: string | null
 }
-export type TimetableDto = { classId: string; className: string; slots: TimetableSlotDto[] }
+export type TimetableDto = {
+  classId: string
+  className: string
+  /** Thứ 2 (YYYY-MM-DD) của tuần đang xem. */
+  weekStart: string
+  /** Phiên bản lịch toàn trường của tuần; gửi lại làm `baseVersion` khi lưu. */
+  version: string
+  slots: TimetableSlotDto[]
+}
+export type TimetableSchoolClassDto = {
+  id: string
+  name: string
+  /** Khối (số đầu của tên lớp); 0 nếu không đọc được. */
+  grade: number
+  slots: TimetableSlotDto[]
+}
+export type TimetableSchoolDto = {
+  weekStart: string
+  version: string
+  classes: TimetableSchoolClassDto[]
+}
+export type TimetableClashDto = {
+  teacherId: string
+  dayOfWeek: number
+  session: DaySession
+  period: number
+  classIds: string[]
+  /** Có khi trùng tiết nằm ở tuần khác tuần đang lưu (tuần sau kế thừa). */
+  week?: string
+}
 export type TimetableTeacherDto = { id: string; fullName: string; email: string }
 
 export type AnnouncementAttachmentDto = {

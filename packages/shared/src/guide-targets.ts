@@ -291,10 +291,25 @@ export const GUIDE_TARGETS = {
     label: 'Tab Thời khóa biểu',
     capability: 'viewAcademics'
   },
-  'academics.edit-timetable': {
+  'timetable.week': {
     route: `${HOC_VU}/thoi-khoa-bieu`,
-    label: 'Nút Sửa lịch (thời khóa biểu)',
-    capability: 'manageAcademics'
+    label: 'Nút chuyển Tuần này / Tuần sau (thời khóa biểu)',
+    capability: 'viewAcademics'
+  },
+  'timetable.school-tab': {
+    route: `${HOC_VU}/thoi-khoa-bieu`,
+    label: 'Tab Sửa toàn trường (thời khóa biểu, chỉ trên máy tính)',
+    capability: 'isAdmin'
+  },
+  'timetable.class-tab': {
+    route: `${HOC_VU}/thoi-khoa-bieu`,
+    label: 'Tab Sửa từng lớp (thời khóa biểu, chỉ trên máy tính)',
+    capability: 'isAdmin'
+  },
+  'timetable.save': {
+    route: `${HOC_VU}/thoi-khoa-bieu`,
+    label: 'Nút Lưu thời khóa biểu (khi đang sửa)',
+    capability: 'isAdmin'
   },
   'academics.leave-tab': {
     route: HOC_VU,

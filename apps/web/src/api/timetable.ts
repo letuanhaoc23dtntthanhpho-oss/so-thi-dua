@@ -1,18 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { TimetableCellInput, TimetableDto, TimetableTeacherDto } from '@sotd/shared'
+import type {
+  TimetableCellInput,
+  TimetableDto,
+  TimetableSchoolDto,
+  TimetableTeacherDto
+} from '@sotd/shared'
 import { apiFetch } from './client'
 
 export const TIMETABLE_KEY = ['timetable'] as const
 
-/** `classId` null ⇒ lớp của chính HS (không gửi `classId`). */
-export function useTimetable(classId: string | null, enabled: boolean) {
+const weekQuery = (week: string) => `week=${encodeURIComponent(week)}`
+
+/** `classId` null ⇒ lớp của chính HS (không gửi `classId`). `week` = Thứ 2 của tuần cần xem. */
+export function useTimetable(classId: string | null, week: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...TIMETABLE_KEY, 'view', classId],
+    queryKey: [...TIMETABLE_KEY, 'view', classId, week],
     queryFn: () =>
       apiFetch<TimetableDto>(
-        `/timetable${classId ? `?classId=${encodeURIComponent(classId)}` : ''}`
+        `/timetable?${classId ? `classId=${encodeURIComponent(classId)}&` : ''}${weekQuery(week)}`
       ),
-    enabled
+    enabled,
+    refetchOnWindowFocus: false
+  })
+}
+
+/** Lịch mọi lớp trong một tuần (chỉ Quản lý). */
+export function useTimetableSchool(week: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...TIMETABLE_KEY, 'school', week],
+    queryFn: () => apiFetch<TimetableSchoolDto>(`/timetable/school?${weekQuery(week)}`),
+    enabled,
+    refetchOnWindowFocus: false
   })
 }
 
@@ -29,11 +47,35 @@ export function useTimetableTeachers(enabled: boolean) {
 export function useSaveTimetable() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (v: { classId: string; slots: TimetableCellInput[] }) =>
+    mutationFn: (v: {
+      classId: string
+      week: string
+      baseVersion: string
+      slots: TimetableCellInput[]
+    }) =>
       apiFetch<TimetableDto>(`/timetable/classes/${v.classId}`, {
         method: 'PUT',
-        body: { slots: v.slots }
+        body: { week: v.week, baseVersion: v.baseVersion, slots: v.slots }
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: TIMETABLE_KEY })
+  })
+}
+
+export function useSaveTimetableSchool() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: {
+      week: string
+      baseVersion: string
+      classes: { classId: string; slots: TimetableCellInput[] }[]
+    }) =>
+      apiFetch<TimetableSchoolDto>('/timetable/school', {
+        method: 'PUT',
+        body: v
+      }),
+    onSuccess: (dto, v) => {
+      qc.setQueryData([...TIMETABLE_KEY, 'school', v.week], dto)
+      void qc.invalidateQueries({ queryKey: TIMETABLE_KEY })
+    }
   })
 }
