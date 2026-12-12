@@ -10,7 +10,6 @@ import { suggestionsFor } from './suggestions'
 import { tourStore } from './tour-store'
 
 export const GREETING = 'Xin chào! Mình là trợ lý robot của Quảng Ninh Edu. Bạn cần mình giúp gì?'
-export const GEMINI_NOTICE = 'Câu hỏi được gửi tới Google Gemini — đừng nhập thông tin cá nhân.'
 const HISTORY_TURNS = 6
 
 export interface ChatPanelProps {
@@ -178,9 +177,6 @@ function Body({ onClose, pathname, loggedIn, ownerId }: Omit<ChatPanelProps, 'op
             onClick={() => send(text)}
           />
         </Space.Compact>
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>
-          {GEMINI_NOTICE}
-        </Typography.Text>
       </div>
       <Button
         type="text"

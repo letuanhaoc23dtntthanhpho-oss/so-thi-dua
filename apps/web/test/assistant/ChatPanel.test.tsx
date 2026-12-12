@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ConfigProvider } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ChatPanel, GEMINI_NOTICE, GREETING } from '../../src/assistant/ChatPanel'
+import { ChatPanel, GREETING } from '../../src/assistant/ChatPanel'
 import { CHAT_STORAGE_KEY } from '../../src/assistant/chat-storage'
 import { tourStore } from '../../src/assistant/tour-store'
 import { server } from '../msw'
@@ -43,12 +43,11 @@ beforeEach(() => sessionStorage.clear())
 afterEach(() => tourStore.stop())
 
 describe('ChatPanel', () => {
-  it('có lời chào, gợi ý theo trang và dòng cảnh báo Gemini', () => {
+  it('có lời chào, gợi ý theo trang, không có dòng chú thích Gemini', () => {
     renderPanel({ pathname: '/ne-nep/cham-diem' })
     expect(screen.getByText(GREETING)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /chấm điểm một phòng/i })).toBeInTheDocument()
-    expect(screen.getByText(GEMINI_NOTICE)).toBeInTheDocument()
-    expect(GEMINI_NOTICE).toContain('Google Gemini')
+    expect(screen.queryByText(/Gemini/)).not.toBeInTheDocument()
   })
 
   it('gợi ý khác nhau giữa trang khách và trang trong app', () => {
