@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { App, Button, Drawer, Form, Input, List, Select, Space, Spin, Tag } from 'antd'
+import { App, Button, Drawer, Form, Grid, Input, List, Select, Space, Spin, Tag } from 'antd'
 import {
   DeleteOutlined,
   DownloadOutlined,
@@ -68,6 +68,8 @@ function StudentsDrawer({
   onClose(): void
 }) {
   const students = useClassStudents(cls?.id ?? '', cls !== null)
+  // Điện thoại: nút Nhập/Xuất xuống một hàng dưới tiêu đề để không đè lên chữ.
+  const narrow = Grid.useBreakpoint().sm === false
   const [picked, setPicked] = useState<{ id: string; fullName: string } | null>(null)
   return (
     <Drawer
@@ -76,7 +78,7 @@ function StudentsDrawer({
       onClose={onClose}
       size="default"
       extra={
-        cls && canProfiles ? (
+        cls && canProfiles && !narrow ? (
           <Space wrap>
             <ImportButton
               kind="studentProfiles"
@@ -93,6 +95,21 @@ function StudentsDrawer({
         ) : null
       }
     >
+      {cls && canProfiles && narrow && (
+        <Space wrap style={{ marginBottom: 12 }}>
+          <ImportButton
+            kind="studentProfiles"
+            title={`Nhập hồ sơ học sinh lớp ${cls.name}`}
+            query={{ classId: cls.id }}
+          />
+          <Button
+            icon={<DownloadOutlined />}
+            href={exportUrl(`/classes/${cls.id}/students/export`, {})}
+          >
+            Xuất Excel
+          </Button>
+        </Space>
+      )}
       <Spin spinning={students.isLoading}>
         <List
           dataSource={students.data ?? []}

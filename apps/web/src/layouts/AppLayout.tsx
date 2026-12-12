@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Drawer, Grid, Layout, Menu, theme, Typography } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
 import { Link, Outlet, useLocation } from 'react-router'
-import { APP_NAME, SCHOOL_NAME } from '@sotd/shared'
+import { APP_NAME } from '@sotd/shared'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { HealthTag } from '../components/HealthTag'
 import { useAuth } from '../auth/AuthProvider'
@@ -202,41 +202,37 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
     </>
   )
 }
-/** Đầu menu trái: logo trường (D-111); cao 64px bằng thanh trên để menu thẳng hàng với khối nội dung. */
+/**
+ * Đầu menu trái: tên ứng dụng (không logo, không tên trường); cao 64px bằng thanh trên
+ * để menu thẳng hàng với khối nội dung. Thu gọn ⇒ chỉ chữ "QN".
+ */
 function SiderBrand({ collapsed }: { collapsed: boolean }) {
+  const { token } = theme.useToken()
   return (
     <div
+      aria-hidden="true"
       style={{
         height: 64,
         display: 'flex',
         alignItems: 'center',
         justifyContent: collapsed ? 'center' : 'flex-start',
-        gap: 10,
-        paddingInline: collapsed ? 0 : 16,
-        borderBottom: '1px solid rgba(5,5,5,0.06)'
+        paddingInline: collapsed ? 0 : 20,
+        borderBottom: '1px solid rgba(5,5,5,0.06)',
+        color: token.colorPrimary,
+        fontWeight: 700,
+        fontSize: collapsed ? 18 : 20,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden'
       }}
     >
-      <img
-        src="/images/logo-128.png"
-        srcSet="/images/logo-128.png 1x, /images/logo-256.png 2x"
-        width={collapsed ? 40 : 48}
-        height={collapsed ? 40 : 48}
-        alt={`Logo ${SCHOOL_NAME}`}
-        style={{ flexShrink: 0 }}
-      />
-      {!collapsed && (
-        <div style={{ fontSize: 11, lineHeight: '15px', fontWeight: 600, minWidth: 0 }}>
-          PTDT NỘI TRÚ
-          <br />
-          THCS &amp; THPT TP QUẢNG NINH
-        </div>
-      )}
+      {collapsed ? 'QN' : APP_NAME}
     </div>
   )
 }
 
 export function AppLayout() {
   const { me } = useAuth()
+  const { token } = theme.useToken()
   // Chừa chỗ cuối trang cho robot trợ lý (góc phải dưới) để không che phân trang/nút cuối trang.
   const robotRoom = useAuthProviders().data?.assistant === true ? ROBOT_SIZE + 16 : 0
   const screens = Grid.useBreakpoint()
@@ -321,19 +317,18 @@ export function AppLayout() {
             borderBottom: '1px solid rgba(5,5,5,0.06)'
           }}
         >
-          {mobile && (
-            <img
-              src="/images/logo-128.png"
-              width={28}
-              height={28}
-              alt=""
-              style={{ flexShrink: 0 }}
-            />
-          )}
+          {/* Máy tính: tên ứng dụng đã hiện ở đầu menu trái ⇒ tiêu đề chỉ giữ cho trình đọc màn hình. */}
           <Typography.Title
             level={1}
             ellipsis={{ tooltip: APP_NAME }}
-            style={{ margin: 0, fontSize: mobile ? 14 : 18, minWidth: 0, flex: 1 }}
+            style={{
+              margin: 0,
+              fontSize: mobile ? 16 : 18,
+              minWidth: 0,
+              flex: 1,
+              color: mobile ? token.colorPrimary : undefined,
+              ...(mobile ? {} : { clipPath: 'inset(50%)', height: 1, overflow: 'hidden' })
+            }}
           >
             {APP_NAME}
           </Typography.Title>

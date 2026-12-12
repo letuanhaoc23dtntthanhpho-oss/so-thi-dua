@@ -10,5 +10,9 @@ export const appTheme: ThemeConfig = {
     colorLinkHover: '#003eb3',
     colorError: '#cf1322',
     colorSuccess: '#237804'
+  },
+  components: {
+    // Chữ mục menu đang chọn nằm trên nền xanh nhạt: dùng xanh đậm hơn để đủ tương phản 4.5:1.
+    Menu: { itemSelectedColor: '#0c4a6e', horizontalItemSelectedColor: '#0c4a6e' }
   }
 }

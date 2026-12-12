@@ -52,18 +52,27 @@ export function RegisterPage() {
     }
   }, [ticket, form])
 
+  // Các ô của bước 1 "Thông tin tài khoản".
+  const step1Fields = [
+    'role',
+    'fullName',
+    ...(role === 'STUDENT' ? ['classId'] : []),
+    ...(needsPassword ? ['password', 'confirmPassword'] : [])
+  ]
+
   const goNext = async () => {
+    let fieldsOk = true
+    try {
+      await form.validateFields(step1Fields as never[])
+    } catch {
+      fieldsOk = false
+    }
     if (!ticket) {
       setNextError('Vui lòng xác minh email trước khi tiếp tục')
       return
     }
     setNextError(undefined)
-    try {
-      await form.validateFields(needsPassword ? ['password', 'confirmPassword'] : [])
-    } catch {
-      return
-    }
-    setStep(1)
+    if (fieldsOk) setStep(1)
   }
 
   const onFinish = (v: RegisterValues) => {
@@ -87,6 +96,7 @@ export function RegisterPage() {
       profile
     })
     if (!parsed.success) {
+      if (parsed.error.issues.some((i) => step1Fields.includes(String(i.path[0])))) setStep(0)
       form.setFields(
         parsed.error.issues.map((i) => ({
           name: i.path as never,
@@ -123,7 +133,7 @@ export function RegisterPage() {
         size="small"
         current={step}
         style={{ marginBottom: 20 }}
-        items={[{ title: 'Thông tin đăng nhập' }, { title: 'Thông tin cá nhân' }]}
+        items={[{ title: 'Thông tin tài khoản' }, { title: 'Thông tin cá nhân' }]}
       />
       {params.get('moi') === '1' && ticket?.via === 'GOOGLE' && (
         <Alert
@@ -147,10 +157,45 @@ export function RegisterPage() {
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.defaultPrevented) return
           if (!(e.target instanceof HTMLInputElement)) return
+          // Enter trong ô chọn Lớp là để chọn lớp, không phải sang bước sau.
+          if (e.target.closest('.ant-select')) return
           e.preventDefault()
           void goNext()
         }}
       >
+        <Form.Item label="Bạn là" name="role">
+          <Radio.Group
+            data-guide="register.role"
+            options={[
+              { value: 'STUDENT', label: 'Học sinh' },
+              { value: 'TEACHER', label: 'Giáo viên' }
+            ]}
+          />
+        </Form.Item>
+        <Form.Item
+          label="Họ và tên"
+          name="fullName"
+          rules={[
+            { required: true, whitespace: true, message: 'Vui lòng nhập họ và tên' },
+            { max: 100, message: 'Họ và tên tối đa 100 ký tự' }
+          ]}
+        >
+          <Input prefix={<UserOutlined />} autoComplete="name" data-guide="register.fullname" />
+        </Form.Item>
+        {role === 'STUDENT' && (
+          <Form.Item
+            label="Lớp"
+            name="classId"
+            rules={[{ required: true, message: 'Vui lòng chọn lớp' }]}
+          >
+            <Select
+              data-guide="register.class"
+              placeholder="Chọn lớp"
+              loading={classes.isPending}
+              options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </Form.Item>
+        )}
         <EmailVerifyField ticket={ticket} sendLabel="Gửi mã xác minh" />
         {needsPassword && (
           <>
@@ -205,40 +250,16 @@ export function RegisterPage() {
         )}
       </div>
       <div hidden={step !== 1}>
-        <Form.Item label="Bạn là" name="role">
-          <Radio.Group
-            data-guide="register.role"
-            options={[
-              { value: 'STUDENT', label: 'Học sinh' },
-              { value: 'TEACHER', label: 'Giáo viên' }
-            ]}
+        {role === 'STUDENT' ? (
+          <StudentProfileFields prefix={['profile']} />
+        ) : (
+          <Alert
+            type="info"
+            showIcon
+            title="Giáo viên không cần khai thêm thông tin cá nhân."
+            style={{ marginBottom: 16 }}
           />
-        </Form.Item>
-        <Form.Item
-          label="Họ tên"
-          name="fullName"
-          rules={[
-            { required: true, whitespace: true, message: 'Vui lòng nhập họ tên' },
-            { max: 100, message: 'Họ tên tối đa 100 ký tự' }
-          ]}
-        >
-          <Input prefix={<UserOutlined />} autoComplete="name" data-guide="register.fullname" />
-        </Form.Item>
-        {role === 'STUDENT' && (
-          <Form.Item
-            label="Lớp"
-            name="classId"
-            rules={[{ required: true, message: 'Vui lòng chọn lớp' }]}
-          >
-            <Select
-              data-guide="register.class"
-              placeholder="Chọn lớp"
-              loading={classes.isPending}
-              options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-            />
-          </Form.Item>
         )}
-        {role === 'STUDENT' && <StudentProfileFields prefix={['profile']} />}
         <Form.Item
           name="acceptPrivacy"
           valuePropName="checked"

@@ -157,16 +157,16 @@ Mỗi lộ trình là một dãy bước theo thứ tự thao tác. Bước ghi 
 Trên điện thoại, thanh menu dưới chỉ chứa vài mục đầu; các mục còn lại nằm trong nút "Thêm" (`nav.more`, mở ngăn kéo từ dưới lên). Với mục menu có thể nằm trong "Thêm" (thường là các mục cuối như Học vụ, Quản lý tài khoản, Quản lý lớp học, Nội dung chấm, Nhân sự), thêm bước `nav.more` ngay trước mục đó; trên máy tính bước này tự bị bỏ qua khi mục đã thấy sẵn.
 
 ### Đăng ký tài khoản mới
-Ai làm: Khách (trang `/dang-ky`). Đăng ký chia 2 bước: bước 1 "Thông tin đăng nhập" (email, mã xác minh, mật khẩu), bước 2 "Thông tin cá nhân". Các ô của bước 2 chỉ hiện sau khi bấm `register.next`, nên luôn đặt `register.next` ngay trước chúng. Nếu đăng ký bằng Google thì bước 1 không có ô mật khẩu.
-1. `register.email` — nhập email của bạn.
-2. `register.send-code` — bấm "Gửi mã xác minh", rồi mở thư lấy mã 6 số.
-3. `register.code` — nhập mã xác minh.
-4. `register.password` — đặt mật khẩu (6–72 ký tự).
-5. `register.confirm` — nhập lại mật khẩu cho khớp.
-6. `register.next` — bấm Tiếp theo để sang bước thông tin cá nhân.
-7. `register.role` — chọn bạn là học sinh hay giáo viên.
-8. `register.fullname` — nhập họ tên đầy đủ.
-9. `register.class` — học sinh chọn lớp của mình.
+Ai làm: Khách (trang `/dang-ky`). Đăng ký chia 2 bước: bước 1 "Thông tin tài khoản" (vai trò, họ và tên, lớp, email + mã xác minh, mật khẩu), bước 2 "Thông tin cá nhân" (học sinh khai CCCD, ngày sinh, giới tính, dân tộc, SĐT cá nhân, SĐT phụ huynh; giáo viên không cần khai). Các ô của bước 2 chỉ hiện sau khi bấm `register.next`, nên luôn đặt `register.next` ngay trước chúng. Nếu đăng ký bằng Google thì bước 1 không có ô mật khẩu.
+1. `register.role` — chọn bạn là học sinh hay giáo viên.
+2. `register.fullname` — nhập họ và tên đầy đủ.
+3. `register.class` — học sinh chọn lớp của mình.
+4. `register.email` — nhập email của bạn.
+5. `register.send-code` — bấm "Gửi mã xác minh", rồi mở thư lấy mã 6 số.
+6. `register.code` — nhập mã xác minh.
+7. `register.password` — đặt mật khẩu (6–72 ký tự).
+8. `register.confirm` — nhập lại mật khẩu cho khớp.
+9. `register.next` — bấm Tiếp theo để sang bước thông tin cá nhân (học sinh điền CCCD, ngày sinh, giới tính, dân tộc, số điện thoại).
 10. `register.accept` — tích đồng ý điều khoản quyền riêng tư.
 11. `register.submit` — bấm Đăng ký, sau đó chờ giáo viên duyệt.
 

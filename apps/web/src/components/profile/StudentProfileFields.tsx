@@ -1,4 +1,4 @@
-import { DatePicker, Form, Input, Radio, Select } from 'antd'
+import { Col, DatePicker, Form, Input, Radio, Row, Select } from 'antd'
 import { stripSpaces } from '../../lib/form-normalize'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
@@ -65,16 +65,15 @@ export function StudentProfileFields({ prefix = [] }: { prefix?: string[] }) {
   return (
     <>
       <Form.Item
-        label="Giới tính"
-        name={n('gender')}
-        rules={[{ required: true, message: 'Vui lòng chọn giới tính' }]}
+        label="Số CCCD / mã định danh"
+        name={n('nationalId')}
+        normalize={stripSpaces}
+        rules={[
+          { required: true, message: 'Vui lòng nhập số CCCD' },
+          { pattern: NATIONAL_ID_RE, message: 'Số CCCD gồm đúng 12 chữ số' }
+        ]}
       >
-        <Radio.Group
-          options={(Object.keys(GENDER_LABEL) as Gender[]).map((g) => ({
-            value: g,
-            label: GENDER_LABEL[g]
-          }))}
-        />
+        <Input inputMode="numeric" maxLength={16} />
       </Form.Item>
       <Form.Item
         label="Ngày sinh"
@@ -90,32 +89,40 @@ export function StudentProfileFields({ prefix = [] }: { prefix?: string[] }) {
           disabledDate={(d) => d.isAfter(dayjs())}
         />
       </Form.Item>
+      {/* Giới tính và Dân tộc chung một dòng. */}
+      <Row gutter={12}>
+        <Col span={12}>
+          <Form.Item
+            label="Giới tính"
+            name={n('gender')}
+            rules={[{ required: true, message: 'Vui lòng chọn giới tính' }]}
+          >
+            <Radio.Group
+              options={(Object.keys(GENDER_LABEL) as Gender[]).map((g) => ({
+                value: g,
+                label: GENDER_LABEL[g]
+              }))}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={12}>
+          <Form.Item
+            label="Dân tộc"
+            name={n('ethnicity')}
+            rules={[{ required: true, message: 'Vui lòng chọn dân tộc' }]}
+          >
+            <Select
+              aria-label="Dân tộc"
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn dân tộc"
+              options={ETHNICITIES.map((e) => ({ value: e, label: e, title: e }))}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
       <Form.Item
-        label="Dân tộc"
-        name={n('ethnicity')}
-        rules={[{ required: true, message: 'Vui lòng chọn dân tộc' }]}
-      >
-        <Select
-          aria-label="Dân tộc"
-          showSearch
-          optionFilterProp="label"
-          placeholder="Chọn dân tộc"
-          options={ETHNICITIES.map((e) => ({ value: e, label: e, title: e }))}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Số CCCD / mã định danh"
-        name={n('nationalId')}
-        normalize={stripSpaces}
-        rules={[
-          { required: true, message: 'Vui lòng nhập số CCCD' },
-          { pattern: NATIONAL_ID_RE, message: 'Số CCCD gồm đúng 12 chữ số' }
-        ]}
-      >
-        <Input inputMode="numeric" maxLength={16} />
-      </Form.Item>
-      <Form.Item
-        label="SĐT học sinh (không bắt buộc)"
+        label="SĐT cá nhân (không bắt buộc)"
         name={n('phone')}
         normalize={stripSpaces}
         rules={[{ pattern: PHONE_RE, message: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0' }]}

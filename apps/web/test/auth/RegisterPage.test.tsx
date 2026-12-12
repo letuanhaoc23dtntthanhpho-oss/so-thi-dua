@@ -48,9 +48,18 @@ type U = ReturnType<typeof renderWithProviders>['user']
 
 const emailTicket: SignupTicket = { email: 'an@truong.vn', via: 'EMAIL', fullName: null }
 
-/** Tab 1 → Tab 2 (đã có vé): điền mật khẩu nếu có ô, bấm Tiếp theo. */
+/** Chọn lớp 10A1 trong ô Lớp. */
+async function pickClass(user: U) {
+  await user.click(screen.getByLabelText('Lớp'))
+  await user.click(await screen.findByText('10A1'))
+}
+
+/** Tab 1 → Tab 2 (đã có vé): điền họ tên, lớp, mật khẩu nếu thiếu, bấm Tiếp theo. */
 async function toStep2(user: U, password = '123456') {
   await screen.findByText('✓ Đã xác minh')
+  const name = screen.getByLabelText('Họ và tên')
+  if (!(name as HTMLInputElement).value) await user.type(name, 'Lò Văn An')
+  if (screen.queryByLabelText('Lớp')) await pickClass(user)
   if (screen.queryByLabelText('Mật khẩu')) {
     await user.type(screen.getByLabelText('Mật khẩu'), password)
     await user.type(screen.getByLabelText('Xác nhận lại mật khẩu'), password)
@@ -61,15 +70,20 @@ async function toStep2(user: U, password = '123456') {
 
 it('tab 1 có đủ trường; chưa xác minh email thì Tiếp theo không đi tiếp', async () => {
   const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
-  expect(await screen.findByText('Thông tin đăng nhập')).toBeInTheDocument()
+  expect(await screen.findByText('Thông tin tài khoản')).toBeInTheDocument()
   expect(screen.getByText('Thông tin cá nhân')).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Gửi mã xác minh' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Học sinh')).toBeInTheDocument()
+  expect(screen.getByLabelText('Giáo viên')).toBeInTheDocument()
+  expect(screen.getByLabelText('Họ và tên')).toBeInTheDocument()
+  expect(screen.getByLabelText('Lớp')).toBeInTheDocument()
   expect(screen.getByLabelText('Email')).toBeInTheDocument()
   expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument()
   expect(screen.getByLabelText('Xác nhận lại mật khẩu')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Tiếp theo' }))
   expect(await screen.findByText('Vui lòng xác minh email trước khi tiếp tục')).toBeInTheDocument()
+  expect(screen.getByText('Vui lòng nhập họ và tên')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument()
 })
 
@@ -84,23 +98,23 @@ it('mật khẩu nhập lại không khớp: chặn Tiếp theo', async () => {
   expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument()
 })
 
-it('tab 2 có Bạn là, Họ tên, Lớp, ô đồng ý; Quay lại giữ giá trị đã nhập', async () => {
+it('tab 2 có hồ sơ cá nhân, ô đồng ý; Quay lại giữ giá trị đã nhập ở tab 1', async () => {
   ticket = emailTicket
   const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
   await toStep2(user)
-  expect(screen.getByLabelText('Học sinh')).toBeInTheDocument()
-  expect(screen.getByLabelText('Giáo viên')).toBeInTheDocument()
-  expect(screen.getByLabelText('Họ tên')).toBeInTheDocument()
-  expect(screen.getByLabelText('Lớp')).toBeInTheDocument()
+  expect(screen.getByLabelText('Số CCCD / mã định danh')).toBeInTheDocument()
+  expect(screen.getByLabelText('Ngày sinh')).toBeInTheDocument()
+  expect(screen.getByLabelText('SĐT phụ huynh')).toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ })).toBeInTheDocument()
-  await user.type(screen.getByLabelText('Họ tên'), 'Lò Văn An')
+  expect(screen.getByRole('button', { name: 'Quay lại' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Quay lại' }))
   expect(await screen.findByRole('button', { name: 'Tiếp theo' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Họ và tên')).toHaveValue('Lò Văn An')
+  expect(document.querySelector('.ant-select-content[title="10A1"]')).not.toBeNull()
   expect(screen.getByLabelText('Mật khẩu')).toHaveValue('123456')
   expect(screen.getByLabelText('Xác nhận lại mật khẩu')).toHaveValue('123456')
   await user.click(screen.getByRole('button', { name: 'Tiếp theo' }))
   await screen.findByRole('button', { name: 'Đăng ký' })
-  expect(screen.getByLabelText('Họ tên')).toHaveValue('Lò Văn An')
 })
 
 async function sendCode(user: U, email = 'an@truong.vn') {
@@ -203,9 +217,10 @@ it('vé Google + ?moi=1: tab 1 không có ô mật khẩu, Tiếp theo đi đư�
   ).toBeInTheDocument()
   expect(await screen.findByText('✓ Đã xác minh')).toBeInTheDocument()
   expect(screen.getByLabelText('Email')).toHaveValue('an@gmail.com')
-  await waitFor(() => expect(screen.getByLabelText('Họ tên')).toHaveValue('Lò Văn An'))
+  await waitFor(() => expect(screen.getByLabelText('Họ và tên')).toHaveValue('Lò Văn An'))
   expect(screen.queryByLabelText('Mật khẩu')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Xác nhận lại mật khẩu')).not.toBeInTheDocument()
+  await pickClass(user)
   await user.click(screen.getByRole('button', { name: 'Tiếp theo' }))
   expect(await screen.findByRole('button', { name: 'Đăng ký' })).toBeInTheDocument()
 })
@@ -228,10 +243,14 @@ it('nút Tiếp tục với Google: hiện khi providers.google, ẩn khi false'
 it('ô Lớp chỉ hiện với Học sinh và là bắt buộc', async () => {
   ticket = emailTicket
   const { user } = renderWithProviders(<RegisterPage />)
-  await toStep2(user)
+  await screen.findByText('✓ Đã xác minh')
   expect(screen.getByLabelText('Lớp')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
+  await user.type(screen.getByLabelText('Họ và tên'), 'Lò Văn An')
+  await user.type(screen.getByLabelText('Mật khẩu'), '123456')
+  await user.type(screen.getByLabelText('Xác nhận lại mật khẩu'), '123456')
+  await user.click(screen.getByRole('button', { name: 'Tiếp theo' }))
   expect(await screen.findByText('Vui lòng chọn lớp')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument()
   await user.click(screen.getByLabelText('Giáo viên'))
   expect(screen.queryByLabelText('Lớp')).not.toBeInTheDocument()
 })
@@ -245,12 +264,7 @@ it('mật khẩu dưới 6 ký tự báo lỗi', async () => {
   expect(await screen.findByText('Mật khẩu tối thiểu 6 ký tự')).toBeInTheDocument()
 })
 
-async function fillForm(user: U) {
-  await toStep2(user)
-  await user.type(screen.getByLabelText('Họ tên'), 'Lò Văn An')
-  await user.click(screen.getByLabelText('Lớp'))
-  await user.click(await screen.findByText('10A1'))
-}
+const fillForm = (user: U) => toStep2(user)
 
 async function fillProfile(user: U) {
   await user.click(screen.getByLabelText('Nam'))
@@ -308,6 +322,7 @@ it('HS: hiện các ô hồ sơ; thiếu hồ sơ không gửi; GV không có ô
   expect(await screen.findByLabelText('Số CCCD / mã định danh')).toBeInTheDocument()
   expect(screen.getByLabelText('Ngày sinh')).toBeInTheDocument()
   expect(screen.getByLabelText('Dân tộc')).toBeInTheDocument()
+  expect(screen.getByLabelText('SĐT cá nhân (không bắt buộc)')).toBeInTheDocument()
   expect(screen.getByLabelText('SĐT phụ huynh')).toBeInTheDocument()
   await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
   await user.type(screen.getByLabelText('Số CCCD / mã định danh'), '12345')
@@ -317,6 +332,7 @@ it('HS: hiện các ô hồ sơ; thiếu hồ sơ không gửi; GV không có ô
   expect(called).toBe(false)
   await user.click(screen.getByLabelText('Giáo viên'))
   expect(screen.queryByLabelText('Số CCCD / mã định danh')).not.toBeInTheDocument()
+  expect(screen.getByText('Giáo viên không cần khai thêm thông tin cá nhân.')).toBeInTheDocument()
 })
 
 it('register lỗi signup_ticket_missing: bỏ vé trong bộ nhớ, mất huy hiệu, mở lại ô email, ẩn banner Google', async () => {
@@ -333,8 +349,6 @@ it('register lỗi signup_ticket_missing: bỏ vé trong bộ nhớ, mất huy h
   const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky?moi=1' })
   await screen.findByText('Chưa có tài khoản với Google này — hoàn tất đăng ký bên dưới')
   await toStep2(user)
-  await user.click(screen.getByLabelText('Lớp'))
-  await user.click(await screen.findByText('10A1'))
   await fillProfile(user)
   await user.click(screen.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý với/ }))
   await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
@@ -389,18 +403,18 @@ it('đăng ký thành công chuyển sang /cho-duyet, gửi acceptPrivacy: true 
   })
 })
 
-it('đánh dấu * trường bắt buộc, SĐT học sinh không bắt buộc', async () => {
+it('đánh dấu * trường bắt buộc, SĐT cá nhân không bắt buộc', async () => {
   ticket = emailTicket
   const { user } = renderWithProviders(<RegisterPage />)
   await screen.findByText('✓ Đã xác minh')
-  for (const t of ['Email', 'Mật khẩu', 'Xác nhận lại mật khẩu']) {
+  for (const t of ['Họ và tên', 'Lớp', 'Email', 'Mật khẩu', 'Xác nhận lại mật khẩu']) {
     expect(screen.getByText(t).closest('label')).toHaveClass('ant-form-item-required')
   }
   await toStep2(user)
-  for (const t of ['Họ tên', 'Lớp', 'SĐT phụ huynh', 'Số CCCD / mã định danh']) {
+  for (const t of ['SĐT phụ huynh', 'Số CCCD / mã định danh']) {
     expect(screen.getByText(t).closest('label')).toHaveClass('ant-form-item-required')
   }
-  expect(screen.getByText('SĐT học sinh (không bắt buộc)').closest('label')).not.toHaveClass(
+  expect(screen.getByText('SĐT cá nhân (không bắt buộc)').closest('label')).not.toHaveClass(
     'ant-form-item-required'
   )
 })
@@ -412,7 +426,7 @@ it('CCCD và SĐT có khoảng trắng vẫn hợp lệ', async () => {
   await user.type(screen.getByLabelText('Số CCCD / mã định danh'), '0220 1234 5678')
   await user.type(screen.getByLabelText('SĐT phụ huynh'), '0912 345 678')
   await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
-  await screen.findByText('Vui lòng chọn lớp')
+  await screen.findByText('Vui lòng chọn giới tính')
   expect(screen.queryByText('Số CCCD gồm đúng 12 chữ số')).toBeNull()
   expect(screen.queryByText('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0')).toBeNull()
 })
@@ -432,15 +446,31 @@ it('Enter ở tab 1 = Tiếp theo: không kiểm tra các trường ẩn của t
   const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
   await user.type(await screen.findByLabelText('Mật khẩu'), '123456{Enter}')
   expect(await screen.findByText('Vui lòng xác minh email trước khi tiếp tục')).toBeInTheDocument()
-  expect(screen.queryByText('Vui lòng nhập họ tên')).not.toBeInTheDocument()
-  expect(screen.queryByText('Vui lòng chọn lớp')).not.toBeInTheDocument()
+  expect(screen.queryByText('Vui lòng nhập SĐT phụ huynh')).not.toBeInTheDocument()
+  expect(screen.queryByText('Vui lòng đồng ý với Chính sách quyền riêng tư')).not.toBeInTheDocument()
 })
 
 it('Enter ở tab 1 khi đã có vé và mật khẩu khớp → sang tab 2', async () => {
   ticket = emailTicket
   const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
   await screen.findByText('✓ Đã xác minh')
+  await user.type(screen.getByLabelText('Họ và tên'), 'Lò Văn An')
+  await pickClass(user)
   await user.type(screen.getByLabelText('Mật khẩu'), '123456')
   await user.type(screen.getByLabelText('Xác nhận lại mật khẩu'), '123456{Enter}')
   expect(await screen.findByRole('button', { name: 'Đăng ký' })).toBeInTheDocument()
+})
+
+it('Enter khi đang ở ô chọn Lớp không sang tab 2', async () => {
+  ticket = emailTicket
+  const { user } = renderWithProviders(<RegisterPage />, { route: '/dang-ky' })
+  await screen.findByText('✓ Đã xác minh')
+  await user.type(screen.getByLabelText('Họ và tên'), 'Lò Văn An')
+  await user.type(screen.getByLabelText('Mật khẩu'), '123456')
+  await user.type(screen.getByLabelText('Xác nhận lại mật khẩu'), '123456')
+  await pickClass(user)
+  await user.click(screen.getByLabelText('Lớp'))
+  await user.keyboard('{Enter}')
+  expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Tiếp theo' })).toBeInTheDocument()
 })

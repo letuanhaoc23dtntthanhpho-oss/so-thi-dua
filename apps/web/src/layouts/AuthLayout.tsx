@@ -85,7 +85,8 @@ export function AuthLayout() {
         style={{
           background: '#fff',
           boxSizing: 'border-box',
-          width: mobile ? '100%' : 420,
+          // Máy tính: khung form chiếm 1/3 màn hình (tối thiểu 420px), ảnh nền phần còn lại.
+          width: mobile ? '100%' : 'max(420px, 33.333vw)',
           flex: mobile ? 1 : undefined,
           flexShrink: 0,
           minHeight: mobile ? undefined : '100dvh',

@@ -1,5 +1,6 @@
 import { Alert, Form, Select, Tag, Typography } from 'antd'
-import { dayKeyText, type WeeklyRankingDto } from '@sotd/shared'
+import { useState } from 'react'
+import { DEFAULT_PAGE_SIZE, dayKeyText, type WeeklyRankingDto } from '@sotd/shared'
 import { useReportWeeks, useWeeklyRanking } from '../../../api/reports'
 import { AnimatedNumber, StaggerRows } from '../../../components/motion'
 import { QueryErrorResult } from '../../../components/QueryState'
@@ -29,6 +30,9 @@ function GroupTable({
   group: Group
   categories: WeeklyRankingDto['categories']
 }) {
+  // Mỗi nhóm (THCS/THPT) phân trang riêng, phía client.
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   const columns: DataColumn<RankRow>[] = [
     {
       title: 'Hạng',
@@ -58,9 +62,12 @@ function GroupTable({
         rows={group.rows}
         rowKey={(r) => r.classId}
         columns={columns}
-        page={1}
-        pageSize={200}
-        onPageChange={() => undefined}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={(p, s) => {
+          setPage(s === pageSize ? p : 1)
+          setPageSize(s)
+        }}
         cardTitle={(r) => `${r.rank}. ${r.className}`}
       />
     </section>
@@ -129,7 +136,7 @@ export function RankingTab() {
             columns={[]}
             loading
             page={1}
-            pageSize={200}
+            pageSize={DEFAULT_PAGE_SIZE}
             onPageChange={() => undefined}
           />
         ) : groups.length === 0 ? (

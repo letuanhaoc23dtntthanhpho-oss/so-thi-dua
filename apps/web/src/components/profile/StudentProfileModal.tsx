@@ -35,7 +35,7 @@ export function ProfileDescriptions({ profile }: { profile: StudentProfileDto })
         { key: 'dob', label: 'Ngày sinh', children: formatDob(profile.dateOfBirth) },
         { key: 'eth', label: 'Dân tộc', children: profile.ethnicity },
         { key: 'nid', label: 'Số CCCD', children: profile.nationalId },
-        { key: 'phone', label: 'SĐT học sinh', children: profile.phone || '—' },
+        { key: 'phone', label: 'SĐT cá nhân', children: profile.phone || '—' },
         { key: 'parent', label: 'SĐT phụ huynh', children: profile.parentPhone }
       ]}
     />
