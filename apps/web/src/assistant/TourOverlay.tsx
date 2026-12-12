@@ -29,7 +29,7 @@ const MOBILE_MAX_WIDTH = 767
 const bottomOffset = (): number => (window.innerWidth <= MOBILE_MAX_WIDTH ? BOTTOM_NAV_HEIGHT : 0)
 
 const STYLE = `
-@keyframes qne-pulse{0%,100%{box-shadow:0 0 0 3px rgba(200,16,46,.28),0 0 14px 2px rgba(200,16,46,.35)}50%{box-shadow:0 0 0 7px rgba(200,16,46,.12),0 0 22px 6px rgba(200,16,46,.3)}}
+@keyframes qne-pulse{0%,100%{box-shadow:0 0 0 3px rgba(3,105,161,.28),0 0 14px 2px rgba(3,105,161,.35)}50%{box-shadow:0 0 0 7px rgba(3,105,161,.12),0 0 22px 6px rgba(3,105,161,.3)}}
 @keyframes qne-card-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .qne-tour-highlight{animation:qne-pulse 1.6s ease-in-out infinite}
 .qne-tour-card{animation:qne-card-in .25s ease-out both}
@@ -224,7 +224,7 @@ function TourRun({ steps, index }: { steps: GuideStep[]; index: number }) {
             top: rect.top - 4,
             width: rect.width + 8,
             height: rect.height + 8,
-            border: '3px solid #c8102e',
+            border: '3px solid #0369a1',
             borderRadius: 10,
             pointerEvents: 'none'
           }}
@@ -256,7 +256,7 @@ function TourRun({ steps, index }: { steps: GuideStep[]; index: number }) {
           ...(card.top !== undefined ? { top: card.top } : {}),
           ...(card.bottom !== undefined ? { bottom: card.bottom } : {}),
           background: '#fff',
-          border: '1px solid rgba(200,16,46,0.35)',
+          border: '1px solid rgba(3,105,161,0.35)',
           borderRadius: 12,
           boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
           padding: 12,

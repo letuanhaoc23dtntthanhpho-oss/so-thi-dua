@@ -3,7 +3,7 @@ import { ROBOT_SIZE } from './layout-for'
 
 export type RobotMode = 'idle' | 'flying' | 'talking'
 
-const RED = '#c8102e'
+const PRIMARY = '#0369a1'
 const CSS = `
 @keyframes qne-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes qne-blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
@@ -17,7 +17,7 @@ const CSS = `
 `
 
 /**
- * Robot chibi tự vẽ (SVG gốc, đỏ – trắng): đầu tròn có màn hình mặt, ăng-ten, thân đỏ, tay trắng.
+ * Robot chibi tự vẽ (SVG gốc, xanh – trắng): đầu tròn có màn hình mặt, ăng-ten, thân xanh, tay trắng.
  * `idle` nhún nhẹ và chớp mắt; `flying` có lửa đẩy; `talking` mở/đóng miệng.
  */
 export function RobotAvatar({
@@ -47,12 +47,12 @@ export function RobotAvatar({
         {mode === 'flying' && (
           <path className="qne-robot-flame" d="M26 59 Q32 74 38 59 Z" fill="#ffb703" />
         )}
-        <line x1="32" y1="6" x2="32" y2="13" stroke={RED} strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="32" cy="5" r="3.2" fill={RED} />
-        <rect x="20" y="45" width="24" height="14" rx="7" fill={RED} />
+        <line x1="32" y1="6" x2="32" y2="13" stroke={PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="32" cy="5" r="3.2" fill={PRIMARY} />
+        <rect x="20" y="45" width="24" height="14" rx="7" fill={PRIMARY} />
         <circle cx="32" cy="52" r="3" fill="#fff" />
-        <circle cx="15" cy="52" r="4.5" fill="#fff" stroke={RED} strokeWidth="2" />
-        <circle cx="49" cy="52" r="4.5" fill="#fff" stroke={RED} strokeWidth="2" />
+        <circle cx="15" cy="52" r="4.5" fill="#fff" stroke={PRIMARY} strokeWidth="2" />
+        <circle cx="49" cy="52" r="4.5" fill="#fff" stroke={PRIMARY} strokeWidth="2" />
         <rect
           x="9"
           y="13"
@@ -60,10 +60,10 @@ export function RobotAvatar({
           height="34"
           rx="15"
           fill="#fff"
-          stroke={RED}
+          stroke={PRIMARY}
           strokeWidth="3"
         />
-        <rect x="15" y="20" width="34" height="20" rx="10" fill={RED} />
+        <rect x="15" y="20" width="34" height="20" rx="10" fill={PRIMARY} />
         <circle className="qne-robot-eye" cx="25" cy="28" r="3.6" fill="#fff" />
         <circle className="qne-robot-eye" cx="39" cy="28" r="3.6" fill="#fff" />
         <circle cx="20" cy="35" r="2" fill="#ff8fa3" />

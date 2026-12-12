@@ -64,7 +64,7 @@ Web chỉ dùng capability để ẩn/hiện; API luôn kiểm lại quyền và
 | Trang chủ `/` | Tự chuyển đến mục đầu tiên trong menu của người dùng | `router.tsx` (`HomeRedirect`) |
 | Bảng dữ liệu chung | Ô tìm kiếm, lọc, phân trang, **Xuất Excel**, **Nhập Excel** | `components/table/*` |
 
-Theme đỏ – trắng: `apps/web/src/theme.ts`.
+Theme xanh nước biển – trắng (`#0369a1`): `apps/web/src/theme.ts`.
 
 ### 2.1. Menu chính (thứ tự hiển thị)
 
@@ -82,7 +82,7 @@ Theme đỏ – trắng: `apps/web/src/theme.ts`.
 
 ## 3. Trang công khai và đăng nhập
 
-Ba trang Đăng nhập / Đăng ký / Quên mật khẩu dùng chung bố cục: ảnh nền bên phải, sóng đỏ – trắng ở dưới, không logo và tên trường (`apps/web/src/layouts/AuthLayout.tsx`). Người đã đăng nhập vào các trang này sẽ bị chuyển vào app.
+Ba trang Đăng nhập / Đăng ký / Quên mật khẩu dùng chung bố cục: ảnh nền bên phải, sóng xanh – trắng ở dưới, không logo và tên trường (`apps/web/src/layouts/AuthLayout.tsx`). Người đã đăng nhập vào các trang này sẽ bị chuyển vào app.
 
 | Trang | Đường dẫn | Tính năng | Code web | API |
 |---|---|---|---|---|

@@ -31,7 +31,7 @@ function Bubble({ role, children }: { role: 'user' | 'assistant'; children: Reac
           maxWidth: '88%',
           padding: '8px 12px',
           borderRadius: 14,
-          background: mine ? '#c8102e' : '#f5f5f5',
+          background: mine ? '#0369a1' : '#f5f5f5',
           color: mine ? '#fff' : 'inherit',
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere'
@@ -47,7 +47,7 @@ function GuideCard({ steps, onStart }: { steps: GuideStep[]; onStart(): void }) 
   return (
     <div
       style={{
-        border: '1px solid rgba(200,16,46,0.35)',
+        border: '1px solid rgba(3,105,161,0.35)',
         borderRadius: 12,
         padding: 10,
         background: '#fff'
@@ -238,7 +238,7 @@ export function ChatPanel(props: ChatPanelProps) {
         background: '#fff',
         borderRadius: 14,
         boxShadow: '0 8px 32px rgba(0,0,0,0.22)',
-        border: '1px solid rgba(200,16,46,0.25)',
+        border: '1px solid rgba(3,105,161,0.25)',
         overflow: 'hidden'
       }}
     >

@@ -8,7 +8,7 @@ it('manifest hợp lệ', () => {
   const m = JSON.parse(readFileSync(pub('manifest.webmanifest'), 'utf8'))
   expect(m.start_url).toBe('/')
   expect(m.display).toBe('standalone')
-  expect(m.theme_color).toBe('#c8102e')
+  expect(m.theme_color).toBe('#0369a1')
   expect(m.lang).toBe('vi')
   const sizes = m.icons.map((i: { sizes: string }) => i.sizes)
   expect(sizes).toContain('192x192')

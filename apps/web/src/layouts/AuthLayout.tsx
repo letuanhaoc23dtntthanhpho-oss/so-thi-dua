@@ -24,7 +24,7 @@ export function AuthTitle({ children }: { children: ReactNode }) {
   )
 }
 
-/** Dải sóng đỏ – trắng trang trí cuối trang (đồng bộ màu chủ đạo #c8102e), không bắt sự kiện chuột. */
+/** Dải sóng xanh – trắng trang trí cuối trang (đồng bộ màu chủ đạo #0369a1), không bắt sự kiện chuột. */
 function BottomWaves({ height }: { height: number }) {
   return (
     <svg
@@ -45,17 +45,17 @@ function BottomWaves({ height }: { height: number }) {
     >
       <path
         d="M0,40 C240,110 480,0 760,35 C1040,75 1240,10 1440,45 L1440,160 L0,160 Z"
-        fill="#fde3e7"
+        fill="#e0f2fe"
         opacity="0.9"
       />
       <path
         d="M0,85 C300,35 560,135 860,85 C1120,45 1300,105 1440,70 L1440,160 L0,160 Z"
-        fill="#f07b8b"
+        fill="#7cc4ef"
         opacity="0.9"
       />
       <path
         d="M0,125 C320,92 620,158 940,120 C1180,95 1330,132 1440,112 L1440,160 L0,160 Z"
-        fill="#c8102e"
+        fill="#0369a1"
       />
     </svg>
   )
@@ -76,8 +76,8 @@ export function AuthLayout() {
         backgroundSize: 'cover',
         backgroundPosition: mobile ? 'center top' : 'center',
         backgroundRepeat: 'no-repeat',
-        // Màu nền khi ảnh chưa tải: đỏ theo màu chủ đạo (theme.ts colorPrimary).
-        backgroundColor: '#c8102e'
+        // Màu nền khi ảnh chưa tải: xanh theo màu chủ đạo (theme.ts colorPrimary).
+        backgroundColor: '#0369a1'
       }}
     >
       {mobile && <div aria-hidden="true" style={{ height: '30vh', flexShrink: 0 }} />}
@@ -102,7 +102,7 @@ export function AuthLayout() {
         <OfflineBanner />
         <Typography.Title
           level={2}
-          style={{ color: '#c8102e', fontWeight: 700, textAlign: 'center', margin: '0 0 16px' }}
+          style={{ color: '#0369a1', fontWeight: 700, textAlign: 'center', margin: '0 0 16px' }}
         >
           {APP_NAME}
         </Typography.Title>
