@@ -29,6 +29,7 @@ export type RoleKey =
   | 'principal'
   | 'vice'
   | 'guard'
+  | 'staff'
 
 export type ActorKey = Exclude<RoleKey, 'anon'>
 export const ACTOR_KEYS: ActorKey[] = [
@@ -41,7 +42,8 @@ export const ACTOR_KEYS: ActorKey[] = [
   'admin',
   'principal',
   'vice',
-  'guard'
+  'guard',
+  'staff'
 ]
 
 /** Trạng thái tài khoản (vai trò nền = ADMIN: nếu chỉ chặn theo vai trò thì sẽ lọt). */
@@ -113,6 +115,7 @@ export async function createSecurityFixture(
   const principal = await actor({ role: 'PRINCIPAL', fullName: 'Hiệu Trưởng Thử' })
   const vice = await actor({ role: 'VICE_PRINCIPAL', fullName: 'Phó Hiệu Trưởng Thử' })
   const guard = await actor({ role: 'GUARD', fullName: 'Bảo Vệ Thử' })
+  const staff = await actor({ role: 'STAFF', fullName: 'Nhân Viên Thử' })
 
   // Đích của thao tác quản trị.
   const victim = await createUser(prisma, { role: 'STUDENT', classId: classA.id })
@@ -247,7 +250,8 @@ export async function createSecurityFixture(
       admin,
       principal,
       vice,
-      guard
+      guard,
+      staff
     },
     states,
     ids: {
@@ -279,6 +283,19 @@ export async function createSecurityFixture(
       missing: randomUUID()
     },
     sentinels: SENTINELS
+  }
+}
+
+/** Đầu việc hợp lệ cho zod; vị trí không tồn tại ⇒ 400 nghiệp vụ (không phải lỗi quyền). */
+function secWorkItem() {
+  return {
+    positionId: randomUUID(),
+    section: 'Mục',
+    name: 'Việc',
+    unit: 'cái',
+    annualQty: 1,
+    complexity: 1,
+    coefficient: 1
   }
 }
 
@@ -423,7 +440,57 @@ export function sampleBody(
     },
     'POST /api/v1/scoring/undo': { evaluationIds: [randomUUID()] },
     'PUT /api/v1/timetable/classes/:classId': { week: '2026-12-07', baseVersion: 'x', slots: [] },
-    'PUT /api/v1/timetable/school': { week: '2026-12-07', baseVersion: 'x', classes: [] }
+    'PUT /api/v1/timetable/school': { week: '2026-12-07', baseVersion: 'x', classes: [] },
+    'PUT /api/v1/staff-eval/setting': { assignDay: 5, selfDay: 2, teamDay: 5 },
+    'POST /api/v1/staff-eval/departments': { name: `SEC-TO-${randomUUID().slice(0, 6)}` },
+    'PATCH /api/v1/staff-eval/departments/:id': { name: `SEC-TO-${randomUUID().slice(0, 6)}` },
+    'POST /api/v1/staff-eval/positions': {
+      name: `SEC-VT-${randomUUID().slice(0, 6)}`,
+      formula: 'STAFF',
+      quotaGroup: 'Nhân viên'
+    },
+    'PATCH /api/v1/staff-eval/positions/:id': {
+      name: 'SEC-VT',
+      formula: 'STAFF',
+      quotaGroup: 'Nhân viên'
+    },
+    'POST /api/v1/staff-eval/work-items': secWorkItem(),
+    'PATCH /api/v1/staff-eval/work-items/:id': secWorkItem(),
+    'PUT /api/v1/staff-eval/members/:userId': {
+      departmentId: null,
+      positionId: null,
+      isContract: false
+    },
+    'POST /api/v1/staff-eval/evaluations/:id/proposals': {
+      baseRevision: 0,
+      name: 'Việc thêm',
+      unit: 'buổi',
+      assigned: 1
+    },
+    'PATCH /api/v1/staff-eval/evaluations/:id/proposals/:taskId': {
+      baseRevision: 0,
+      accept: false,
+      reason: 'Không phù hợp'
+    },
+    'PUT /api/v1/staff-eval/evaluations/:id/self': {
+      baseRevision: 0,
+      criteria: [],
+      tasks: [],
+      strengths: '',
+      weaknesses: ''
+    },
+    'POST /api/v1/staff-eval/evaluations/:id/submit': { baseRevision: 0 },
+    'POST /api/v1/staff-eval/evaluations/:id/withdraw': { baseRevision: 0 },
+    'PUT /api/v1/staff-eval/evaluations/:id/review': { baseRevision: 0, criteria: [], tasks: [] },
+    'POST /api/v1/staff-eval/evaluations/:id/review/complete': { baseRevision: 0 },
+    'POST /api/v1/staff-eval/evaluations/:id/return': { baseRevision: 0, reason: 'Bổ sung' },
+    'PUT /api/v1/staff-eval/evaluations/:id/final': { baseRevision: 0, criteria: [], tasks: [] },
+    'POST /api/v1/staff-eval/evaluations/:id/reopen': { baseRevision: 0, reason: 'Xem lại' },
+    'POST /api/v1/staff-eval/approve': { items: [{ id: ANY_ID, baseRevision: 0 }] },
+    'PUT /api/v1/staff-eval/assignments': {
+      month: '2026-12',
+      members: [{ userId: ANY_ID, baseRevision: null, tasks: [] }]
+    }
   }
   return bodies[k]
 }
@@ -443,7 +510,10 @@ export function sampleQuery(method: string, url: string): string {
     'GET /api/v1/scoring/targets/list': `?categoryId=${ANY_ID}`,
     'GET /api/v1/scoring/targets/list/export': `?categoryId=${ANY_ID}`,
     'GET /api/v1/criteria/list': `?categoryId=${ANY_ID}`,
-    'GET /api/v1/criteria/list/export': `?categoryId=${ANY_ID}`
+    'GET /api/v1/criteria/list/export': `?categoryId=${ANY_ID}`,
+    'GET /api/v1/staff-eval/mine': '?month=2026-12',
+    'GET /api/v1/staff-eval/rows': '?month=2026-12',
+    'GET /api/v1/staff-eval/assignments': '?month=2026-12'
   }
   return q[k] ?? ''
 }

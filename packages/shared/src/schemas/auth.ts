@@ -13,7 +13,7 @@ const fullName = z
 export const registerSchema = z
   .object({
     fullName,
-    role: z.enum(['STUDENT', 'TEACHER']).default('STUDENT'),
+    role: z.enum(['STUDENT', 'TEACHER', 'STAFF']).default('STUDENT'),
     classId: z.string().uuid().optional(),
     password: password.optional(),
     profile: studentProfileSchema.optional(),

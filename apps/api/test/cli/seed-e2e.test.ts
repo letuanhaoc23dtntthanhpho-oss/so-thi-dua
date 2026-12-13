@@ -46,6 +46,22 @@ describe('seed-e2e', () => {
       where: { studentId: lane.longName.id }
     })
     expect(long.reason).toHaveLength(500)
+    // Đánh giá nhân sự: mỗi làn một tổ riêng, một Hiệu trưởng dùng chung
+    expect(m.principal.email).toBe('hieutruong@e2e.local')
+    expect(await prisma.user.count({ where: { role: 'PRINCIPAL' } })).toBe(1)
+    const depts = await prisma.department.findMany({ where: { name: { startsWith: 'Tổ E2E-' } } })
+    expect(depts.map((d) => d.name).sort()).toEqual(['Tổ E2E-M', 'Tổ E2E-T'])
+    expect(m.lanes.T?.department.id).not.toBe(lane.department.id)
+    const dm = depts.find((d) => d.id === lane.department.id)
+    expect(dm?.leadId).toBe(lane.staffLead.id)
+    expect(await prisma.staffProfile.count({ where: { departmentId: dm?.id } })).toBe(3)
+    const peer = await prisma.staffEvaluation.findUniqueOrThrow({
+      where: { id: lane.peerEvaluationId },
+      include: { tasks: true }
+    })
+    expect(peer.userId).toBe(lane.staffPeer.id)
+    expect(peer.status).toBe('DRAFT')
+    expect(peer.tasks).toHaveLength(1)
     expect(await loginAs(app, 'admin@e2e.local', 'e2e-matkhau-123')).toContain('sid=')
   })
 })

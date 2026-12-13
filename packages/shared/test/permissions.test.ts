@@ -164,7 +164,7 @@ describe('computeCapabilities', () => {
     ).toEqual(['confirmGate', 'viewLeave'])
     expect(c.viewDisciplineSummary).toBe(false)
   })
-  it('đúng 20 khóa capability', () => {
+  it('đúng 24 khóa capability', () => {
     expect(Object.keys(caps({ role: 'STUDENT' })).sort()).toEqual(
       [
         'isAdmin',
@@ -186,16 +186,147 @@ describe('computeCapabilities', () => {
         'requestLeaveForClassmates',
         'approveLeave',
         'confirmGate',
-        'viewStudentProfiles'
+        'viewStudentProfiles',
+        'selfEvaluate',
+        'reviewStaff',
+        'approveStaffEval',
+        'manageStaffEvalConfig'
       ].sort()
     )
+  })
+})
+
+describe('Nhân viên (STAFF, D-125)', () => {
+  it('chỉ đọc Thông báo/Thời khóa biểu: không nề nếp, không ra vào cổng, không hồ sơ học sinh', () => {
+    const c = caps({ role: 'STAFF' })
+    expect(
+      Object.entries(c)
+        .filter(([, v]) => v)
+        .map(([k]) => k)
+        .sort()
+    ).toEqual(['viewAcademics'])
+    expect(summaryScopeOf({ ...base, classId: null, role: 'STAFF' })).toEqual({ kind: 'NONE' })
+  })
+  it('có hồ sơ nhân sự thì được tự đánh giá', () => {
+    const staffEval = { hasProfile: true, leadsDepartment: false, overseesDepartment: false }
+    expect(caps({ role: 'STAFF', staffEval })).toMatchObject({
+      selfEvaluate: true,
+      reviewStaff: false,
+      viewDisciplineSummary: false,
+      confirmGate: false,
+      manageAcademics: false
+    })
+  })
+})
+
+describe('quyền đánh giá nhân sự (D-125)', () => {
+  const none = { hasProfile: false, leadsDepartment: false, overseesDepartment: false }
+  const se = (o: Partial<typeof none>) => ({ ...none, ...o })
+  const roles: Role[] = [
+    'STUDENT',
+    'TEACHER',
+    'HOMEROOM_TEACHER',
+    'VICE_PRINCIPAL',
+    'PRINCIPAL',
+    'ADMIN',
+    'GUARD',
+    'STAFF'
+  ]
+  const pick = (c: ReturnType<typeof caps>) => ({
+    selfEvaluate: c.selfEvaluate,
+    reviewStaff: c.reviewStaff,
+    approveStaffEval: c.approveStaffEval,
+    manageStaffEvalConfig: c.manageStaffEvalConfig
+  })
+
+  it('không có hồ sơ và không làm trưởng/phụ trách tổ: chỉ Hiệu trưởng review/duyệt, quản lý cấu hình', () => {
+    const got = Object.fromEntries(roles.map((r) => [r, pick(caps({ role: r }))]))
+    expect(got).toEqual({
+      STUDENT: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: false
+      },
+      TEACHER: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: false
+      },
+      HOMEROOM_TEACHER: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: false
+      },
+      VICE_PRINCIPAL: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: true
+      },
+      PRINCIPAL: {
+        selfEvaluate: false,
+        reviewStaff: true,
+        approveStaffEval: true,
+        manageStaffEvalConfig: true
+      },
+      ADMIN: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: true
+      },
+      GUARD: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: false
+      },
+      STAFF: {
+        selfEvaluate: false,
+        reviewStaff: false,
+        approveStaffEval: false,
+        manageStaffEvalConfig: false
+      }
+    })
+  })
+
+  it('có hồ sơ: mọi vai trò trừ học sinh tự đánh giá được', () => {
+    for (const r of roles) {
+      expect(caps({ role: r, staffEval: se({ hasProfile: true }) }).selfEvaluate).toBe(
+        r !== 'STUDENT'
+      )
+    }
+  })
+
+  it('trưởng tổ review được (trừ học sinh); không duyệt, không cấu hình', () => {
+    for (const r of roles) {
+      const c = caps({ role: r, staffEval: se({ leadsDepartment: true }) })
+      expect(c.reviewStaff).toBe(r !== 'STUDENT')
+    }
+    expect(caps({ role: 'TEACHER', staffEval: se({ leadsDepartment: true }) })).toMatchObject({
+      approveStaffEval: false,
+      manageStaffEvalConfig: false
+    })
+  })
+
+  it('phụ trách tổ chỉ có nghĩa với Phó hiệu trưởng (và Hiệu trưởng vốn đã có)', () => {
+    for (const r of roles) {
+      const c = caps({ role: r, staffEval: se({ overseesDepartment: true }) })
+      expect(c.reviewStaff).toBe(r === 'VICE_PRINCIPAL' || r === 'PRINCIPAL')
+    }
   })
 })
 
 describe('summaryScopeOf (D-80)', () => {
   const s = (o: Partial<In> & { role: Role; classId?: string | null }) =>
     summaryScopeOf({ ...base, classId: null, ...o })
-  it('Bảo vệ: NONE', () => expect(s({ role: 'GUARD' })).toEqual({ kind: 'NONE' }))
+  it('Bảo vệ, Nhân viên: NONE', () => {
+    expect(s({ role: 'GUARD' })).toEqual({ kind: 'NONE' })
+    expect(s({ role: 'STAFF' })).toEqual({ kind: 'NONE' })
+  })
   it('Admin, quản lý, Cờ đỏ, GV nề nếp: ALL', () => {
     expect(s({ role: 'ADMIN' })).toEqual({ kind: 'ALL' })
     expect(s({ role: 'PRINCIPAL' })).toEqual({ kind: 'ALL' })
@@ -229,5 +360,6 @@ describe('viewStudentProfiles (D-105)', () => {
     expect(caps({ role: 'TEACHER' }).viewStudentProfiles).toBe(false)
     expect(caps({ role: 'STUDENT' }).viewStudentProfiles).toBe(false)
     expect(caps({ role: 'GUARD' }).viewStudentProfiles).toBe(false)
+    expect(caps({ role: 'STAFF' }).viewStudentProfiles).toBe(false)
   })
 })

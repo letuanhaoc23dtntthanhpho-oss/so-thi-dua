@@ -10,6 +10,11 @@ export function isGuardRole(role: Role): boolean {
   return role === Role.GUARD
 }
 
+/** Nhân viên (D-125): không phải giáo viên; không thấy nề nếp, hồ sơ học sinh, ra vào cổng. */
+export function isStaffRole(role: Role): boolean {
+  return role === Role.STAFF
+}
+
 /** Mọi vai trò giáo viên (dùng cho truy vấn `role: { in: TEACHER_ROLES }`). */
 export const TEACHER_ROLES = [Role.TEACHER, Role.HOMEROOM_TEACHER] as const
 
@@ -26,5 +31,6 @@ export const ROLE_LABEL: Record<Role, string> = {
   [Role.VICE_PRINCIPAL]: 'Phó hiệu trưởng',
   [Role.PRINCIPAL]: 'Hiệu trưởng',
   [Role.ADMIN]: 'Quản trị viên',
-  [Role.GUARD]: 'Bảo vệ'
+  [Role.GUARD]: 'Bảo vệ',
+  [Role.STAFF]: 'Nhân viên'
 }

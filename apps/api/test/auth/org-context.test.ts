@@ -55,8 +55,11 @@ describe('ngữ cảnh đăng nhập thật', () => {
     expect(ca.editAnyScore).toBe(true)
     expect(cp.editAnyScore).toBe(false)
     expect(ca.handleAppeals).toBe(false)
-    const { editAnyScore: _a, ...restA } = ca
-    const { editAnyScore: _p, ...restP } = cp
+    // Đánh giá nhân sự (D-125): chỉ Hiệu trưởng review/duyệt phiếu, Quản trị chỉ cấu hình.
+    expect(cp).toMatchObject({ reviewStaff: true, approveStaffEval: true })
+    expect(ca).toMatchObject({ reviewStaff: false, approveStaffEval: false })
+    const { editAnyScore: _a, reviewStaff: _ra, approveStaffEval: _aa, ...restA } = ca
+    const { editAnyScore: _p, reviewStaff: _rp, approveStaffEval: _ap, ...restP } = cp
     expect(restA).toEqual(restP)
   })
 

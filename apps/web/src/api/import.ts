@@ -11,7 +11,8 @@ const INVALIDATE: Record<ImportKind, readonly (readonly string[])[]> = {
   criteria: [['criteria'], ['scoring-config']],
   redFlags: [['staff']],
   disciplineTeachers: [['staff']],
-  studentProfiles: [['student-profile'], ['classes', 'students']]
+  studentProfiles: [['student-profile'], ['classes', 'students']],
+  staffMembers: [['staff-eval']]
 }
 
 /** Query gửi kèm (vd `categoryId` cho `targets`/`criteria`). */

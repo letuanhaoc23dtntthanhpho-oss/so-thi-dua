@@ -15,8 +15,11 @@ import { buildMultipart } from '../helpers/multipart'
 import { buildWorkbook } from '../helpers/xlsx'
 import { buildZip } from '../helpers/zip'
 
+/** `staffMembers` cần quyền Quản trị: có test riêng (import-staff-members.test.ts). */
+type ImportKindHere = Exclude<ImportKind, 'staffMembers'>
+
 type Rows = (string | null)[][]
-const H: Record<ImportKind, string[]> = {
+const H: Record<ImportKindHere, string[]> = {
   classes: ['Tên lớp', 'Email GVCN'],
   targets: ['Tên đối tượng', 'Lớp phụ trách', 'Chấm (x)'],
   criteria: ['Tiêu chí', 'Điểm tối đa', 'Mã mức', 'Nội dung vi phạm', 'Điểm trừ', 'Đơn vị'],
@@ -32,7 +35,7 @@ const H: Record<ImportKind, string[]> = {
     'SĐT phụ huynh'
   ]
 }
-const file = (kind: ImportKind, rows: Rows) => buildWorkbook({ Sheet1: [H[kind], ...rows] })
+const file = (kind: ImportKindHere, rows: Rows) => buildWorkbook({ Sheet1: [H[kind], ...rows] })
 
 describe('nhập Excel theo màn', () => {
   let ctx: Awaited<ReturnType<typeof createTestApp>>
@@ -78,16 +81,16 @@ describe('nhập Excel theo màn', () => {
     }
     return ctx.app.inject({ method, url: `/api/v1${withCat(url)}`, headers })
   }
-  const preview = (kind: ImportKind, b: Buffer, actor?: typeof admin) =>
+  const preview = (kind: ImportKindHere, b: Buffer, actor?: typeof admin) =>
     send('POST', `/import/${kind}/preview`, { file: b, actor })
-  const commit = (kind: ImportKind, b: Buffer, ack = false, actor?: typeof admin) =>
+  const commit = (kind: ImportKindHere, b: Buffer, ack = false, actor?: typeof admin) =>
     send('POST', `/import/${kind}/commit?acknowledgeWarnings=${ack}`, { file: b, actor })
-  const pv = async (kind: ImportKind, rows: Rows, actor?: typeof admin) =>
+  const pv = async (kind: ImportKindHere, rows: Rows, actor?: typeof admin) =>
     (await preview(kind, await file(kind, rows), actor)).json() as ImportPreviewDto
   const msgs = (d: ImportPreviewDto) => d.errors.map((e) => `${e.row}:${e.message}`)
 
   describe('file mẫu', () => {
-    it.each(Object.keys(H) as ImportKind[])(
+    it.each(Object.keys(H) as ImportKindHere[])(
       '%s: tải được, sheet đầu chỉ có tiêu đề',
       async (kind) => {
         const r = await send('GET', `/import/${kind}/template`)
@@ -127,7 +130,7 @@ describe('nhập Excel theo màn', () => {
     })
 
     it('GV thường, HS: 403 mọi loại; chưa đăng nhập 401; loại lạ 404; đường cũ 404', async () => {
-      for (const kind of Object.keys(H) as ImportKind[]) {
+      for (const kind of Object.keys(H) as ImportKindHere[]) {
         const f = await file(kind, [['x']])
         for (const a of [teacher, student]) expect((await preview(kind, f, a)).statusCode).toBe(403)
       }

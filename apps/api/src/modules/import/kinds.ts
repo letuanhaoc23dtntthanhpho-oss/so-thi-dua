@@ -62,5 +62,18 @@ export const IMPORT_KIND_DEFS: Record<ImportKind, ImportKindDef> = {
       col('SĐT học sinh', false, '10 chữ số, bắt đầu bằng 0. Có thể để trống.'),
       col('SĐT phụ huynh', true, '10 chữ số, bắt đầu bằng 0.')
     ]
+  },
+  staffMembers: {
+    slug: 'nhan-su',
+    columns: [
+      col('Email', true, 'Email đăng nhập của người đang hoạt động, không phải học sinh.'),
+      col('Tổ', false, 'Tên tổ đã có trong cấu hình Đánh giá. Để trống thì giữ nguyên.'),
+      col('Vị trí', false, 'Tên vị trí việc làm đã có trong cấu hình. Để trống thì giữ nguyên.'),
+      col(
+        'Hợp đồng (x)',
+        false,
+        'x hoặc Có: nhân viên hợp đồng; Không: biên chế. Để trống thì giữ nguyên.'
+      )
+    ]
   }
 }

@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react'
 import {
+  AuditOutlined,
   BookOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
   TeamOutlined
 } from '@ant-design/icons'
 import type { Capabilities, GuideTargetId } from '@sotd/shared'
+import { STAFF_EVAL_ROOT, hasStaffEvalAccess } from '../pages/staff-eval/tabs'
 
 export type NavLeaf = {
   key: string
   path: string
   label: string
+  /** Nhãn ngắn trên thanh dưới (mobile); không có thì dùng `label`. */
+  shortLabel?: string
   icon?: ReactNode
   /** Điểm neo cho trợ lý robot (`data-guide`). */
   guide?: GuideTargetId
@@ -112,6 +116,14 @@ export function navFor(c: Capabilities): NavEntry[] {
       guide: 'nav.classes',
       icon: icon(<TeamOutlined />),
       show: c.approveUsers
+    },
+    {
+      key: 'staff-eval',
+      path: STAFF_EVAL_ROOT,
+      label: 'Đánh giá nhân sự',
+      shortLabel: 'Đánh giá',
+      icon: icon(<AuditOutlined />),
+      show: hasStaffEvalAccess(c)
     },
     {
       key: 'academics',

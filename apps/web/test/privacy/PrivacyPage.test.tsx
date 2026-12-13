@@ -16,6 +16,7 @@ const FIXED = [
   'Thông báo được giữ 3 tháng rồi tự động bị xóa.',
   'Tài khoản đã xóa được xóa hẳn sau 12 tháng.',
   'Khi bạn dùng nút Tiếp tục với Google, hệ thống chỉ nhận họ tên, địa chỉ email và mã định danh tài khoản Google của bạn để đăng nhập; hệ thống không nhận và không lưu mật khẩu Google.',
+  'Phiếu đánh giá được giữ lâu dài để phục vụ xét nâng lương và thi đua, kể cả sau khi tài khoản bị xóa. Điểm và nội dung phiếu không được gửi cho Trợ lý AI.',
   'Nhà trường xử lý dữ liệu cá nhân theo quy định về bảo vệ dữ liệu cá nhân của Việt Nam.'
 ]
 
@@ -28,6 +29,7 @@ it('hiện liên hệ mặc định, đủ mục và câu bắt buộc', async (
     'Chúng tôi thu thập dữ liệu gì',
     'Ai xem được dữ liệu',
     'Trợ lý AI',
+    'Dữ liệu đánh giá nhân sự',
     'Dữ liệu được giữ bao lâu',
     'Tuân thủ pháp luật',
     'Liên hệ'

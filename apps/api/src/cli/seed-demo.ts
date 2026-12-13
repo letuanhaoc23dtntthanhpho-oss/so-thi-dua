@@ -13,6 +13,7 @@ import type { Prisma, Role } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password'
 import { createPrisma, type PrismaClient } from '../lib/prisma'
 import { createCatalog, FULL_CATALOG, type CreatedCategory } from './seed-scoring-catalog'
+import { seedStaffEvalDemo, type DemoStaffPerson } from '../seeds/staff-eval-demo'
 import {
   AFTERNOON_PERIODS,
   ANNOUNCEMENTS,
@@ -46,6 +47,8 @@ export type DemoSummary = {
   appeals: number
   leaves: number
   announcements: number
+  staffProfiles: number
+  staffEvaluations: number
 }
 
 export function assertDemoAllowed(env: {
@@ -120,7 +123,13 @@ export async function seedDemo(
   const principal = mkUser(`hieutruong@${D}`, 'PRINCIPAL', 'Trần Quốc Hưng')
   const vice = mkUser(`hieupho@${D}`, 'VICE_PRINCIPAL', 'Lê Thị Thu Hà')
   const guard = mkUser(`baove@${D}`, 'GUARD', 'Nguyễn Văn Bảo')
-  for (const n of [admin, principal, vice, guard]) usedNames.add(n.fullName)
+  // Nhân viên (vai trò STAFF, D-125): kế toán, văn thư, y tế; tên cố định.
+  const staffUsers: UserRow[] = [
+    mkUser(`ketoan@${D}`, 'STAFF', 'Phạm Thị Hồng Nhung'),
+    mkUser(`vanthu@${D}`, 'STAFF', 'Vũ Đức Thành'),
+    mkUser(`yte@${D}`, 'STAFF', 'Hoàng Thị Minh Châu')
+  ]
+  for (const n of [admin, principal, vice, guard, ...staffUsers]) usedNames.add(n.fullName)
 
   // --- Học sinh: 10/lớp, giới tính xen kẽ (lẻ nam, chẵn nữ); 01 Lớp trưởng, 02 Cờ đỏ
   const students: UserRow[] = []
@@ -202,6 +211,7 @@ export async function seedDemo(
       principal,
       vice,
       guard,
+      ...staffUsers,
       ...students,
       ...waiting
     ] as Prisma.UserCreateManyInput[]
@@ -216,7 +226,7 @@ export async function seedDemo(
     })
   }
   await prisma.studentProfile.createMany({ data: profiles })
-  const userCount = teachers.length + 4 + students.length + waiting.length
+  const userCount = teachers.length + 4 + staffUsers.length + students.length + waiting.length
 
   // --- Nội dung chấm theo quy chế (seed-scoring-catalog) và đối tượng
   const cats = await createCatalog(prisma, FULL_CATALOG)
@@ -619,6 +629,33 @@ export async function seedDemo(
     data: classes.map((c) => ({ classId: c.id, weekStart: tkbWeek }))
   })
 
+  // --- Đánh giá nhân sự (D-125)
+  const TEAMS = ['Tự nhiên 1', 'Tự nhiên 2', 'Xã hội 1', 'Xã hội 2'] as const
+  const HC = 'Hành chính - Nuôi dưỡng'
+  const person = (u: UserRow, department: string | null, position: string): DemoStaffPerson => ({
+    id: u.id as string,
+    fullName: u.fullName,
+    department,
+    position
+  })
+  const staffPeople: DemoStaffPerson[] = [
+    person(principal, null, 'hieu_truong'),
+    person(vice, null, 'pho_hieu_truong'),
+    ...teachers.map((u, i) => person(u, TEAMS[Math.floor(i / 3) % 4] as string, 'giao_vien')),
+    person(guard, HC, 'bao_ve'),
+    person(staffUsers[0] as UserRow, HC, 'ke_toan'),
+    person(staffUsers[1] as UserRow, HC, 'van_thu'),
+    person(staffUsers[2] as UserRow, HC, 'y_te')
+  ]
+  const leads: Record<string, string> = { [HC]: staffUsers[0]?.id as string }
+  for (const [ti, t] of TEAMS.entries()) leads[t] = teachers[ti * 3]?.id as string
+  const staffEval = await seedStaffEvalDemo(prisma, {
+    people: staffPeople,
+    leads,
+    overseerId: vice.id as string,
+    now
+  })
+
   return {
     users: userCount,
     classes: classes.length,
@@ -633,7 +670,9 @@ export async function seedDemo(
     evaluations: evals.length,
     appeals: appeals.length,
     leaves: leaves.length,
-    announcements: announcements.length
+    announcements: announcements.length,
+    staffProfiles: staffEval.profiles,
+    staffEvaluations: staffEval.evaluations
   }
 }
 
@@ -658,7 +697,16 @@ async function main(): Promise<void> {
       { 'Vai trò': 'Hiệu trưởng', Email: `hieutruong@${D}`, 'Ghi chú': '' },
       { 'Vai trò': 'Hiệu phó', Email: `hieupho@${D}`, 'Ghi chú': '' },
       { 'Vai trò': 'Bảo vệ', Email: `baove@${D}`, 'Ghi chú': 'trực cổng' },
-      { 'Vai trò': 'GVCN', Email: `gv01@${D}`, 'Ghi chú': 'gv01..gv07 = chủ nhiệm 6A1..12A1' },
+      {
+        'Vai trò': 'Nhân viên',
+        Email: `ketoan@${D}, vanthu@${D}, yte@${D}`,
+        'Ghi chú': 'kế toán (tổ trưởng Hành chính), văn thư, y tế'
+      },
+      {
+        'Vai trò': 'GVCN',
+        Email: `gv01@${D}`,
+        'Ghi chú': 'gv01..gv07 = chủ nhiệm 6A1..12A1; gv01, gv04, gv07, gv10 là tổ trưởng'
+      },
       { 'Vai trò': 'GV bộ môn', Email: `gv10@${D}`, 'Ghi chú': 'chỉ dạy' },
       { 'Vai trò': 'GV nề nếp', Email: `gv08@${D}, gv09@${D}`, 'Ghi chú': 'GV bộ môn, chấm điểm' },
       { 'Vai trò': 'Lớp trưởng', Email: `hs.10a1.01@${D}`, 'Ghi chú': 'hs.<lớp>.01' },

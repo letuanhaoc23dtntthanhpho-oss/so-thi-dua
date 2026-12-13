@@ -135,7 +135,7 @@ function BottomNav({ entries, pathname }: { entries: NavEntry[]; pathname: strin
               data-guide={entry.guide}
             >
               {entry.icon}
-              <span>{entry.label}</span>
+              <span>{entry.shortLabel ?? entry.label}</span>
             </Link>
           )
         })}

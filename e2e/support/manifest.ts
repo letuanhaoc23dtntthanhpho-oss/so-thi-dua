@@ -25,12 +25,20 @@ export type E2eLane = {
   longName: E2eActor
   appealEvaluationId: string
   offlineLeaveId: string
+  /** Đánh giá nhân sự (D-125): mỗi làn một tổ riêng để các project chạy không giẫm nhau. */
+  department: { id: string; name: string }
+  staffLead: E2eActor
+  staffMember: E2eActor
+  staffPeer: E2eActor
+  /** Phiếu tháng này của staffPeer (DRAFT, đã giao 1 việc). */
+  peerEvaluationId: string
 }
 
 export type E2eManifest = {
   createdAt: string
   admin: E2eActor
   guard: E2eActor
+  principal: E2eActor
   lanes: Partial<Record<LaneCode, E2eLane>>
 }
 
@@ -58,7 +66,7 @@ export function authFile(actor: E2eActor): string {
 }
 
 export function allActors(m: E2eManifest): E2eActor[] {
-  const out: E2eActor[] = [m.admin, m.guard]
+  const out: E2eActor[] = [m.admin, m.guard, m.principal]
   for (const lane of Object.values(m.lanes)) {
     if (!lane) continue
     out.push(
@@ -71,7 +79,10 @@ export function allActors(m: E2eManifest): E2eActor[] {
       lane.studentAdHoc,
       lane.studentOffline,
       lane.studentReset,
-      lane.longName
+      lane.longName,
+      lane.staffLead,
+      lane.staffMember,
+      lane.staffPeer
     )
   }
   return out

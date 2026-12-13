@@ -53,6 +53,9 @@ import { reportsRoutes } from './modules/reports/reports.routes'
 import { timetableRoutes } from './modules/timetable/timetable.routes'
 import { announcementsRoutes } from './modules/announcements/announcements.routes'
 import { leaveRoutes } from './modules/leave/leave.routes'
+import { createStaffEvalConfigService } from './modules/staff-eval/config.service'
+import { staffEvalConfigRoutes } from './modules/staff-eval/config.routes'
+import { evaluationRoutes } from './modules/staff-eval/evaluations.routes'
 import type { PushSender } from './lib/push'
 import type { AssistantModel } from './lib/assistant-model'
 import { createAssistantService } from './modules/assistant/assistant.service'
@@ -249,7 +252,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     filesRoutes({ storage: deps.storage, secret: deps.env.FILE_URL_SECRET, clock: deps.clock }),
     { prefix: '/api/v1' }
   )
-  await app.register(importRoutes({ prisma: deps.prisma }), { prefix: '/api/v1' })
+  await app.register(importRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
   await app.register(
     scoringRoutes({
       prisma: deps.prisma,
@@ -280,7 +285,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/api/v1'
   })
 
-  await app.register(timetableRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), { prefix: '/api/v1' })
+  await app.register(timetableRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
 
   await app.register(
     announcementsRoutes({
@@ -295,6 +302,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(leaveRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
     prefix: '/api/v1'
   })
+
+  await app.register(evaluationRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
+
+  await app.register(
+    staffEvalConfigRoutes({
+      config: createStaffEvalConfigService({ prisma: deps.prisma, clock: deps.clock, notifier })
+    }),
+    { prefix: '/api/v1' }
+  )
 
   await app.register(
     assistantRoutes({

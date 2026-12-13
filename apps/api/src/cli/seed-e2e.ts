@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { vnDayKey, weekStartOf } from '@sotd/shared'
+import { vnDayKey, vnMonthKey, weekStartOf } from '@sotd/shared'
 import type { Prisma, Role } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password'
+import { seedStaffEvalCatalog } from '../seeds/staff-eval-seed'
 import { createCatalog, E2E_CATALOG, type CreatedCategory } from './seed-scoring-catalog'
 import { createPrisma, getDatabaseUrl, type PrismaClient } from '../lib/prisma'
 import {
@@ -69,6 +70,16 @@ export async function seedE2e(
   const admin = await mkUser('admin', `admin@${E2E_EMAIL_DOMAIN}`, 'Quản Trị E2E', 'ADMIN')
   const guard = await mkUser('guard', `baove@${E2E_EMAIL_DOMAIN}`, 'Bảo Vệ Cổng E2E', 'GUARD')
 
+  const principal = await mkUser(
+    'principal',
+    `hieutruong@${E2E_EMAIL_DOMAIN}`,
+    'Hiệu Trưởng E2E',
+    'PRINCIPAL'
+  )
+  await seedStaffEvalCatalog(prisma)
+  const giaoVien = await prisma.jobPosition.findUniqueOrThrow({ where: { key: 'giao_vien' } })
+  const evalMonth = vnMonthKey(now)
+
   const cats = await createCatalog(prisma, E2E_CATALOG)
   const cat = (k: string): CreatedCategory => cats.find((c) => c.key === k) as CreatedCategory
   const catClass = cat('nenep')
@@ -76,7 +87,7 @@ export async function seedE2e(
   const catArea = cat('khuvuc')
   const cleanCrit = catClass.criteria[0] as CreatedCategory['criteria'][number]
 
-  const manifest: E2eManifest = { createdAt: now.toISOString(), admin, guard, lanes: {} }
+  const manifest: E2eManifest = { createdAt: now.toISOString(), admin, guard, principal, lanes: {} }
 
   for (const code of o.lanes) {
     const x = code.toLowerCase()
@@ -237,6 +248,49 @@ export async function seedE2e(
       }
     })
 
+    // Tổ riêng của làn: 1 tổ trưởng, 2 thành viên (một người để thử mở phiếu của người khác).
+    const staffLead = await actor('staff-lead', `Thầy Tổ Trưởng ${code}`, 'TEACHER')
+    const staffMember = await actor('staff-member', `Cô Thành Viên ${code}`, 'TEACHER')
+    const staffPeer = await actor('staff-peer', `Thầy Đồng Nghiệp ${code}`, 'TEACHER')
+    const dept = await prisma.department.create({
+      data: {
+        name: `Tổ E2E-${code}`,
+        sortOrder: 100 + laneNo,
+        leadId: staffLead.id
+      }
+    })
+    await prisma.staffProfile.createMany({
+      data: [staffLead, staffMember, staffPeer].map((u) => ({
+        userId: u.id,
+        departmentId: dept.id,
+        positionId: giaoVien.id
+      }))
+    })
+    const peerEval = await prisma.staffEvaluation.create({
+      data: {
+        userId: staffPeer.id,
+        month: evalMonth,
+        status: 'DRAFT',
+        revision: 1,
+        fullName: staffPeer.fullName,
+        departmentId: dept.id,
+        departmentName: dept.name,
+        positionId: giaoVien.id,
+        positionName: giaoVien.name,
+        formula: giaoVien.formula
+      }
+    })
+    await prisma.staffEvalTask.create({
+      data: {
+        evaluationId: peerEval.id,
+        section: 'Nhiệm vụ khác',
+        name: `Việc của đồng nghiệp ${code}`,
+        unit: 'việc',
+        coefficient: 1,
+        assigned: 4
+      }
+    })
+
     const lane: E2eLane = {
       code,
       classId: cls.id,
@@ -254,7 +308,12 @@ export async function seedE2e(
       studentReset,
       longName,
       appealEvaluationId: ev.id,
-      offlineLeaveId: offline.id
+      offlineLeaveId: offline.id,
+      department: { id: dept.id, name: dept.name },
+      staffLead,
+      staffMember,
+      staffPeer,
+      peerEvaluationId: peerEval.id
     }
     manifest.lanes[code] = lane
   }

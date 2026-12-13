@@ -21,6 +21,7 @@ Trên điện thoại, menu nằm ở thanh dưới màn hình (mục dư nằm 
 | Giáo viên chủ nhiệm (GVCN) | Như Giáo viên, cộng: duyệt tài khoản học sinh lớp mình, quản lý lớp mình, duyệt đơn ra ngoài, gửi đề nghị xem lại, xem hồ sơ học sinh lớp mình |
 | Phó hiệu trưởng, Hiệu trưởng | Nhóm quản lý: quản lý tài khoản, lớp, nội dung chấm, nhân sự nề nếp, duyệt đơn |
 | Quản trị viên | Như nhóm quản lý, và sửa được mọi dòng điểm |
+| Nhân viên (kế toán, văn thư, y tế...) | Xem thông báo, thời khóa biểu; tự chấm **Đánh giá nhân sự** hằng tháng; không dùng phần nề nếp và ra/vào cổng |
 | Bảo vệ | Chỉ thấy màn hình "Quản lý học sinh ra/vào trường": bấm Ra/Về ở cổng |
 
 Quyền theo việc:
@@ -336,6 +337,14 @@ Ai làm: Bảo vệ (cũng dùng được: GVCN, Quản lý).
 Ai làm: Bảo vệ, GVCN, Quản lý.
 1. `nav.academics` — vào Quản lý học sinh ra/vào trường.
 2. `academics.adhoc` — bấm "Ra ngoài không có đơn", chọn học sinh và giờ về dự kiến.
+
+### Đánh giá nhân sự hằng tháng (cho giáo viên, nhân viên, cán bộ quản lý)
+Mục **Đánh giá nhân sự** (menu trái, hoặc nút Đánh giá ở thanh dưới trên điện thoại) dành cho giáo viên, nhân viên, tổ trưởng, Phó hiệu trưởng, Hiệu trưởng; học sinh không có mục này. Mỗi tháng một phiếu, theo thứ tự:
+1. **Giao việc** (tổ trưởng; Phó hiệu trưởng giao cho tổ trưởng; Hiệu trưởng giao cho Phó hiệu trưởng): vào Đánh giá nhân sự, tab **Giao việc** trên máy tính, chọn tháng, chọn người, bấm **Thêm từ danh mục** hoặc **Thêm việc tự do**, nhập số lượng, bấm **Lưu việc**. Có nút **Chép từ tháng trước**. Màn này chỉ dùng được trên máy tính hoặc máy tính bảng.
+2. **Tự chấm** (mỗi người): tab **Phiếu của tôi**, chọn tháng. Phần I chọn một trong 5 mức cho từng tiêu chí chung (tối đa 30 điểm). Phần II nhập số việc đã **Hoàn thành**; nếu có sai sót hoặc chậm hạn thì bấm **Có sai sót** hoặc **Chậm hạn** và nhập số việc ở mức 75%, 50%, 25%. Có thể **Đề nghị thêm việc** nếu làm thêm việc chưa được giao. Chấm xong bấm **Nộp phiếu**; chưa ai đánh giá thì bấm **Rút lại** để sửa. Hạn nộp hiện ngay đầu trang (trước ngày 02 tháng sau); nộp trễ vẫn nhận nhưng có nhãn "Nộp trễ".
+3. **Đánh giá của tổ** (tổ trưởng, Phó hiệu trưởng phụ trách): tab **Tổ của tôi**, bấm **Đánh giá** ở dòng người cần chấm, giữ hoặc sửa điểm (sửa thì ghi lý do), rồi **Hoàn tất đánh giá**, hoặc **Trả lại** kèm lý do.
+4. **Duyệt** (Hiệu trưởng): tab **Toàn trường**, mở phiếu rồi bấm **Duyệt**, hoặc tích chọn nhiều phiếu rồi bấm nút **Duyệt … phiếu đã chọn**. Phiếu đã duyệt bị khóa; chỉ Hiệu trưởng **Mở lại** được và phải ghi lý do.
+Sau khi duyệt, người được đánh giá thấy ba cột điểm (tự chấm, tổ, Hiệu trưởng) và mức xếp loại ở **Phiếu của tôi**. Chỉ cá nhân, tổ trưởng, Phó hiệu trưởng phụ trách tổ và Hiệu trưởng xem được điểm của một người; Quản trị viên chỉ cấu hình tổ, vị trí, danh mục việc và hạn nộp, không xem điểm. Robot không biết và không trả lời điểm của bất kỳ ai; nếu được hỏi điểm của ai đó, hãy nói rằng điểm chỉ xem được ở mục Đánh giá nhân sự.
 
 ### Đăng thông báo
 Ai làm: Giáo viên, GVCN, Quản lý.

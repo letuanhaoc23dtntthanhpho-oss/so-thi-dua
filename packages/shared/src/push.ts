@@ -57,9 +57,18 @@ export type PushEvent =
   | { type: 'leave_ad_hoc'; leaveId: string; studentName: string; className: string | null }
   | { type: 'timetable_changed'; className: string; weekStart: string }
   | { type: 'timetable_teaching_changed'; weekStart: string }
+  // Đánh giá nhân sự (D-125): nội dung không có điểm số.
+  | { type: 'staff_eval_assigned'; month: string }
+  | { type: 'staff_eval_submitted'; month: string; personName: string }
+  | { type: 'staff_eval_returned'; month: string }
+  | { type: 'staff_eval_approved'; month: string }
+  | { type: 'staff_eval_org_changed'; kind: 'lead' | 'overseer' | 'member'; text: string }
 
 /** 'YYYY-MM-DD' -> 'DD/MM' */
 const dm = (d: string): string => d.slice(8, 10) + '/' + d.slice(5, 7)
+
+/** 'YYYY-MM' -> 'MM/YYYY' */
+const my = (m: string): string => m.slice(5, 7) + '/' + m.slice(0, 4)
 
 const cls = (className: string | null): string => (className ? ` · ${className}` : '')
 
@@ -177,6 +186,41 @@ function compose(e: PushEvent): PushMessage {
         body: 'Lịch dạy của bạn (tuần ' + dm(e.weekStart) + ') vừa thay đổi',
         url: '/hoc-vu/thoi-khoa-bieu',
         tag: 'timetable-' + e.weekStart
+      }
+    case 'staff_eval_assigned':
+      return {
+        title: 'Bạn được giao việc',
+        body: `Phiếu đánh giá tháng ${my(e.month)} đã có việc được giao. Mở phiếu để xem.`,
+        url: `/danh-gia/phieu-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-assigned-${e.month}`
+      }
+    case 'staff_eval_submitted':
+      return {
+        title: 'Có phiếu đánh giá chờ bạn',
+        body: `${e.personName} đã nộp phiếu tháng ${my(e.month)}`,
+        url: `/danh-gia/to-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-submitted-${e.month}`
+      }
+    case 'staff_eval_returned':
+      return {
+        title: 'Phiếu đánh giá bị trả lại',
+        body: `Phiếu tháng ${my(e.month)} cần chỉnh sửa. Mở phiếu để xem lý do.`,
+        url: `/danh-gia/phieu-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-returned-${e.month}`
+      }
+    case 'staff_eval_org_changed':
+      return {
+        title: 'Thay đổi người phụ trách tổ',
+        body: e.text,
+        url: '/danh-gia/cau-hinh',
+        tag: `staff-eval-org-${e.kind}`
+      }
+    case 'staff_eval_approved':
+      return {
+        title: 'Phiếu đánh giá đã được duyệt',
+        body: `Phiếu tháng ${my(e.month)} đã được duyệt. Mở phiếu để xem kết quả.`,
+        url: `/danh-gia/phieu-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-approved-${e.month}`
       }
   }
 }

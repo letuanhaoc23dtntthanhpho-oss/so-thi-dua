@@ -218,6 +218,56 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
       url: '/hoc-vu/thoi-khoa-bieu',
       tag: 'timetable-2026-12-14'
     }
+  ],
+  [
+    'staff_eval_assigned',
+    { type: 'staff_eval_assigned', month: '2026-12' },
+    {
+      title: 'Bạn được giao việc',
+      body: 'Phiếu đánh giá tháng 12/2026 đã có việc được giao. Mở phiếu để xem.',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-12',
+      tag: 'staff-eval-assigned-2026-12'
+    }
+  ],
+  [
+    'staff_eval_submitted',
+    { type: 'staff_eval_submitted', month: '2026-12', personName: 'Lò Văn An' },
+    {
+      title: 'Có phiếu đánh giá chờ bạn',
+      body: 'Lò Văn An đã nộp phiếu tháng 12/2026',
+      url: '/danh-gia/to-cua-toi?thang=2026-12',
+      tag: 'staff-eval-submitted-2026-12'
+    }
+  ],
+  [
+    'staff_eval_returned',
+    { type: 'staff_eval_returned', month: '2026-12' },
+    {
+      title: 'Phiếu đánh giá bị trả lại',
+      body: 'Phiếu tháng 12/2026 cần chỉnh sửa. Mở phiếu để xem lý do.',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-12',
+      tag: 'staff-eval-returned-2026-12'
+    }
+  ],
+  [
+    'staff_eval_org_changed',
+    { type: 'staff_eval_org_changed', kind: 'lead', text: 'Tổ Tự nhiên 1: trưởng tổ đổi thành Lò Văn An' },
+    {
+      title: 'Thay đổi người phụ trách tổ',
+      body: 'Tổ Tự nhiên 1: trưởng tổ đổi thành Lò Văn An',
+      url: '/danh-gia/cau-hinh',
+      tag: 'staff-eval-org-lead'
+    }
+  ],
+  [
+    'staff_eval_approved',
+    { type: 'staff_eval_approved', month: '2026-12' },
+    {
+      title: 'Phiếu đánh giá đã được duyệt',
+      body: 'Phiếu tháng 12/2026 đã được duyệt. Mở phiếu để xem kết quả.',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-12',
+      tag: 'staff-eval-approved-2026-12'
+    }
   ]
 ]
 

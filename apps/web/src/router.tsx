@@ -173,6 +173,14 @@ export const appRoutes: RouteObject[] = [
                 Component: m.AcademicsPage
               }))
           },
+          {
+            path: '/danh-gia/phieu/:id',
+            lazy: lazyPage(() => import('./pages/staff-eval/EvaluationPage'), 'EvaluationPage')
+          },
+          {
+            path: '/danh-gia/:tab?',
+            lazy: lazyPage(() => import('./pages/staff-eval/StaffEvalPage'), 'StaffEvalPage')
+          },
           { path: '*', element: <Navigate to="/" replace /> }
         ]
       }

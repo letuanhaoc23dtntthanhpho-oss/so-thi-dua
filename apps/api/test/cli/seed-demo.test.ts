@@ -25,8 +25,8 @@ describe('seed-demo', () => {
     expect(s.profiles).toBe(74)
     expect(s.teachers).toBe(10)
     expect(s.homeroomTeachers).toBe(7)
-    expect(s.users).toBe(10 + 4 + 70 + 4)
-    expect(await prisma.user.count()).toBe(88)
+    expect(s.users).toBe(10 + 4 + 3 + 70 + 4)
+    expect(await prisma.user.count()).toBe(91)
     expect(await prisma.user.count({ where: { role: 'HOMEROOM_TEACHER' } })).toBe(7)
     expect(await prisma.user.count({ where: { role: 'TEACHER' } })).toBe(3)
     expect(await prisma.scoringTarget.count({ where: { category: { name: 'Lao động' } } })).toBe(3)
@@ -119,6 +119,30 @@ describe('seed-demo', () => {
     expect(nowYear - (p12?.dateOfBirth.getUTCFullYear() ?? 0)).toBeGreaterThanOrEqual(17)
     expect(await prisma.leaveRequest.count({ where: { status: 'REJECTED' } })).toBeGreaterThan(0)
     expect(await prisma.leaveRequest.count({ where: { status: 'CANCELLED' } })).toBeGreaterThan(0)
+
+    // Đánh giá nhân sự (D-125): tổ, vị trí, tổ trưởng, PHT phụ trách, phiếu đủ trạng thái
+    expect(s.staffProfiles).toBe(2 + 10 + 1 + 3)
+    expect(await prisma.staffProfile.count()).toBe(16)
+    expect(await prisma.staffProfile.count({ where: { departmentId: null } })).toBe(2)
+    expect(await prisma.user.count({ where: { role: 'STAFF' } })).toBe(3)
+    const depts = await prisma.department.findMany({ include: { lead: true, overseer: true } })
+    expect(depts).toHaveLength(5)
+    expect(depts.every((d) => d.lead !== null && d.overseer?.email === 'hieupho@demo.local')).toBe(
+      true
+    )
+    expect(depts.find((d) => d.name === 'Hành chính - Nuôi dưỡng')?.lead?.email).toBe(
+      'ketoan@demo.local'
+    )
+    const lastMonth = '2026-11'
+    const prev = await prisma.staffEvaluation.findMany({ where: { month: lastMonth } })
+    expect(new Set(prev.map((e) => e.status))).toEqual(
+      new Set(['APPROVED', 'REVIEWED', 'SUBMITTED', 'DRAFT'])
+    )
+    expect(
+      await prisma.staffEvaluation.count({ where: { month: '2026-12', status: 'DRAFT' } })
+    ).toBe(16)
+    expect(s.staffEvaluations).toBe(32)
+    expect(await prisma.staffEvalStage.count({ where: { stage: 'FINAL' } })).toBeGreaterThan(0)
 
     await expect(seedDemo(prisma, { password: 'demo123', now })).rejects.toThrow('demo_exists')
 

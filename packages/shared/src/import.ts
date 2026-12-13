@@ -8,7 +8,8 @@ export const IMPORT_KINDS = [
   'criteria',
   'redFlags',
   'disciplineTeachers',
-  'studentProfiles'
+  'studentProfiles',
+  'staffMembers'
 ] as const
 export type ImportKind = (typeof IMPORT_KINDS)[number]
 export const importKindSchema = z.enum(IMPORT_KINDS)
@@ -24,7 +25,8 @@ export const IMPORT_KIND_CAP: Record<ImportKind, keyof Capabilities> = {
   redFlags: 'manageRedFlags',
   disciplineTeachers: 'manageDisciplineTeachers',
   /** GVCN lớp đó hoặc Quản lý — API kiểm lại theo `classId`. */
-  studentProfiles: 'viewStudentProfiles'
+  studentProfiles: 'viewStudentProfiles',
+  staffMembers: 'manageStaffEvalConfig'
 }
 
 /** Tên màn (tiếng Việt) dùng trong thông báo "File không đúng mẫu màn X". */
@@ -34,7 +36,8 @@ export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
   criteria: 'Tiêu chí',
   redFlags: 'Cờ đỏ',
   disciplineTeachers: 'Giáo viên nề nếp',
-  studentProfiles: 'Hồ sơ học sinh'
+  studentProfiles: 'Hồ sơ học sinh',
+  staffMembers: 'Nhân sự'
 }
 
 export type ImportRowIssue = { row: number; message: string }

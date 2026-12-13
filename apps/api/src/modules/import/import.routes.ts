@@ -9,6 +9,8 @@ import {
   type ImportKind
 } from '@sotd/shared'
 import { HttpError } from '../../lib/http-error'
+import type { Clock } from '../../lib/clock'
+import type { Notifier } from '../push/notifier'
 import type { PrismaClient } from '../../lib/prisma'
 import { requireActive } from '../../plugins/auth'
 import { IMPORT_KIND_DEFS } from './kinds'
@@ -28,7 +30,11 @@ async function readUpload(req: FastifyRequest, kind: ImportKind): Promise<SheetR
   return readSheet(buf, kind)
 }
 
-export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync {
+export function importRoutes(deps: {
+  prisma: PrismaClient
+  clock: Clock
+  notifier: Notifier
+}): FastifyPluginAsync {
   const { prisma } = deps
   const params = z.object({ kind: z.string() })
 
@@ -80,7 +86,8 @@ export function importRoutes(deps: { prisma: PrismaClient }): FastifyPluginAsync
         return commitImport(prisma, kind, req.user!, await readUpload(req, kind), {
           acknowledgeWarnings: req.query.acknowledgeWarnings,
           categoryId: req.query.categoryId,
-          classId: req.query.classId
+          classId: req.query.classId,
+          hooks: deps
         })
       }
     )

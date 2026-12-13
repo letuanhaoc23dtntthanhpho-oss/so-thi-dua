@@ -61,6 +61,11 @@ it('Bảo vệ: không có nhóm, home = /hoc-vu/ra-vao-truong', () => {
   expect(top(c)).toEqual(['Quản lý học sinh ra/vào trường'])
   expect(homePathFor(c)).toBe('/hoc-vu/ra-vao-truong')
 })
+it('Nhân viên: chỉ có Học vụ (Thông báo), không có nhóm Nề nếp', () => {
+  const c = caps({ role: 'STAFF' })
+  expect(top(c)).toEqual(['Học vụ'])
+  expect(homePathFor(c)).toBe('/hoc-vu')
+})
 it('menu trái không còn mục Tài khoản; đường /tai-khoan/* có breadcrumb riêng', () => {
   const entries = navFor(caps({}))
   expect(navLeaves(entries).map((l) => l.path)).not.toContain('/tai-khoan')

@@ -8,7 +8,8 @@ export const Role = {
   VICE_PRINCIPAL: 'VICE_PRINCIPAL',
   PRINCIPAL: 'PRINCIPAL',
   ADMIN: 'ADMIN', // Quản trị viên hệ thống, tài khoản riêng, tách khỏi Hiệu trưởng (D-29)
-  GUARD: 'GUARD' // Bảo vệ: chỉ xem/xác nhận Ra ngoài ở cổng
+  GUARD: 'GUARD', // Bảo vệ: chỉ xem/xác nhận Ra ngoài ở cổng
+  STAFF: 'STAFF' // Nhân viên (kế toán, văn thư, y tế...): xem Thông báo, không thuộc nề nếp/ra vào cổng (D-125)
 } as const
 export type Role = (typeof Role)[keyof typeof Role]
 

@@ -6,6 +6,8 @@ interface ApiFetchInit {
   method?: string
   body?: unknown
   signal?: AbortSignal
+  /** Cho phép yêu cầu hoàn tất khi trang đã đóng (đóng/ẩn trang). */
+  keepalive?: boolean
 }
 
 interface StandardErrorBody {
@@ -36,7 +38,7 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
   if (method !== 'GET') {
     headers['X-App'] = 'sotd'
   }
-  return send<T>(path, { method, headers, body, signal: init?.signal })
+  return send<T>(path, { method, headers, body, signal: init?.signal, keepalive: init?.keepalive })
 }
 
 /** Tải một file lên (multipart/form-data). Không đặt Content-Type: trình duyệt tự thêm boundary. */
@@ -48,7 +50,13 @@ export async function apiUpload<T>(path: string, file: File, field = 'file'): Pr
 
 async function send<T>(
   path: string,
-  init: { method: string; headers: Record<string, string>; body?: BodyInit; signal?: AbortSignal }
+  init: {
+    method: string
+    headers: Record<string, string>
+    body?: BodyInit
+    signal?: AbortSignal
+    keepalive?: boolean
+  }
 ): Promise<T> {
   const { method, headers, body } = init
   let response: Response
@@ -58,7 +66,8 @@ async function send<T>(
       headers,
       body,
       credentials: 'include',
-      signal: init.signal
+      signal: init.signal,
+      ...(init.keepalive ? { keepalive: true } : {})
     })
   } catch (err) {
     if (init.signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {

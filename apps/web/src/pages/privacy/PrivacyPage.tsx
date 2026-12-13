@@ -49,17 +49,32 @@ export function PrivacyPage() {
       <Typography.Title level={3}>Trợ lý AI</Typography.Title>
       <Typography.Paragraph>
         Mọi người dùng web, kể cả học sinh và khách chưa đăng nhập, đều có thể hỏi trợ lý robot.
-        Không nhập thông tin cá nhân, mật khẩu hay chuyện riêng tư vào ô hỏi. Khi bạn hỏi trợ lý, câu
-        hỏi của bạn (đã che email và dãy số dài như số điện thoại, số căn cước), vài câu hội thoại
-        gần nhất, trang đang mở, vai trò và quyền của bạn được gửi tới Google Gemini (gói miễn phí)
-        để trả lời. Hệ thống không gửi họ tên, email, điểm hay dữ liệu học sinh. Với gói miễn phí,
-        Google có thể dùng nội dung câu hỏi để cải thiện sản phẩm của họ và người kiểm duyệt của
-        Google có thể đọc các câu hỏi đó.
+        Không nhập thông tin cá nhân, mật khẩu hay chuyện riêng tư vào ô hỏi. Khi bạn hỏi trợ lý,
+        câu hỏi của bạn (đã che email và dãy số dài như số điện thoại, số căn cước), vài câu hội
+        thoại gần nhất, trang đang mở, vai trò và quyền của bạn được gửi tới Google Gemini (gói miễn
+        phí) để trả lời. Hệ thống không gửi họ tên, email, điểm hay dữ liệu học sinh. Với gói miễn
+        phí, Google có thể dùng nội dung câu hỏi để cải thiện sản phẩm của họ và người kiểm duyệt
+        của Google có thể đọc các câu hỏi đó.
       </Typography.Paragraph>
       <Typography.Paragraph>
         Máy chủ của nhà trường không lưu nội dung câu hỏi (chỉ ghi độ dài câu hỏi); lịch sử trò
         chuyện chỉ nằm tạm trên trình duyệt của bạn đến khi đóng tab. Vì vậy, tuyệt đối đừng nhập
         thông tin cá nhân khi hỏi trợ lý.
+      </Typography.Paragraph>
+
+      <Typography.Title level={3}>Dữ liệu đánh giá nhân sự</Typography.Title>
+      <Typography.Paragraph>
+        Với cán bộ, giáo viên và nhân viên, hệ thống lưu phiếu đánh giá hằng tháng: họ tên, tổ, vị
+        trí việc làm, các việc được giao, kết quả tự chấm, điểm do tổ và Hiệu trưởng chấm, nhận xét,
+        lý do điều chỉnh và nhật ký thao tác.
+      </Typography.Paragraph>
+      <Typography.Paragraph>
+        Chỉ người được đánh giá, tổ trưởng, Phó hiệu trưởng phụ trách tổ và Hiệu trưởng xem được
+        điểm. Quản trị viên chỉ cấu hình và theo dõi tiến độ nộp, không xem điểm.
+      </Typography.Paragraph>
+      <Typography.Paragraph>
+        Phiếu đánh giá được giữ lâu dài để phục vụ xét nâng lương và thi đua, kể cả sau khi tài
+        khoản bị xóa. Điểm và nội dung phiếu không được gửi cho Trợ lý AI.
       </Typography.Paragraph>
 
       <Typography.Title level={3}>Dữ liệu được giữ bao lâu</Typography.Title>

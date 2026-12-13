@@ -25,11 +25,20 @@ export type E2eLane = {
   longName: E2eActor
   appealEvaluationId: string
   offlineLeaveId: string
+  /** Đánh giá nhân sự (D-125): mỗi làn một tổ riêng để các project chạy không giẫm nhau. */
+  department: { id: string; name: string }
+  staffLead: E2eActor
+  staffMember: E2eActor
+  staffPeer: E2eActor
+  /** Phiếu tháng này của staffPeer (DRAFT, đã giao 1 việc). */
+  peerEvaluationId: string
 }
 
 export type E2eManifest = {
   createdAt: string
   admin: E2eActor
   guard: E2eActor
+  /** Hiệu trưởng dùng chung cho mọi làn (duyệt phiếu đánh giá nhân sự). */
+  principal: E2eActor
   lanes: Partial<Record<LaneCode, E2eLane>>
 }

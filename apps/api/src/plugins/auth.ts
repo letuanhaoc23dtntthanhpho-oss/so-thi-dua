@@ -49,6 +49,12 @@ export type AuthUser = Pick<
   // Suy từ dữ liệu thật (Class.homeroomTeacherId / Class.monitorId).
   homeroomClassIds: string[]
   monitorClassId: string | null
+  // Đánh giá nhân sự (D-125): hồ sơ, tổ đang làm trưởng / đang phụ trách (chỉ tổ chưa xóa).
+  staffProfile: { departmentId: string | null; positionId: string | null } | null
+  /** Đã từng có phiếu đánh giá (hồ sơ có thể đã bị gỡ). */
+  hasStaffEvaluation: boolean
+  ledDepartmentIds: string[]
+  overseenDepartmentIds: string[]
 }
 
 export function classDeletedError(className: string | null): HttpError {

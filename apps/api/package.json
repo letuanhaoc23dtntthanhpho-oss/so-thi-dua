@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "db:seed-demo": "tsx src/cli/seed-demo.ts",
     "db:seed-e2e": "tsx src/cli/seed-e2e.ts",
+    "db:seed-staff-eval": "tsx src/cli/seed-staff-eval.ts",
     "user:set-role": "tsx src/cli/set-role.ts",
     "notify:admins": "tsx src/cli/notify-admins.ts",
     "jobs:retention": "tsx src/cli/run-retention.ts",

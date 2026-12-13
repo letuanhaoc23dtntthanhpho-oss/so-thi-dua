@@ -15,8 +15,11 @@ export type Access = 'public' | 'signed' | 'auth' | 'verified' | 'unverified' | 
 const ADMINS: ActorKey[] = ['admin', 'principal', 'vice']
 const STUDENTS: ActorKey[] = ['student', 'redFlag', 'monitor']
 const TEACHERS: ActorKey[] = ['teacher', 'homeroom', 'discipline']
+/** Mọi vai trò có phần nề nếp: không gồm Bảo vệ và Nhân viên (D-125). */
 const NOT_GUARD: ActorKey[] = [...STUDENTS, ...TEACHERS, ...ADMINS]
-const EVERYONE: ActorKey[] = [...NOT_GUARD, 'guard']
+/** Học vụ (Thông báo, TKB): Nhân viên được xem, Bảo vệ thì không. */
+const ACADEMICS_VIEW: ActorKey[] = [...NOT_GUARD, 'staff']
+const EVERYONE: ActorKey[] = [...ACADEMICS_VIEW, 'guard']
 
 /** requireCap('score'): Cờ đỏ + GV nề nếp (D-78). */
 const SCORE: ActorKey[] = ['redFlag', 'discipline']
@@ -166,14 +169,14 @@ export const ACCESS: Record<string, Access> = {
   [`GET ${P}/reports/weekly/export`]: VIEW_REPORTS,
 
   // Học vụ (Bảo vệ không xem; chỉ Quản lý sửa Lịch)
-  [`GET ${P}/timetable`]: NOT_GUARD,
+  [`GET ${P}/timetable`]: ACADEMICS_VIEW,
   [`PUT ${P}/timetable/classes/:classId`]: ADMINS,
   [`GET ${P}/timetable/school`]: ADMINS,
   [`PUT ${P}/timetable/school`]: ADMINS,
   [`GET ${P}/timetable/teachers`]: ADMINS,
-  [`GET ${P}/announcements`]: NOT_GUARD,
-  [`POST ${P}/announcements/read-all`]: NOT_GUARD,
-  [`POST ${P}/announcements/:id/read`]: NOT_GUARD,
+  [`GET ${P}/announcements`]: ACADEMICS_VIEW,
+  [`POST ${P}/announcements/read-all`]: ACADEMICS_VIEW,
+  [`POST ${P}/announcements/:id/read`]: ACADEMICS_VIEW,
   [`GET ${P}/announcements/export`]: [...TEACHERS, ...ADMINS], // requireCap(manageAcademics)
   [`POST ${P}/announcements`]: ADMINS, // thông báo cả trường chỉ Quản lý (Q1, D-64); thông báo lớp: GVCN (kiểm riêng)
   [`PATCH ${P}/announcements/:id`]: ADMINS,
@@ -196,5 +199,41 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/leave-requests/ad-hoc`]: GATE,
   [`POST ${P}/leave-requests/:id/out`]: GATE,
   [`POST ${P}/leave-requests/:id/return`]: GATE,
-  [`POST ${P}/leave-requests/:id/undo`]: GATE
+  [`POST ${P}/leave-requests/:id/undo`]: GATE,
+
+  // Đánh giá nhân sự (D-125): cấu hình = isAdmin. Danh mục việc: ai có 1 trong 4 quyền (fixture không có hồ sơ,
+  // nên chỉ Hiệu trưởng + Quản lý). Phạm vi chi tiết kiểm ở test/staff-eval.
+  [`GET ${P}/staff-eval/config`]: ADMINS,
+  [`PUT ${P}/staff-eval/setting`]: ADMINS,
+  [`POST ${P}/staff-eval/departments`]: ADMINS,
+  [`PATCH ${P}/staff-eval/departments/:id`]: ADMINS,
+  [`DELETE ${P}/staff-eval/departments/:id`]: ADMINS,
+  [`POST ${P}/staff-eval/positions`]: ADMINS,
+  [`PATCH ${P}/staff-eval/positions/:id`]: ADMINS,
+  [`DELETE ${P}/staff-eval/positions/:id`]: ADMINS,
+  [`GET ${P}/staff-eval/work-items`]: ADMINS,
+  [`POST ${P}/staff-eval/work-items`]: ADMINS,
+  [`PATCH ${P}/staff-eval/work-items/:id`]: ADMINS,
+  [`DELETE ${P}/staff-eval/work-items/:id`]: ADMINS,
+  [`GET ${P}/staff-eval/members`]: ADMINS,
+  [`PUT ${P}/staff-eval/members/:userId`]: ADMINS,
+  [`GET ${P}/staff-eval/positions`]: ADMINS,
+  // Phiếu: fixture không có hồ sơ nhân sự và không làm trưởng/phụ trách tổ nào, nên selfEvaluate không ai có,
+  // reviewStaff chỉ Hiệu trưởng. Quan hệ với từng phiếu kiểm ở test/staff-eval/permissions.test.ts.
+  [`GET ${P}/staff-eval/mine`]: [],
+  [`GET ${P}/staff-eval/rows`]: ADMINS,
+  [`GET ${P}/staff-eval/assignments`]: ['principal'],
+  [`PUT ${P}/staff-eval/assignments`]: ['principal'],
+  [`GET ${P}/staff-eval/evaluations/:id`]: ADMINS,
+  [`POST ${P}/staff-eval/evaluations/:id/proposals`]: [],
+  [`PATCH ${P}/staff-eval/evaluations/:id/proposals/:taskId`]: ['principal'],
+  [`PUT ${P}/staff-eval/evaluations/:id/self`]: [],
+  [`POST ${P}/staff-eval/evaluations/:id/submit`]: [],
+  [`POST ${P}/staff-eval/evaluations/:id/withdraw`]: [],
+  [`PUT ${P}/staff-eval/evaluations/:id/review`]: ['principal'],
+  [`POST ${P}/staff-eval/evaluations/:id/review/complete`]: ['principal'],
+  [`POST ${P}/staff-eval/evaluations/:id/return`]: ['principal'],
+  [`PUT ${P}/staff-eval/evaluations/:id/final`]: ['principal'],
+  [`POST ${P}/staff-eval/approve`]: ['principal'],
+  [`POST ${P}/staff-eval/evaluations/:id/reopen`]: ['principal']
 }

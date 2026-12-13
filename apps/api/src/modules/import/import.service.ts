@@ -9,8 +9,8 @@ import {
   normalizeEmail,
   parseVnDate,
   vnDayKey,
+  Role,
   TEACHER_ROLES,
-  type Role,
   type ImportCommitDto,
   type ImportKind,
   type ImportPreviewDto,
@@ -21,6 +21,10 @@ import type { PrismaClient } from '../../lib/prisma'
 import type { AuthUser } from '../../plugins/auth'
 import { capabilitiesOf } from '../auth/auth-user'
 import type { SheetRow } from './sheet'
+import type { Clock } from '../../lib/clock'
+import type { Notifier } from '../push/notifier'
+import { recordOrgEvents } from '../staff-eval/org-events'
+import { applyMemberProfile, deptChangeText, type DeptChange } from '../staff-eval/snapshots'
 
 type Db = Pick<
   PrismaClient,
@@ -31,14 +35,31 @@ type Db = Pick<
   | 'criterion'
   | 'deductionLevel'
   | 'studentProfile'
+  | 'staffProfile'
+  | 'staffEvaluation'
+  | 'department'
+  | 'jobPosition'
 >
 
 /** Khóa so khớp tên: không phân biệt hoa thường (JS, gấp được chữ Việt có dấu), gộp dạng Unicode. */
 const keyOf = (s: string): string => s.normalize('NFC').trim().toLowerCase()
 const clean = (s: string): string => s.normalize('NFC').trim()
 
-type Plan = ImportPreviewDto & { apply: (tx: Db) => Promise<void> }
-type Ctx = { db: Db; actor: AuthUser; rows: SheetRow[]; categoryId?: string; classId?: string }
+type Plan = ImportPreviewDto & {
+  apply: (tx: Db) => Promise<void>
+  /** Chạy sau khi giao dịch đã ghi xong (ghi nhật ký, báo Hiệu trưởng). */
+  after?: () => Promise<void>
+}
+type Ctx = {
+  db: Db
+  actor: AuthUser
+  rows: SheetRow[]
+  categoryId?: string
+  classId?: string
+  hooks?: ImportHooks
+}
+
+export type ImportHooks = { prisma: PrismaClient; clock: Clock; notifier: Notifier }
 
 class Issues {
   errors: ImportRowIssue[] = []
@@ -550,13 +571,101 @@ async function planStudentProfiles({ db, actor, rows, classId }: Ctx): Promise<P
   })
 }
 
+// ---------- staffMembers (Đánh giá nhân sự: tổ, vị trí, hợp đồng) ----------
+async function planStaffMembers({ db, rows, actor, hooks }: Ctx): Promise<Plan> {
+  const is = new Issues()
+  const nonStudent = Object.values(Role).filter((r) => r !== Role.STUDENT)
+  const users = await loadUsers(
+    db,
+    nonStudent,
+    rows.map((r) => r.cells[0]!)
+  )
+  const [departments, positions] = await Promise.all([
+    db.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
+    db.jobPosition.findMany({ where: { deletedAt: null }, select: { id: true, name: true } })
+  ])
+  const deptByName = new Map(departments.map((d) => [keyOf(d.name), d.id]))
+  const posByName = new Map(positions.map((p) => [keyOf(p.name), p.id]))
+  const profiles = await db.staffProfile.findMany({
+    where: { userId: { in: [...users.values()].map((u) => u.id) } },
+    select: { userId: true }
+  })
+  const hasProfile = new Set(profiles.map((p) => p.userId))
+  type Op = {
+    userId: string
+    departmentId?: string
+    positionId?: string
+    isContract?: boolean
+  }
+  const first = new Map<string, number>()
+  const pending: Pending<Op>[] = []
+  for (const r of rows) {
+    const [rawEmail, rawDept, rawPos, rawMark] = r.cells as [string, string, string, string]
+    const email = normalizeEmail(rawEmail)
+    let user: UserRow | undefined
+    if (!email) is.err(r.row, 'Thiếu email')
+    else {
+      user = users.get(email)
+      if (!user) {
+        is.err(
+          r.row,
+          `Không tìm thấy người đang hoạt động (không phải học sinh) với email ${email}`
+        )
+      }
+      is.dup(first, email, r.row)
+    }
+    const op: Op = { userId: user?.id ?? '' }
+    const dept = clean(rawDept)
+    if (dept) {
+      const id = deptByName.get(keyOf(dept))
+      if (!id) is.err(r.row, `Không tìm thấy tổ "${dept}"`)
+      else op.departmentId = id
+    }
+    const pos = clean(rawPos)
+    if (pos) {
+      const id = posByName.get(keyOf(pos))
+      if (!id) is.err(r.row, `Không tìm thấy vị trí "${pos}"`)
+      else op.positionId = id
+    }
+    const mark = keyOf(rawMark)
+    if (['x', 'có', 'co'].includes(mark)) op.isContract = true
+    else if (['không', 'khong'].includes(mark)) op.isContract = false
+    else if (mark) is.err(r.row, 'Hợp đồng chỉ nhận "x", "Có", "Không" hoặc để trống')
+    if (user) pending.push({ row: r.row, isNew: !hasProfile.has(user.id), op })
+  }
+  const changes: DeptChange[] = []
+  const plan = finish(rows, is, pending, async (tx, ops) => {
+    const now = hooks?.clock.now() ?? new Date()
+    for (const { userId, ...data } of ops) {
+      // Cùng một hàm với màn Cấu hình: cập nhật bản chụp phiếu DRAFT chưa có SELF.
+      const change = await applyMemberProfile(tx as never, userId, data, now)
+      if (change) changes.push(change)
+    }
+  })
+  return {
+    ...plan,
+    after: async () => {
+      if (!hooks || changes.length === 0) return
+      const texts = changes.map(deptChangeText)
+      await recordOrgEvents(
+        hooks,
+        actor,
+        'member',
+        texts,
+        texts.length === 1 ? texts[0]! : `Nhập Excel: đổi tổ cho ${texts.length} người`
+      )
+    }
+  }
+}
+
 const PLANNERS: Record<ImportKind, (ctx: Ctx) => Promise<Plan>> = {
   classes: planClasses,
   targets: planTargets,
   criteria: planCriteria,
   redFlags: planFlag(['STUDENT'], 'isRedFlag'),
   disciplineTeachers: planFlag([...TEACHER_ROLES], 'isDisciplineTeacher'),
-  studentProfiles: planStudentProfiles
+  studentProfiles: planStudentProfiles,
+  staffMembers: planStaffMembers
 }
 
 /** Khóa advisory theo bảng, cùng khóa với service Phòng/Khu vực. */
@@ -610,10 +719,16 @@ export async function commitImport(
   kind: ImportKind,
   actor: AuthUser,
   rows: SheetRow[],
-  opts: { acknowledgeWarnings: boolean; categoryId?: string; classId?: string }
+  opts: {
+    acknowledgeWarnings: boolean
+    categoryId?: string
+    classId?: string
+    hooks?: ImportHooks
+  }
 ): Promise<ImportCommitDto> {
+  let after: (() => Promise<void>) | undefined
   try {
-    return await prisma.$transaction(
+    const result = await prisma.$transaction(
       async (tx) => {
         for (const k of LOCKS[kind] ?? []) {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'name:' + k}))`
@@ -623,7 +738,8 @@ export async function commitImport(
           actor,
           rows,
           categoryId: opts.categoryId,
-          classId: opts.classId
+          classId: opts.classId,
+          hooks: opts.hooks
         })
         if (plan.errors.length > 0) {
           throw new HttpError(400, 'import_has_errors', 'File còn lỗi, hãy sửa file rồi tải lại', {
@@ -639,10 +755,13 @@ export async function commitImport(
           )
         }
         await plan.apply(tx)
+        after = plan.after
         return { create: plan.create, update: plan.update }
       },
       { timeout: 60_000, maxWait: 10_000 }
     )
+    await after?.()
+    return result
   } catch (e) {
     if (isUniqueViolation(e)) throw new HttpError(409, 'name_taken', 'Tên đã tồn tại')
     throw e

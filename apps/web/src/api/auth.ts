@@ -9,6 +9,7 @@ import type {
   UserStatus
 } from '@sotd/shared'
 import { apiFetch } from './client'
+import { clearAllDrafts } from '../pages/staff-eval/draft-storage'
 import { ApiError } from '../lib/errors'
 import { shouldRetry } from '../lib/query-client'
 
@@ -47,7 +48,10 @@ export async function fetchMe(): Promise<MeResponse | null> {
   try {
     return await apiFetch<MeResponse>('/auth/me')
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return null
+    if (err instanceof ApiError && err.status === 401) {
+      clearAllDrafts()
+      return null
+    }
     throw err
   }
 }
@@ -150,6 +154,7 @@ export function useLogout() {
     mutationFn: () => apiFetch<void>('/auth/logout', { method: 'POST' }),
     // Dù máy chủ lỗi vẫn xóa phiên cục bộ để người dùng thoát ra được.
     onSettled: () => {
+      clearAllDrafts()
       qc.setQueryData(ME_KEY, null)
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
     }

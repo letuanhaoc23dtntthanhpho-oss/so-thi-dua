@@ -13,6 +13,7 @@ describe('enums', () => {
       'CANCELLED'
     ])
     expect(Object.values(shared.Role)).toContain('GUARD')
+    expect(Object.values(shared.Role)).toContain('STAFF')
   })
   it.each([
     'AttendanceStatus',

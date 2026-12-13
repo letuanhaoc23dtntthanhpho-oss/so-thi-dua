@@ -12,7 +12,7 @@ Bản web đang chạy: https://quangninhedu.com (commit `54c33ef`, 11/12/2026).
 
 ## 1. Vai trò và quyền
 
-### 1.1. Bảy vai trò (`packages/shared/src/roles.ts`)
+### 1.1. Tám vai trò (`packages/shared/src/roles.ts`)
 
 | Mã | Tên hiển thị | Ghi chú |
 |---|---|---|
@@ -23,6 +23,7 @@ Bản web đang chạy: https://quangninhedu.com (commit `54c33ef`, 11/12/2026).
 | `PRINCIPAL` | Hiệu trưởng | Nhóm quản lý cấp trường |
 | `ADMIN` | Quản trị viên | Nhóm quản lý cấp trường, sửa được mọi điểm |
 | `GUARD` | Bảo vệ | Chỉ thao tác ra/vào cổng |
+| `STAFF` | Nhân viên | Kế toán, văn thư, y tế…: Thông báo, Thời khóa biểu, Đánh giá nhân sự (D-125) |
 
 "Quản lý" trong tài liệu này = Quản trị viên, Hiệu trưởng, Phó hiệu trưởng.
 
@@ -221,6 +222,25 @@ Ai xem: mọi người trừ Bảo vệ; ai đăng: Giáo viên, GVCN, Quản l�
 Code: `academics/announcements/`. API: `/announcements*`, `POST /announcements/:id/attachments`, `POST /announcements/:id/read`, `/read-all`.
 
 ---
+
+## 7b. Đánh giá nhân sự — `/danh-gia` (D-125)
+
+Menu **Đánh giá nhân sự**: giáo viên, nhân viên, tổ trưởng, PHT, Hiệu trưởng; học sinh và khách không thấy, API trả 403. Tab theo quyền (`apps/web/src/pages/staff-eval/tabs.ts`):
+
+| Tab | Đường dẫn | Ai | Việc |
+|---|---|---|---|
+| Phiếu của tôi | `/danh-gia/phieu-cua-toi` | Người có hồ sơ nhân sự | Tự chấm 10 tiêu chí + kết quả việc, nộp, rút lại, đề nghị thêm việc; sau khi duyệt xem 3 cột điểm |
+| Tổ của tôi / Toàn trường | `/danh-gia/to-cua-toi` | Tổ trưởng, PHT phụ trách, Hiệu trưởng | Tiến độ nộp, mở phiếu để đánh giá, duyệt (Hiệu trưởng) |
+| Giao việc | `/danh-gia/giao-viec` | Như trên; chỉ máy tính | Giao số lượng việc từng người mỗi tháng, nhận hoặc từ chối đề nghị thêm việc |
+| Cấu hình | `/danh-gia/cau-hinh` | Quản trị | Nhân sự (tổ, vị trí), tổ, vị trí và danh mục việc, hạn nộp |
+| Phiếu một người | `/danh-gia/phieu/:id` | Chuỗi đánh giá của người đó | Chấm chặng tổ, duyệt chặng Hiệu trưởng, trả lại, mở lại |
+
+- Code: web `apps/web/src/pages/staff-eval/`; API `apps/api/src/modules/staff-eval/` (`/api/v1/staff-eval`); công thức và 10 tiêu chí `packages/shared/src/staff-eval*.ts`; dữ liệu gốc `apps/api/src/seeds/staff-eval-catalog.ts`.
+- Điểm: Tiêu chí 1 (30) + Tiêu chí 2 (70); STAFF chia 3, Hiệu trưởng/PHT chia 6; xếp loại ≥ 90 / 70 / 50.
+- Quyền xem điểm: cá nhân, tổ trưởng, PHT phụ trách, Hiệu trưởng. Quản trị thấy tiến độ, không thấy điểm.
+- Điểm không gửi cho robot AI, không ghi log.
+- Vai trò mới `STAFF` (Nhân viên): chỉ dùng Thông báo, Thời khóa biểu, Đánh giá, Tài khoản.
+- Dữ liệu mẫu: `pnpm --filter @sotd/api db:seed-demo` tạo 5 tổ, 3 nhân viên (`ketoan@`, `vanthu@`, `yte@`), phiếu tháng trước ở đủ trạng thái và việc đã giao tháng này.
 
 ## 8. Tài khoản cá nhân — `/tai-khoan`
 

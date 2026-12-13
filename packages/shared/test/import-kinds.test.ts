@@ -8,8 +8,8 @@ import {
 } from '../src'
 
 describe('import kinds', () => {
-  it('6 loại, mỗi loại có quyền và nhãn; quyền là capability có thật', () => {
-    expect(IMPORT_KINDS).toHaveLength(6)
+  it('7 loại, mỗi loại có quyền và nhãn; quyền là capability có thật', () => {
+    expect(IMPORT_KINDS).toHaveLength(7)
     const caps = Object.keys(
       computeCapabilities({
         role: 'ADMIN',

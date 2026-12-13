@@ -24,7 +24,7 @@ import {
 
 interface RegisterValues {
   fullName: string
-  role: 'STUDENT' | 'TEACHER'
+  role: 'STUDENT' | 'TEACHER' | 'STAFF'
   classId?: string
   password?: string
   confirmPassword?: string
@@ -168,7 +168,8 @@ export function RegisterPage() {
             data-guide="register.role"
             options={[
               { value: 'STUDENT', label: 'Học sinh' },
-              { value: 'TEACHER', label: 'Giáo viên' }
+              { value: 'TEACHER', label: 'Giáo viên' },
+              { value: 'STAFF', label: 'Nhân viên' }
             ]}
           />
         </Form.Item>
@@ -256,7 +257,7 @@ export function RegisterPage() {
           <Alert
             type="info"
             showIcon
-            title="Giáo viên không cần khai thêm thông tin cá nhân."
+            title={`${role === 'STAFF' ? 'Nhân viên' : 'Giáo viên'} không cần khai thêm thông tin cá nhân.`}
             style={{ marginBottom: 16 }}
           />
         )}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Button, Card, Empty, Grid, Pagination, Popconfirm, Spin, Table, Tooltip } from 'antd'
 import type { ColumnType } from 'antd/es/table'
 import { QueryErrorResult } from '../QueryState'
@@ -35,6 +35,8 @@ export interface DataTableProps<T extends object> {
   total?: number
   onPageChange(page: number, pageSize: number): void
   cardTitle?(row: T): ReactNode
+  /** Tô nổi một dòng (bảng và thẻ). */
+  rowStyle?(row: T): CSSProperties | undefined
 }
 
 function cellValue<T extends object>(col: DataColumn<T>, row: T, index: number): ReactNode {
@@ -122,7 +124,8 @@ export function DataTable<T extends object>({
   pageSize,
   total,
   onPageChange,
-  cardTitle
+  cardTitle,
+  rowStyle
 }: DataTableProps<T>) {
   const screens = Grid.useBreakpoint()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -187,7 +190,7 @@ export function DataTable<T extends object>({
               <Card
                 key={rowKey(row)}
                 size="small"
-                style={{ overflowWrap: 'anywhere' }}
+                style={{ overflowWrap: 'anywhere', ...rowStyle?.(row) }}
                 title={
                   cardTitle ? cardTitle(row) : titleCol ? cellValue(titleCol, row, i) : undefined
                 }
@@ -245,6 +248,7 @@ export function DataTable<T extends object>({
         bordered
         dataSource={visibleRows}
         rowKey={rowKey}
+        onRow={rowStyle ? (row) => ({ style: rowStyle(row) }) : undefined}
         columns={tableColumns}
         loading={loading}
         pagination={false}

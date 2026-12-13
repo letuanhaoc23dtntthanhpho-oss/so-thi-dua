@@ -15,6 +15,7 @@ enum Role {
   PRINCIPAL
   ADMIN
   GUARD
+  STAFF
 }
 
 enum Gender {
@@ -55,17 +56,23 @@ model User {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  sessions          AuthSession[]
-  otps              EmailOtp[]
-  homeroomClasses   Class[]            @relation("ClassHomeroom")
-  monitorOf         Class?             @relation("ClassMonitor")
-  evaluations       Evaluation[]       @relation("EvaluationScorer")
-  submittedAppeals  Appeal[]           @relation("AppealSubmitter")
-  resolvedAppeals   Appeal[]           @relation("AppealResolver")
-  pushSubscriptions PushSubscription[]
-  leaveRequests     LeaveRequest[]     @relation("LeaveStudent")
-  announcementReads AnnouncementRead[]
-  studentProfile    StudentProfile?
+  sessions            AuthSession[]
+  otps                EmailOtp[]
+  homeroomClasses     Class[]            @relation("ClassHomeroom")
+  monitorOf           Class?             @relation("ClassMonitor")
+  evaluations         Evaluation[]       @relation("EvaluationScorer")
+  submittedAppeals    Appeal[]           @relation("AppealSubmitter")
+  resolvedAppeals     Appeal[]           @relation("AppealResolver")
+  pushSubscriptions   PushSubscription[]
+  leaveRequests       LeaveRequest[]     @relation("LeaveStudent")
+  announcementReads   AnnouncementRead[]
+  studentProfile      StudentProfile?
+  staffProfile        StaffProfile?
+  ledDepartments      Department[]       @relation("DepartmentLead")
+  overseenDepartments Department[]       @relation("DepartmentOverseer")
+  staffEvaluations    StaffEvaluation[]
+  staffEvalStages     StaffEvalStage[]
+  staffEvalEvents     StaffEvalEvent[]
 
   @@index([status])
   @@index([classId])
@@ -455,4 +462,206 @@ model TimetableClassWeek {
 
   @@id([classId, weekStart])
   @@index([weekStart])
+}
+
+// ---------- Đánh giá nhân sự (D-125) ----------
+
+enum StaffEvalFormula {
+  STAFF
+  MANAGER
+}
+
+enum StaffEvalStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+  APPROVED
+}
+
+enum StaffEvalTaskStatus {
+  ASSIGNED
+  PROPOSED
+  REJECTED
+}
+
+enum StaffEvalStageKey {
+  SELF
+  TEAM
+  FINAL
+}
+
+/// Tổ chuyên môn (chỉ dùng cho đánh giá nhân sự). Tên duy nhất khi chưa xóa: chỉ mục riêng trong migration.
+model Department {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  sortOrder  Int       @default(0)
+  leadId     String?   @db.Uuid
+  lead       User?     @relation("DepartmentLead", fields: [leadId], references: [id], onDelete: SetNull)
+  overseerId String?   @db.Uuid
+  overseer   User?     @relation("DepartmentOverseer", fields: [overseerId], references: [id], onDelete: SetNull)
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  members StaffProfile[]
+
+  @@index([leadId])
+  @@index([overseerId])
+}
+
+/// Vị trí việc làm; `key` sinh từ tên, không đổi khi đổi tên.
+model JobPosition {
+  id             String           @id @default(uuid()) @db.Uuid
+  key            String           @unique
+  name           String
+  formula        StaffEvalFormula
+  quotaGroup     String
+  teamQuantities Boolean          @default(false)
+  sortOrder      Int              @default(0)
+  deletedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  members   StaffProfile[]
+  workItems WorkItem[]
+}
+
+model StaffProfile {
+  userId       String       @id @db.Uuid
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId String?      @db.Uuid
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  positionId   String?      @db.Uuid
+  position     JobPosition? @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  isContract   Boolean      @default(false)
+  updatedAt    DateTime     @updatedAt
+
+  @@index([departmentId])
+  @@index([positionId])
+}
+
+model WorkItem {
+  id          String      @id @default(uuid()) @db.Uuid
+  positionId  String      @db.Uuid
+  position    JobPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  section     String
+  sortOrder   Int         @default(0)
+  name        String
+  description String      @default("")
+  unit        String
+  annualQty   Decimal     @db.Decimal(12, 2)
+  complexity  Int
+  coefficient Decimal     @db.Decimal(8, 2)
+  note        String?
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  tasks StaffEvalTask[]
+
+  @@index([positionId, sortOrder])
+}
+
+/// Phiếu đánh giá một tháng. Họ tên, tổ, vị trí là bản chụp: xóa hẳn tài khoản không làm mất phiếu.
+model StaffEvaluation {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String?          @db.Uuid
+  user             User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  month            String           @db.Char(7)
+  status           StaffEvalStatus  @default(DRAFT)
+  revision         Int              @default(0)
+  /// Chỉ tăng khi danh sách việc, đề nghị đã xử lý hoặc "không đánh giá" đổi.
+  assignRevision   Int              @default(0)
+  fullName         String
+  departmentId     String?          @db.Uuid // không FK: chỉ là bản chụp tổ lúc được giao
+  departmentName   String?
+  positionId       String?          @db.Uuid // không FK: bản chụp
+  positionName     String?
+  formula          StaffEvalFormula
+  excludedReason   String?
+  returnReason     String?
+  forcedFailReason String?
+  strengths        String           @default("")
+  weaknesses       String           @default("")
+  submittedAt      DateTime?
+  /// Lần nộp đầu tiên: nộp lại không làm phiếu trễ hơn.
+  firstSubmittedAt DateTime?
+  approvedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  tasks  StaffEvalTask[]
+  stages StaffEvalStage[]
+  events StaffEvalEvent[]
+
+  @@unique([userId, month])
+  @@index([month, departmentId])
+}
+
+model StaffEvalTask {
+  id           String              @id @default(uuid()) @db.Uuid
+  evaluationId String              @db.Uuid
+  evaluation   StaffEvaluation     @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  workItemId   String?             @db.Uuid
+  workItem     WorkItem?           @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  status       StaffEvalTaskStatus @default(ASSIGNED)
+  section      String
+  name         String
+  unit         String
+  coefficient  Decimal             @db.Decimal(8, 2)
+  assigned     Decimal             @db.Decimal(12, 2)
+  note         String?
+  rejectReason String?
+  sortOrder    Int                 @default(0)
+
+  @@index([evaluationId, sortOrder])
+}
+
+model StaffEvalStage {
+  evaluationId String            @db.Uuid
+  evaluation   StaffEvaluation   @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  stage        StaffEvalStageKey
+  data         Json
+  totals       Json
+  comment      String            @default("")
+  changeReason String?
+  savedById    String?           @db.Uuid
+  savedBy      User?             @relation(fields: [savedById], references: [id], onDelete: SetNull)
+  savedByName  String
+  savedAt      DateTime
+
+  @@id([evaluationId, stage])
+}
+
+model StaffEvalEvent {
+  id           String          @id @default(uuid()) @db.Uuid
+  evaluationId String          @db.Uuid
+  evaluation   StaffEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  actorId      String?         @db.Uuid
+  actor        User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName    String
+  action       String
+  note         String?
+  at           DateTime        @default(now())
+
+  @@index([evaluationId, at])
+}
+
+/// Một dòng duy nhất (id = 1).
+model StaffEvalSetting {
+  id        Int @id @default(1)
+  assignDay Int @default(5)
+  selfDay   Int @default(2)
+  teamDay   Int @default(5)
+}
+
+/// Nhật ký đổi trưởng tổ / người phụ trách tổ.
+model StaffEvalConfigEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  actorName String
+  text      String
+  at        DateTime @default(now())
+
+  @@index([at])
 }

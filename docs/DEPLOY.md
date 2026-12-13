@@ -52,6 +52,7 @@ Image giữ đủ `node_modules` (gồm Prisma CLI và `tsx`) nên mọi lệnh 
 | Áp migration                             | `sotd run --rm api pnpm -s db:deploy` (deploy.ps1 tự chạy)                                     |
 | Tạo Quản trị/Hiệu trưởng từ `SEED_*`     | `bash /srv/sotd/app/deploy/seed.sh` (bọc `db:seed` + xóa mật khẩu khỏi `.env`)                 |
 | Dữ liệu mẫu                              | `bash /srv/sotd/app/deploy/seed.sh demo` (cần `ALLOW_DEMO_IN_PRODUCTION=true`)                 |
+| Nạp tổ, vị trí và danh mục việc cho Đánh giá nhân sự (chạy lại an toàn, không ghi đè phần đã sửa, không khôi phục phần đã xóa) | `sotd run --rm api pnpm -s db:seed-staff-eval` (chạy một lần sau khi áp migration; CLI chạy bằng `tsx` từ mã nguồn trong image, không có trong `dist/`) |
 | Gửi thư cho Quản trị viên đang hoạt động | `sotd run --rm -T api pnpm -s notify:admins "<tiêu đề>" "<nội dung>"` (backup.sh dùng khi lỗi) |
 | Sinh khóa VAPID                          | `sotd run --rm api pnpm -s push:keys`                                                          |
 | Dọn dữ liệu cũ thủ công                  | `sotd run --rm api pnpm -s jobs:retention`                                                     |
@@ -145,3 +146,7 @@ Giới hạn (bộ đếm trong bộ nhớ, đếm lại khi API khởi động 
 Quyền riêng tư: chỉ câu hỏi (đã che email và số dài), lịch sử chat ngắn, trang đang mở, vai trò và quyền được gửi tới Google Gemini; không gửi tên, email, điểm hay dữ liệu học sinh. Log chỉ ghi độ dài câu hỏi.
 
 **Sửa tri thức của robot không cần build lại:** tệp mặc định là `apps/api/knowledge/knowledge.md` (đã nằm trong image). Muốn sửa trên VPS: chép tệp ra `/srv/sotd/knowledge.md`, thêm vào dịch vụ `api` của `docker-compose.prod.yml` mục `volumes: - /srv/sotd/knowledge.md:/data/knowledge.md:ro`, đặt `ASSISTANT_KNOWLEDGE_FILE=/data/knowledge.md` trong `.env` rồi `sotd up -d api`. Bảng "Điểm neo" trong tệp phải khớp danh mục ở `packages/shared/src/guide-targets.ts` (id lạ chỉ bị cảnh báo trong log).
+
+**Chạy lại bản cũ hơn migration `20261213100000_staff_role` (vai trò `STAFF`).** Bản cũ không biết giá trị `STAFF` của enum `Role`, nên mọi tài khoản đang là Nhân viên phải đổi sang Giáo viên trước khi dựng image cũ (kể cả khi rollback không khôi phục DB): `UPDATE "User" SET "role" = 'TEACHER' WHERE "role" = 'STAFF';`. Nhãn Nhân viên và hồ sơ nhân sự không mất (hồ sơ nằm ở `StaffProfile`), nhưng các tài khoản đó sẽ thấy giao diện giáo viên cho tới khi lên lại bản mới và đổi vai trò về Nhân viên. Migration `20261213200000_staff_eval_review_fixes` chỉ thêm cột và bảng nên bản cũ vẫn chạy được.
+
+**Nạp tổ, vị trí, danh mục việc đánh giá nhân sự.** Chạy `db:seed-staff-eval` một lần, ngay sau khi triển khai bản có migration `20261213100100_staff_evaluation` và **trước** khi tạo vị trí hoặc đổi tên tổ bằng tay (lệnh nhận diện tổ, vị trí theo tên nên tạo trước sẽ sinh bản trùng).

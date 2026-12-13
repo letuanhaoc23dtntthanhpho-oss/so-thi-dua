@@ -96,7 +96,7 @@ export function ApprovalsTab() {
           <Select
             aria-label="Vai trò"
             allowClear
-            options={[Role.STUDENT, Role.TEACHER].map((r: RoleT) => ({
+            options={[Role.STUDENT, Role.TEACHER, Role.STAFF].map((r: RoleT) => ({
               value: r,
               label: ROLE_LABEL[r]
             }))}

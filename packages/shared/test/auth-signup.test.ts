@@ -25,6 +25,18 @@ describe('registerSchema (đăng ký v2)', () => {
   })
 })
 
+describe('registerSchema — Nhân viên', () => {
+  it('STAFF đăng ký như giáo viên: không cần lớp, không cần hồ sơ học sinh', () => {
+    const r = registerSchema.parse({ ...base, role: 'STAFF', password: '123456' })
+    expect(r).toMatchObject({ role: 'STAFF', classId: undefined, profile: undefined })
+  })
+  it('vai trò khác STUDENT/TEACHER/STAFF bị từ chối', () => {
+    for (const role of ['GUARD', 'ADMIN', 'PRINCIPAL']) {
+      expect(registerSchema.safeParse({ ...base, role }).success).toBe(false)
+    }
+  })
+})
+
 describe('signup code schemas', () => {
   it('send-code chuẩn hóa email', () => {
     expect(signupSendCodeSchema.parse({ email: ' A@B.vn ' }).email).toBe('a@b.vn')
@@ -65,6 +77,8 @@ describe('isInAppBrowser', () => {
     expect(isInAppBrowser('Mozilla/5.0 (iPhone) Zalo iOS/12')).toBe(true)
     expect(isInAppBrowser('[FBAN/FBIOS;FBAV/1]')).toBe(true)
     expect(isInAppBrowser('foo instagram 1')).toBe(true)
-    expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537.36')).toBe(false)
+    expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537.36')).toBe(
+      false
+    )
   })
 })

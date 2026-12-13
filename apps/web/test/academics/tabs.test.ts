@@ -13,7 +13,12 @@ const caps = (i: Partial<CapabilityInput>) =>
     ...i
   })
 
-it('HS', () => expect(labels(caps({}))).toEqual(['Thời khóa biểu', 'Quản lý học sinh ra/vào trường', 'Thông báo']))
+it('HS', () =>
+  expect(labels(caps({}))).toEqual([
+    'Thời khóa biểu',
+    'Quản lý học sinh ra/vào trường',
+    'Thông báo'
+  ]))
 it('GV thường', () =>
   expect(labels(caps({ role: 'TEACHER' }))).toEqual(['Thời khóa biểu', 'Thông báo']))
 it('GVCN', () =>
@@ -28,4 +33,7 @@ it('Quản lý', () =>
     'Quản lý học sinh ra/vào trường',
     'Thông báo'
   ]))
-it('Bảo vệ', () => expect(labels(caps({ role: 'GUARD' }))).toEqual(['Quản lý học sinh ra/vào trường']))
+it('Nhân viên: không có tab Ra/vào trường', () =>
+  expect(labels(caps({ role: 'STAFF' }))).toEqual(['Thời khóa biểu', 'Thông báo']))
+it('Bảo vệ', () =>
+  expect(labels(caps({ role: 'GUARD' }))).toEqual(['Quản lý học sinh ra/vào trường']))

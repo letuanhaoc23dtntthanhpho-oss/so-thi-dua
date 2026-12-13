@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { ApiError } from './errors'
 import { ME_KEY } from '../api/auth'
+import { clearAllDrafts } from '../pages/staff-eval/draft-storage'
 
 /** Mã lỗi nghĩa là phiên đã kết thúc: về trang đăng nhập. */
 export const AUTH_LOST_CODES = ['unauthenticated', 'account_locked', 'class_deleted'] as const
@@ -17,7 +18,10 @@ export function shouldRetry(failureCount: number, e: unknown): boolean {
 
 export function createQueryClient(onAuthLost: (e: ApiError) => void): QueryClient {
   const handle = (e: unknown) => {
-    if (isAuthLost(e)) onAuthLost(e)
+    if (isAuthLost(e)) {
+      clearAllDrafts() // phiên kết thúc hoặc tài khoản bị khóa: không để lại nháp
+      onAuthLost(e)
+    }
     // Tài khoản chưa được duyệt/bị vô hiệu hoặc quyền đã đổi (forbidden): tải lại me để menu và guard cập nhật.
     else if (e instanceof ApiError && (e.code === 'account_inactive' || e.code === 'forbidden')) {
       void qc.invalidateQueries({ queryKey: ME_KEY })
