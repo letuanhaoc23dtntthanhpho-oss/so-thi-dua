@@ -18,6 +18,8 @@ export function todayDayOfWeek(): number {
 const TODAY_BG = '#d9f7be'
 
 const CELL_LINE = '#000'
+/** Cột cuối bỏ kẻ phải vì đã có viền khung ngay bên cạnh. */
+const LAST_DAY = TIMETABLE_DAYS[TIMETABLE_DAYS.length - 1]
 
 export const SESSION_COL_W = 44
 export const PERIOD_COL_W = 48
@@ -45,7 +47,7 @@ export function useGridStyles() {
   const frame: CSSProperties = {
     overflow: 'auto',
     maxHeight: 'calc(100vh - 240px)',
-    border: line,
+    border: cellLine,
     borderRadius: token.borderRadiusLG,
     boxShadow: token.boxShadowTertiary,
     background: token.colorBgContainer
@@ -68,15 +70,17 @@ export function useGridStyles() {
     background: day === today ? token.colorSuccess : token.colorPrimary,
     color: token.colorWhite,
     borderBottom: line,
-    borderRight: line
+    borderRight: day === LAST_DAY ? 'none' : line
   })
   /**
-   * Đường phân cách đậm màu chủ đạo ở cạnh trên hàng đầu buổi Chiều; hàng cuối buổi Sáng bỏ kẻ
-   * đen để hai đường không chồng nhau. `span`: số hàng ô chiếm (ô Buổi gộp nhiều hàng).
+   * Đường phân cách đậm màu chủ đạo ở cạnh trên hàng đầu buổi Chiều; hàng cuối mỗi buổi bỏ
+   * kẻ đen để không chồng lên đường này hoặc viền khung. `span`: số hàng ô chiếm (ô Buổi gộp nhiều hàng).
    */
   const sessionDivider = (row: number, span = 1): CSSProperties => ({
     ...(startsNewSession(row) ? { borderTop: `3px solid ${token.colorPrimary}` } : {}),
-    ...(startsNewSession(row + span) ? { borderBottom: 'none' } : {})
+    ...(startsNewSession(row + span) || row + span === TIMETABLE_GRID_ROWS.length
+      ? { borderBottom: 'none' }
+      : {})
   })
   const sideCell = (session: string, left: number, width: number): CSSProperties => ({
     position: 'sticky',
@@ -98,7 +102,7 @@ export function useGridStyles() {
     overflow: 'hidden',
     background: day === today ? TODAY_BG : token.colorBgContainer,
     borderBottom: cellLine,
-    borderRight: cellLine
+    borderRight: day === LAST_DAY ? 'none' : cellLine
   })
   return { token, frame, table, headCell, sideCell, bodyCell, sessionDivider, cellLine }
 }

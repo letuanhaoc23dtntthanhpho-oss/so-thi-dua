@@ -244,6 +244,10 @@ function Editor({
     borderBottom: styles.cellLine,
     borderRight: styles.cellLine
   })
+  // Hàng/cột cuối bỏ kẻ vì đã có viền khung ngay bên cạnh.
+  const isLastCol = (col: number) => col === classes.length * 2 - 1
+  const bottomEdge = (row: number): CSSProperties =>
+    row === SCHOOL_GRID_ROWS.length - 1 ? { borderBottom: 'none' } : {}
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -276,7 +280,7 @@ function Editor({
       {classes.length === 0 ? (
         <Alert type="info" title="Chưa có lớp nào" />
       ) : (
-        <div style={styles.frame}>
+        <div style={{ ...styles.frame, width: 'fit-content', maxWidth: '100%' }}>
           <table
             {...ed.tableProps}
             aria-label="Lưới sửa toàn trường"
@@ -302,18 +306,31 @@ function Editor({
                 <th rowSpan={2} style={head({ top: 0, left: DAY_W, zIndex: 4, width: PERIOD_W })}>
                   TIẾT
                 </th>
-                {classes.map((c) => (
-                  <th key={c.id} colSpan={2} style={head({ top: 0, zIndex: 3 })}>
+                {classes.map((c, ci) => (
+                  <th
+                    key={c.id}
+                    colSpan={2}
+                    style={head({
+                      top: 0,
+                      zIndex: 3,
+                      ...(ci === classes.length - 1 && { borderRight: 'none' })
+                    })}
+                  >
                     {c.name}
                   </th>
                 ))}
               </tr>
               <tr>
-                {classes.flatMap((c) =>
-                  SCHOOL_GRID_SESSIONS.map((s) => (
+                {classes.flatMap((c, ci) =>
+                  SCHOOL_GRID_SESSIONS.map((s, si) => (
                     <th
                       key={`${c.id}${s}`}
-                      style={head({ top: HEAD_H, zIndex: 3, fontWeight: 400 })}
+                      style={head({
+                        top: HEAD_H,
+                        zIndex: 3,
+                        fontWeight: 400,
+                        ...(isLastCol(ci * 2 + si) && { borderRight: 'none' })
+                      })}
                     >
                       {DAY_SESSION_LABEL[s]}
                     </th>
@@ -325,13 +342,14 @@ function Editor({
               {SCHOOL_GRID_ROWS.map((r, row) => (
                 <tr key={`${r.dayOfWeek}${r.period}`}>
                   {r.period === 1 && (
-                    <td rowSpan={5} style={side(0, DAY_W)}>
+                    <td rowSpan={5} style={{ ...side(0, DAY_W), ...bottomEdge(row + 4) }}>
                       {dayOfWeekLabel(r.dayOfWeek)}
                     </td>
                   )}
                   <td
                     style={{
                       ...side(DAY_W, PERIOD_W),
+                      ...bottomEdge(row),
                       fontWeight: 400,
                       color: styles.token.colorTextSecondary
                     }}
@@ -359,6 +377,8 @@ function Editor({
                           onDoubleClick={() => ed.beginEdit(row, col, raw)}
                           style={{
                             ...styles.bodyCell(s, 0),
+                            ...bottomEdge(row),
+                            ...(isLastCol(col) && { borderRight: 'none' }),
                             height: 48,
                             padding: '2px 6px',
                             fontSize: 13,
