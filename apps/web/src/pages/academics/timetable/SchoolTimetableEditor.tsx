@@ -241,8 +241,8 @@ function Editor({
     verticalAlign: 'middle',
     fontWeight: 600,
     background: styles.token.colorBgContainer,
-    borderBottom: styles.periodLine,
-    borderRight: line
+    borderBottom: styles.cellLine,
+    borderRight: styles.cellLine
   })
 
   return (

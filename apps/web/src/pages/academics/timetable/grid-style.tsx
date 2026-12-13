@@ -17,7 +17,7 @@ export function todayDayOfWeek(): number {
 /** Nền cột hôm nay: xanh lá nhạt (antd green-2), đủ tương phản với chữ đen. */
 const TODAY_BG = '#d9f7be'
 
-const PERIOD_LINE = '#000'
+const CELL_LINE = '#000'
 
 export const SESSION_COL_W = 44
 export const PERIOD_COL_W = 48
@@ -40,8 +40,8 @@ export function useGridStyles() {
   const { token } = theme.useToken()
   const today = todayDayOfWeek()
   const line = `1px solid ${token.colorBorderSecondary}`
-  /** Đường kẻ ngang giữa các tiết: đen để dễ dò hàng. */
-  const periodLine = `1px solid ${PERIOD_LINE}`
+  /** Đường kẻ ngang và dọc giữa các ô: đen để dễ dò hàng, cột. */
+  const cellLine = `1px solid ${CELL_LINE}`
   const frame: CSSProperties = {
     overflow: 'auto',
     maxHeight: 'calc(100vh - 240px)',
@@ -87,8 +87,8 @@ export function useGridStyles() {
     verticalAlign: 'middle',
     fontWeight: 600,
     background: token.colorBgContainer,
-    borderBottom: periodLine,
-    borderRight: line
+    borderBottom: cellLine,
+    borderRight: cellLine
   })
   const bodyCell = (session: string, day: number): CSSProperties => ({
     position: 'relative',
@@ -97,10 +97,10 @@ export function useGridStyles() {
     verticalAlign: 'middle',
     overflow: 'hidden',
     background: day === today ? TODAY_BG : token.colorBgContainer,
-    borderBottom: periodLine,
-    borderRight: line
+    borderBottom: cellLine,
+    borderRight: cellLine
   })
-  return { token, frame, table, headCell, sideCell, bodyCell, sessionDivider, periodLine }
+  return { token, frame, table, headCell, sideCell, bodyCell, sessionDivider, cellLine }
 }
 
 export type GridStyles = ReturnType<typeof useGridStyles>
