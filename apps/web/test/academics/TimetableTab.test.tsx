@@ -216,3 +216,15 @@ it('400 invalid_week: về tuần hiện tại và tải lại', async () => {
   expect(await screen.findByText('Nguyễn Văn Bình')).toBeInTheDocument()
   expect(timetableUrls.at(-1)?.searchParams.get('week')).toBe(w.current)
 })
+
+it('đường phân cách đậm nằm ở hàng đầu buổi Chiều, không nằm ở hàng khác', async () => {
+  renderWithProviders(<TimetableTab />, { me: makeMe() })
+  const table = await screen.findByRole('table', { name: 'Lịch lớp' })
+  const rows = within(table).getAllByRole('row').slice(1)
+  const divided = rows.map((r) =>
+    within(r)
+      .getAllByRole('cell')
+      .every((c) => c.style.borderTopWidth === '3px')
+  )
+  expect(divided).toEqual(rows.map((_, i) => i === 5))
+})

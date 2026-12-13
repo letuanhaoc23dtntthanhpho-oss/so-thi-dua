@@ -9,7 +9,8 @@ import {
   Skeleton,
   Space,
   Tabs,
-  Typography
+  Typography,
+  theme
 } from 'antd'
 import {
   DAY_SESSION_LABEL,
@@ -25,7 +26,7 @@ import { useTimetable } from '../../../api/timetable'
 import { useAuth } from '../../../auth/AuthProvider'
 import { QueryErrorResult } from '../../../components/QueryState'
 import { dayMonth, timetableWeeks } from './week'
-import { GridHead, RowHeads, todayDayOfWeek, useGridStyles } from './grid-style'
+import { GridHead, RowHeads, startsNewSession, todayDayOfWeek, useGridStyles } from './grid-style'
 
 const SchoolTimetableEditor = lazy(() =>
   import('./SchoolTimetableEditor').then((m) => ({ default: m.SchoolTimetableEditor }))
@@ -77,7 +78,10 @@ function ViewTable({ data }: { data: TimetableDto }) {
                 {TIMETABLE_DAYS.map((d) => {
                   const s = slotAt(data.slots, d, i)
                   return (
-                    <td key={d} style={styles.bodyCell(r.session, d)}>
+                    <td
+                      key={d}
+                      style={{ ...styles.bodyCell(r.session, d), ...styles.sessionDivider(i) }}
+                    >
                       {s && (
                         <>
                           <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{s.subject}</div>
@@ -100,6 +104,7 @@ function ViewTable({ data }: { data: TimetableDto }) {
 
 function DayList({ data }: { data: TimetableDto }) {
   const [day, setDay] = useState<number>(todayDayOfWeek())
+  const { token } = theme.useToken()
   return (
     <>
       <Segmented
@@ -121,7 +126,11 @@ function DayList({ data }: { data: TimetableDto }) {
                 marginBottom: 6,
                 borderRadius: 4,
                 border: '1px solid rgba(0, 0, 0, 0.06)',
-                background: s ? '#fff' : 'transparent'
+                background: s ? '#fff' : 'transparent',
+                // Ranh giới Sáng / Chiều, giống đường phân cách ở bảng máy tính.
+                ...(startsNewSession(i)
+                  ? { marginTop: 14, borderTop: `3px solid ${token.colorPrimary}` }
+                  : {})
               }}
             >
               {`${DAY_SESSION_LABEL[r.session]} · Tiết ${r.period}: ${text}`}

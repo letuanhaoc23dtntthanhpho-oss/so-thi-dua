@@ -17,6 +17,8 @@ export function todayDayOfWeek(): number {
 /** Nền cột hôm nay: xanh lá nhạt (antd green-2), đủ tương phản với chữ đen. */
 const TODAY_BG = '#d9f7be'
 
+const PERIOD_LINE = '#000'
+
 export const SESSION_COL_W = 44
 export const PERIOD_COL_W = 48
 export const CELL_H = 56
@@ -28,11 +30,18 @@ export function sessionSpan(row: number): number {
   return TIMETABLE_GRID_ROWS.filter((x) => x.session === r.session).length
 }
 
+/** Hàng đầu của buổi Chiều (ranh giới Sáng / Chiều). */
+export function startsNewSession(row: number): boolean {
+  return row > 0 && sessionSpan(row) > 0
+}
+
 /** Style dùng chung cho bảng xem và bảng sửa (chỉ dùng token theme antd). */
 export function useGridStyles() {
   const { token } = theme.useToken()
   const today = todayDayOfWeek()
   const line = `1px solid ${token.colorBorderSecondary}`
+  /** Đường kẻ ngang giữa các tiết: đen để dễ dò hàng. */
+  const periodLine = `1px solid ${PERIOD_LINE}`
   const frame: CSSProperties = {
     overflow: 'auto',
     maxHeight: 'calc(100vh - 240px)',
@@ -61,6 +70,14 @@ export function useGridStyles() {
     borderBottom: line,
     borderRight: line
   })
+  /**
+   * Đường phân cách đậm màu chủ đạo ở cạnh trên hàng đầu buổi Chiều; hàng cuối buổi Sáng bỏ kẻ
+   * đen để hai đường không chồng nhau. `span`: số hàng ô chiếm (ô Buổi gộp nhiều hàng).
+   */
+  const sessionDivider = (row: number, span = 1): CSSProperties => ({
+    ...(startsNewSession(row) ? { borderTop: `3px solid ${token.colorPrimary}` } : {}),
+    ...(startsNewSession(row + span) ? { borderBottom: 'none' } : {})
+  })
   const sideCell = (session: string, left: number, width: number): CSSProperties => ({
     position: 'sticky',
     left,
@@ -70,7 +87,7 @@ export function useGridStyles() {
     verticalAlign: 'middle',
     fontWeight: 600,
     background: token.colorBgContainer,
-    borderBottom: line,
+    borderBottom: periodLine,
     borderRight: line
   })
   const bodyCell = (session: string, day: number): CSSProperties => ({
@@ -80,10 +97,10 @@ export function useGridStyles() {
     verticalAlign: 'middle',
     overflow: 'hidden',
     background: day === today ? TODAY_BG : token.colorBgContainer,
-    borderBottom: line,
+    borderBottom: periodLine,
     borderRight: line
   })
-  return { token, frame, table, headCell, sideCell, bodyCell }
+  return { token, frame, table, headCell, sideCell, bodyCell, sessionDivider, periodLine }
 }
 
 export type GridStyles = ReturnType<typeof useGridStyles>
@@ -114,7 +131,13 @@ export function RowHeads({ row, styles }: { row: number; styles: GridStyles }): 
   return (
     <>
       {span > 0 && (
-        <td rowSpan={span} style={styles.sideCell(r.session, 0, SESSION_COL_W)}>
+        <td
+          rowSpan={span}
+          style={{
+            ...styles.sideCell(r.session, 0, SESSION_COL_W),
+            ...styles.sessionDivider(row, span)
+          }}
+        >
           <span style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
             {DAY_SESSION_LABEL[r.session]}
           </span>
@@ -123,6 +146,7 @@ export function RowHeads({ row, styles }: { row: number; styles: GridStyles }): 
       <td
         style={{
           ...styles.sideCell(r.session, SESSION_COL_W, PERIOD_COL_W),
+          ...styles.sessionDivider(row),
           fontWeight: 400,
           color: styles.token.colorTextSecondary
         }}

@@ -238,6 +238,7 @@ function Editor({
                       onDoubleClick={() => ed.beginEdit(row, col, raw)}
                       style={{
                         ...styles.bodyCell(r.session, d),
+                        ...styles.sessionDivider(row),
                         boxShadow: msg ? `inset 0 0 0 2px ${styles.token.colorError}` : undefined,
                         background: msg ? styles.token.colorErrorBg : undefined,
                         outline: isActive ? `2px solid ${styles.token.colorPrimary}` : undefined,
