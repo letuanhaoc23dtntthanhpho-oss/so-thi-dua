@@ -52,6 +52,11 @@ import { appealsRoutes } from './modules/appeals/appeals.routes'
 import { reportsRoutes } from './modules/reports/reports.routes'
 import { timetableRoutes } from './modules/timetable/timetable.routes'
 import { announcementsRoutes } from './modules/announcements/announcements.routes'
+import {
+  createAttachmentPreviews,
+  type AttachmentPreviews
+} from './modules/announcements/attachment-previews'
+import type { OfficeConverter } from './lib/office-converter'
 import { leaveRoutes } from './modules/leave/leave.routes'
 import { createStaffEvalConfigService } from './modules/staff-eval/config.service'
 import { staffEvalConfigRoutes } from './modules/staff-eval/config.routes'
@@ -71,6 +76,7 @@ export type RouteInfo = { method: string; url: string }
 declare module 'fastify' {
   interface FastifyInstance {
     routeTable: RouteInfo[]
+    attachmentPreviews: AttachmentPreviews
   }
 }
 
@@ -85,6 +91,8 @@ export type AppDeps = {
   google?: GoogleOAuth | null
   /** null/undefined = trợ lý robot tắt (route trả 404 `assistant_disabled`). */
   assistant?: AssistantModel | null
+  /** null/undefined = không chuyển Word/Excel/PowerPoint sang PDF (D-128). */
+  officeConverter?: OfficeConverter | null
   /** Chỉ test: bắt log (bật log mức info khi NODE_ENV=test). */
   logStream?: NodeJS.WritableStream
 }
@@ -156,7 +164,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     logger: { warn: (o, m) => app.log.warn(o, m) }
   })
 
+  const previews = createAttachmentPreviews({
+    prisma: deps.prisma,
+    storage: deps.storage,
+    converter: deps.officeConverter ?? null,
+    logger: {
+      info: (o, m) => app.log.info(o, m),
+      warn: (o, m) => app.log.warn(o, m)
+    }
+  })
+  app.decorate('attachmentPreviews', previews)
+
   app.addHook('onClose', async () => {
+    await previews.stop()
     await deps.prisma.$disconnect()
   })
 
@@ -296,7 +316,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       prisma: deps.prisma,
       clock: deps.clock,
       notifier,
-      storage: deps.storage
+      storage: deps.storage,
+      previews
     }),
     { prefix: '/api/v1' }
   )

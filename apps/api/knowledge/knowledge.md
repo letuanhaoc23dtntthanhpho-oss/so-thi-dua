@@ -355,7 +355,7 @@ Ai làm: Giáo viên, GVCN, Quản lý.
 1. `nav.academics` — vào Học vụ.
 2. `academics.announcements-tab` — mở tab Thông báo.
 3. `academics.add-announcement` — bấm Tạo thông báo, nhập tiêu đề, nội dung, phạm vi (cả trường hoặc một lớp), đính kèm tệp nếu cần.
-Người xem bấm biểu tượng con mắt ở dòng thông báo: ảnh và PDF hiện sẵn ngay dưới nội dung, cuộn xuống để đọc; tệp Word, Excel, PowerPoint thì bấm **Tải về**.
+Người xem bấm biểu tượng con mắt ở dòng thông báo: ảnh, PDF, Word, Excel, PowerPoint hiện sẵn ngay dưới nội dung, cuộn xuống để đọc; bảng Excel rộng thì cuộn ngang. Tệp Word, Excel, PowerPoint vừa đăng cần vài giây để chuẩn bị bản xem. Tệp nào báo không tạo được bản xem thì bấm **Tải về**.
 
 ### Bật thông báo đẩy trên điện thoại
 Ai làm: Mọi người đã đăng nhập.

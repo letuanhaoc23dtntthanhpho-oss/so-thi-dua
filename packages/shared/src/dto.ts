@@ -351,9 +351,15 @@ export type AnnouncementAttachmentDto = {
   size: number
   /** Signed URL tải về (Content-Disposition có tên gốc). */
   url: string
-  /** Signed URL xem trước (ảnh/PDF), `null` với loại khác. */
+  /** Signed URL xem tại chỗ: ảnh, PDF, hoặc bản PDF chuyển từ tệp Office; `null` khi chưa có. */
   previewUrl: string | null
+  /**
+   * `ready` = có `previewUrl`; `pending` = máy chủ đang chuyển tệp Office sang PDF;
+   * `failed` = không chuyển được; `none` = máy chủ không có bộ chuyển đổi (D-128).
+   */
+  previewStatus: AnnouncementPreviewStatus
 }
+export type AnnouncementPreviewStatus = 'ready' | 'pending' | 'failed' | 'none'
 
 export type AnnouncementDto = {
   id: string

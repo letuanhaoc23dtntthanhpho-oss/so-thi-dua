@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Button, Typography } from 'antd'
+import { Button, Spin, Typography } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import type { AnnouncementAttachmentDto } from '@sotd/shared'
 import { formatBytes } from './attachments'
@@ -94,6 +94,25 @@ export function AttachmentViewerList({
               <ImageView a={a} onRefresh={onRefresh} />
             ) : kind === 'pdf' && src ? (
               <PdfViewer url={src} fileName={a.fileName} onRefresh={onRefresh} />
+            ) : kind === 'office' && a.previewStatus === 'ready' && src ? (
+              <PdfViewer
+                url={src}
+                fileName={a.fileName}
+                onRefresh={onRefresh}
+                converted
+                sheet={/\.xlsx?$/i.test(a.fileName)}
+              />
+            ) : kind === 'office' && a.previewStatus === 'pending' ? (
+              <div role="status" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Spin size="small" />
+                <Typography.Text type="secondary">
+                  Đang chuẩn bị bản xem, thường mất vài giây…
+                </Typography.Text>
+              </div>
+            ) : kind === 'office' && a.previewStatus === 'failed' ? (
+              <Typography.Text type="secondary">
+                Không tạo được bản xem cho tệp này, hãy tải về để xem
+              </Typography.Text>
             ) : (
               <Typography.Text type="secondary">
                 {kind === 'office'

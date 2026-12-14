@@ -8,6 +8,8 @@ import { LocalDiskStorage } from './lib/storage'
 import { createPushSender } from './lib/push'
 import { createGoogleOAuth } from './lib/google-oauth'
 import { fakeGoogleFromEnv } from './lib/fake-google'
+import { officeConverterFromEnv } from './lib/office-converter'
+import { fakeOfficeConverterFromEnv } from './lib/fake-office-converter'
 import { createGeminiModel } from './lib/assistant-model'
 import { fakeAssistantFromEnv } from './lib/fake-assistant'
 import { createNotifier } from './modules/push/notifier'
@@ -25,6 +27,7 @@ async function main() {
   const push = createPushSender(env)
   const google = fakeGoogleFromEnv() ?? createGoogleOAuth(env)
   const assistant = fakeAssistantFromEnv() ?? createGeminiModel(env)
+  const officeConverter = fakeOfficeConverterFromEnv() ?? officeConverterFromEnv(env)
   const app = await buildApp({
     env,
     prisma,
@@ -33,12 +36,14 @@ async function main() {
     storage,
     push,
     google,
-    assistant
+    assistant,
+    officeConverter
   })
   for (const w of productionWarnings(env)) app.log.warn(w)
   for (const w of googleConfigWarnings(env)) app.log.warn(w)
   if (!google) app.log.info('Đăng nhập Google: tắt (chưa đặt GOOGLE_CLIENT_ID/SECRET)')
   if (!assistant) app.log.info('Trợ lý robot AI: tắt (chưa đặt GEMINI_API_KEY)')
+  if (!officeConverter) app.log.info('Xem Word/Excel/PowerPoint: tắt (chưa đặt GOTENBERG_URL)')
   if (!push.enabled) app.log.info('Web Push: tắt (chưa đặt VAPID_*)')
 
   const roleNames = Object.values(Role)
@@ -52,9 +57,11 @@ async function main() {
     prisma,
     clock: systemClock,
     storage,
+    previews: app.attachmentPreviews,
     notifier: createNotifier({ prisma, push, logger: app.log }),
     logger: app.log
   })
+  app.attachmentPreviews.kick()
   app.log.info('Job dọn dữ liệu: 00:30 hằng ngày (giờ VN)')
   app.log.info('Job quá giờ chưa về: 5 phút/lần')
 

@@ -7,7 +7,8 @@
 ```
 Internet ──80/443──> web (Caddy: HTTPS tự động, phục vụ web tĩnh, proxy /api/*)
                         └──> api (Fastify, cổng 3000, chỉ trong mạng Docker)
-                                └──> db (Postgres 17, volume pgdata, không mở cổng)
+                                ├──> db (Postgres 17, volume pgdata, không mở cổng)
+                                └──> converter (Gotenberg, mạng riêng không internet, mục 12)
 ```
 
 Trên VPS (`/srv/sotd/`):
@@ -152,3 +153,16 @@ Quyền riêng tư: chỉ câu hỏi (đã che email và số dài), lịch sử
 **Migration `20261214100000_staff_eval_summary` (D-126)** chỉ thêm bảng mới, không cần chạy lệnh nào sau khi triển khai; bản cũ hơn vẫn chạy được trên DB đã có các bảng này.
 
 **Nạp tổ, vị trí, danh mục việc đánh giá nhân sự.** Chạy `db:seed-staff-eval` một lần, ngay sau khi triển khai bản có migration `20261213100100_staff_evaluation` và **trước** khi tạo vị trí hoặc đổi tên tổ bằng tay (lệnh nhận diện tổ, vị trí theo tên nên tạo trước sẽ sinh bản trùng).
+
+## 12. Bộ chuyển đổi Word/Excel/PowerPoint (D-128)
+
+Dịch vụ `converter` (Gotenberg, bản chỉ có LibreOffice, ghim theo digest) chuyển tệp Office trong thông báo sang PDF để xem ngay trên web. API gọi qua `GOTENBERG_URL` đặt sẵn trong `docker-compose.prod.yml`; không cần khai báo gì trong `.env`.
+
+- Cô lập: mạng riêng `convert` (`internal: true`) chỉ có `api` và `converter`, không internet, không thấy `db`; hệ tệp chỉ đọc, `/tmp` trong RAM, bỏ mọi đặc quyền, trần 2 GB RAM và 2 CPU. Không mở cổng ra ngoài.
+- API không phụ thuộc `converter`: dịch vụ này dừng thì web vẫn chạy, tệp mới ở trạng thái "đang chuẩn bị" và được chuyển tiếp trong vòng 2 phút sau khi dịch vụ chạy lại.
+- Deploy: image được kéo trước migration; kéo hoặc khởi động `converter` lỗi chỉ in CẢNH BÁO, không làm quay lui bản deploy.
+- `converter` gọi ngược được cổng 3000 của `api` (chung mạng `convert`) nhưng không có phiên đăng nhập và không thấy DB.
+- Xem log: `sotd logs --tail 50 converter`. Khởi động lại: `sotd restart converter`.
+- Chuyển lại một tệp báo lỗi: `UPDATE "AnnouncementAttachment" SET "previewState" = 'PENDING', "previewAttempts" = 0 WHERE "id" = '<id>';` rồi chờ tối đa 2 phút.
+- Tắt hẳn: bỏ dòng `GOTENBERG_URL` và dịch vụ `converter` rồi deploy; tệp Office trở lại chỉ tải về.
+- Nâng phiên bản: đổi cả tag và digest, thử lại một tệp `.xlsx` có sheet ẩn (không được hiện) trước khi deploy.

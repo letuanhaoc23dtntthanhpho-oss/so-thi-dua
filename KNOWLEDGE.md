@@ -218,7 +218,7 @@ API: `/leave-requests*` (`POST` tạo, `/:id/approve|reject|cancel`, `/students`
 
 ### 7.3. Thông báo — `/hoc-vu/thong-bao`
 
-Ai xem: mọi người trừ Bảo vệ; ai đăng: Giáo viên, GVCN, Quản lý. Bảng thông báo (nhãn **Mới**, phạm vi Cả trường / một lớp, người đăng, **Ghim**, **Quan trọng**); lọc; **Tạo thông báo** (tiêu đề, nội dung, phạm vi, tệp đính kèm kéo thả), **Sửa**, **Xóa**, đánh dấu đã đọc/đọc hết; xuất Excel. Mở một thông báo: ảnh và PDF hiện sẵn nội dung bên dưới (D-127); Word, Excel, PowerPoint bấm **Tải về**.
+Ai xem: mọi người trừ Bảo vệ; ai đăng: Giáo viên, GVCN, Quản lý. Bảng thông báo (nhãn **Mới**, phạm vi Cả trường / một lớp, người đăng, **Ghim**, **Quan trọng**); lọc; **Tạo thông báo** (tiêu đề, nội dung, phạm vi, tệp đính kèm kéo thả), **Sửa**, **Xóa**, đánh dấu đã đọc/đọc hết; xuất Excel. Mở một thông báo: nội dung tệp hiện sẵn bên dưới: ảnh, PDF (D-127), Word, Excel, PowerPoint (máy chủ chuyển sang PDF, mất vài giây sau khi đăng; D-128). Bảng Excel rộng thì cuộn ngang. Tệp không tạo được bản xem thì bấm **Tải về**.
 Code: `academics/announcements/`. API: `/announcements*`, `POST /announcements/:id/attachments`, `POST /announcements/:id/read`, `/read-all`.
 
 ---

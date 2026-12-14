@@ -11,6 +11,7 @@ import type { Prisma } from '../../generated/prisma/client.js'
 import {
   ANNOUNCEMENT_FILE_MAX_BYTES,
   ANNOUNCEMENT_MAX_FILES,
+  isAnnouncementOffice,
   isAnnouncementPreviewable,
   vnDayRangeUtc
 } from '@sotd/shared'
@@ -23,6 +24,7 @@ import { cleanFileName, inspectAttachment } from './attachment-files'
 import { capabilitiesOf } from '../auth/auth-user'
 import type { AuthUser } from '../../plugins/auth'
 import type { Notifier } from '../push/notifier'
+import type { AttachmentPreviews } from './attachment-previews'
 
 const FORBIDDEN_ALL = 'Chỉ Quản lý được đăng thông báo cả trường'
 
@@ -71,8 +73,10 @@ export function createAnnouncementService(deps: {
   clock: Clock
   notifier: Notifier
   storage: ObjectStorage
+  previews?: AttachmentPreviews
 }) {
   const { prisma, clock, notifier, storage } = deps
+  const converterOn = deps.previews?.enabled === true
 
   const scopeOf = (actor: AuthUser): Prisma.AnnouncementWhereInput =>
     actor.role === 'STUDENT'
@@ -114,6 +118,28 @@ export function createAnnouncementService(deps: {
   }
   const isManager = (actor: AuthUser) => capabilitiesOf(actor).isAdmin
 
+  const previewOf = (f: Row['attachments'][number]) => {
+    if (isAnnouncementPreviewable(f.mimeType)) {
+      return { previewUrl: storage.signGetUrl(f.storageKey), previewStatus: 'ready' as const }
+    }
+    if (f.previewState === 'READY' && f.previewKey) {
+      return { previewUrl: storage.signGetUrl(f.previewKey), previewStatus: 'ready' as const }
+    }
+    if (f.previewState === 'PENDING') {
+      return {
+        previewUrl: null,
+        previewStatus: converterOn ? ('pending' as const) : ('none' as const)
+      }
+    }
+    if (f.previewState === 'FAILED') {
+      return {
+        previewUrl: null,
+        previewStatus: converterOn ? ('failed' as const) : ('none' as const)
+      }
+    }
+    return { previewUrl: null, previewStatus: 'none' as const }
+  }
+
   const toDto = (actor: AuthUser, r: Row): AnnouncementDto => ({
     id: r.id,
     title: r.title,
@@ -133,7 +159,7 @@ export function createAnnouncementService(deps: {
         mimeType: f.mimeType,
         size: f.size,
         url: storage.signGetUrl(f.storageKey, { downloadName: f.fileName }),
-        previewUrl: isAnnouncementPreviewable(f.mimeType) ? storage.signGetUrl(f.storageKey) : null
+        ...previewOf(f)
       })),
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString()
@@ -199,6 +225,16 @@ export function createAnnouncementService(deps: {
         orderBy: ORDER
       })
       return rows.map((r) => toDto(actor, r))
+    },
+
+    /** Một thông báo trong phạm vi người xem được (ngoài phạm vi ⇒ 404). */
+    async get(actor: AuthUser, id: string): Promise<AnnouncementDto> {
+      const r = await prisma.announcement.findFirst({
+        where: { AND: [scopeOf(actor), { id }] },
+        include: includeFor(actor)
+      })
+      if (!r) throw new HttpError(404, 'not_found', 'Không tìm thấy thông báo')
+      return toDto(actor, r)
     },
 
     async markRead(actor: AuthUser, id: string): Promise<void> {
@@ -272,8 +308,14 @@ export function createAnnouncementService(deps: {
     async remove(actor: AuthUser, id: string): Promise<void> {
       const cur = await load(actor, id)
       assertCanEdit(actor, cur)
-      const keys = cur.attachments.map((f) => f.storageKey)
-      await prisma.announcement.deleteMany({ where: { id } })
+      // Khóa tệp lấy từ chính câu lệnh xóa (RETURNING): bản PDF vừa chuyển xong cũng được xóa theo.
+      const keys = await prisma.$transaction(async (tx) => {
+        const gone = await tx.$queryRaw<{ storageKey: string; previewKey: string | null }[]>`
+          DELETE FROM "AnnouncementAttachment" WHERE "announcementId" = ${id}::uuid
+          RETURNING "storageKey", "previewKey"`
+        await tx.announcement.deleteMany({ where: { id } })
+        return gone.flatMap((g) => (g.previewKey ? [g.storageKey, g.previewKey] : [g.storageKey]))
+      })
       await storage.deleteMany(keys).catch(() => undefined)
     },
 
@@ -326,6 +368,7 @@ export function createAnnouncementService(deps: {
               mimeType,
               size: file.data.length,
               storageKey,
+              previewState: isAnnouncementOffice(fileName) ? 'PENDING' : 'NONE',
               createdAt: clock.now()
             }
           })
@@ -334,6 +377,7 @@ export function createAnnouncementService(deps: {
         await storage.delete(storageKey).catch(() => undefined)
         throw e
       }
+      deps.previews?.kick()
       return toDto(actor, await load(actor, id))
     },
 
@@ -342,8 +386,13 @@ export function createAnnouncementService(deps: {
       assertCanEdit(actor, cur)
       const f = cur.attachments.find((x) => x.id === attId)
       if (!f) throw new HttpError(404, 'not_found', 'Không tìm thấy tệp đính kèm')
-      await prisma.announcementAttachment.deleteMany({ where: { id: attId } })
-      await storage.delete(f.storageKey).catch(() => undefined)
+      const gone = await prisma.$queryRaw<{ storageKey: string; previewKey: string | null }[]>`
+        DELETE FROM "AnnouncementAttachment" WHERE id = ${attId}::uuid
+        RETURNING "storageKey", "previewKey"`
+      const keys = gone.flatMap((g) =>
+        g.previewKey ? [g.storageKey, g.previewKey] : [g.storageKey]
+      )
+      await storage.deleteMany(keys.length > 0 ? keys : [f.storageKey]).catch(() => undefined)
       return toDto(actor, await load(actor, id))
     },
 

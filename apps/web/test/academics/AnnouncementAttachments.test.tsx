@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { AnnouncementDto } from '@sotd/shared'
 import { AnnouncementsTab } from '../../src/pages/academics/announcements/AnnouncementsTab'
@@ -22,14 +22,16 @@ const FILE = {
   mimeType: 'application/pdf',
   size: 2048,
   url: '/api/v1/files/announcements/a1/x.pdf?exp=1&sig=s&name=K',
-  previewUrl: '/api/v1/files/announcements/a1/x.pdf?exp=1&sig=s'
+  previewUrl: '/api/v1/files/announcements/a1/x.pdf?exp=1&sig=s',
+  previewStatus: 'ready' as const
 }
 const DOC = {
   ...FILE,
   id: 'f2',
   fileName: 'Mẫu.docx',
   mimeType: 'application/msword',
-  previewUrl: null
+  previewUrl: null,
+  previewStatus: 'none' as const
 }
 
 function ann(o: Partial<AnnouncementDto>): AnnouncementDto {
@@ -69,6 +71,12 @@ beforeEach(() => {
     http.get('*/api/v1/announcements', () =>
       HttpResponse.json({ items, total: items.length, unreadCount: 0 })
     ),
+    http.get('*/api/v1/announcements/:id', ({ params }) => {
+      const a = items.find((x) => x.id === params.id)
+      return a
+        ? HttpResponse.json(a)
+        : HttpResponse.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 })
+    }),
     http.post('*/api/v1/announcements', () =>
       HttpResponse.json(ann({ id: 'new' }), { status: 201 })
     ),
@@ -167,7 +175,8 @@ const IMG = {
   mimeType: 'image/png',
   size: 100,
   url: '/api/v1/files/announcements/a1/i.png?name=A',
-  previewUrl: '/api/v1/files/announcements/a1/i.png?exp=1'
+  previewUrl: '/api/v1/files/announcements/a1/i.png?exp=1',
+  previewStatus: 'ready' as const
 }
 
 it('xem thông báo: ảnh hiện sẵn (lazy, alt là tên tệp), PDF được dựng, hộp rộng hơn', async () => {
@@ -210,4 +219,119 @@ it('đang xem: danh sách làm tươi hoặc đổi trang không đóng hộp, k
   await queryClient.invalidateQueries({ queryKey: ['announcements'] })
   await screen.findByText('Chưa có thông báo nào')
   expect(screen.getByAltText('Ảnh.png')).toBeInTheDocument()
+})
+
+const PENDING = { ...DOC, id: 'f4', fileName: 'Bảng.xlsx', previewStatus: 'pending' as const }
+const READY_DOC = {
+  ...DOC,
+  id: 'f5',
+  fileName: 'Kế hoạch.docx',
+  previewUrl: '/api/v1/files/announcements/a1/p.pdf?exp=1&sig=s',
+  previewStatus: 'ready' as const
+}
+
+it('tệp Word đã chuyển xong thì hiện bằng PdfViewer; hộp Sửa có nút Xem trước', async () => {
+  items = [ann({ attachments: [READY_DOC] })]
+  const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+  await user.click(await screen.findByRole('button', { name: 'Xem' }))
+  await waitFor(() => expect(pdf.getDocument).toHaveBeenCalledTimes(1))
+  expect(pdf.getDocument.mock.calls[0]![0]).toMatchObject({ url: READY_DOC.previewUrl })
+  expect(screen.queryByText('Tệp Word/Excel/PowerPoint cần tải về để xem')).toBeNull()
+})
+
+it('tệp Office đang chuyển: khung chờ; không chuyển được: câu hướng dẫn tải về', async () => {
+  items = [ann({ attachments: [PENDING, { ...DOC, previewStatus: 'failed' as const }] })]
+  const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+  await user.click(await screen.findByRole('button', { name: 'Xem' }))
+  const wait = await screen.findByRole('status')
+  expect(wait).toHaveTextContent('Đang chuẩn bị bản xem, thường mất vài giây…')
+  expect(
+    screen.getByText('Không tạo được bản xem cho tệp này, hãy tải về để xem')
+  ).toBeInTheDocument()
+})
+
+it('hộp Sửa: tệp Office đã ready có nút Xem trước', async () => {
+  items = [ann({ attachments: [READY_DOC] })]
+  const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+  await screen.findByLabelText('1 tệp đính kèm')
+  await user.click(screen.getByRole('button', { name: 'Sửa' }))
+  expect(await screen.findByRole('link', { name: /Xem trước/ })).toBeInTheDocument()
+})
+
+it('đang xem tệp chờ chuyển: tự làm tươi 3 giây/lần rồi 15 giây/lần, qua lỗi mạng, dừng khi xong', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    let calls = 0
+    let mode: 'pending' | 'error' | 'done' = 'pending'
+    items = [ann({ attachments: [PENDING] })]
+    server.use(
+      http.get('*/api/v1/announcements/:id', () => {
+        calls++
+        if (mode === 'error') return HttpResponse.error()
+        const att = mode === 'done' ? [{ ...READY_DOC, id: 'f4' }] : [PENDING]
+        return HttpResponse.json(ann({ attachments: att }))
+      })
+    )
+    const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+    await user.click(await screen.findByRole('button', { name: 'Xem' }))
+    await screen.findByRole('status')
+    await waitFor(() => expect(calls).toBe(1))
+    const base = calls
+    await act(() => vi.advanceTimersByTimeAsync(3100))
+    await waitFor(() => expect(calls).toBe(base + 1))
+    mode = 'error'
+    await act(() => vi.advanceTimersByTimeAsync(3100))
+    await waitFor(() => expect(calls).toBe(base + 2))
+    // lỗi mạng tạm thời: hộp vẫn mở, vẫn chờ, nhịp sau vẫn chạy
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    // qua phút đầu thì giãn nhịp thành 15 giây
+    mode = 'pending'
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    const slow = calls
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(calls - slow).toBeLessThanOrEqual(2)
+    expect(calls - slow).toBeGreaterThanOrEqual(1)
+    mode = 'done'
+    await act(() => vi.advanceTimersByTimeAsync(15_100))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    const after = calls
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(calls).toBe(after)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('đang xem mà thông báo rời danh sách (vd. lọc Chưa đọc): bản xem vẫn được cập nhật theo id', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    let ready = false
+    let listed = true
+    server.use(
+      http.get('*/api/v1/announcements', () =>
+        HttpResponse.json({
+          items: listed ? [ann({ read: false, attachments: [PENDING] })] : [],
+          total: listed ? 1 : 0,
+          unreadCount: 0
+        })
+      ),
+      http.post('*/api/v1/announcements/:id/read', () => {
+        listed = false // đã đọc ⇒ không còn khớp bộ lọc
+        return HttpResponse.json({})
+      }),
+      http.get('*/api/v1/announcements/:id', () =>
+        HttpResponse.json(ann({ attachments: [ready ? { ...READY_DOC, id: 'f4' } : PENDING] }))
+      )
+    )
+    const { user } = renderWithProviders(<AnnouncementsTab />, { me: manager() })
+    await user.click(await screen.findByRole('button', { name: 'Xem' }))
+    await screen.findByRole('status')
+    await screen.findByText('Chưa có thông báo nào')
+    ready = true
+    await act(() => vi.advanceTimersByTimeAsync(3100))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    await waitFor(() => expect(pdf.getDocument).toHaveBeenCalledTimes(1))
+  } finally {
+    vi.useRealTimers()
+  }
 })

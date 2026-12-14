@@ -45,6 +45,10 @@ beforeEach(() => {
   createFail = false
   setViewport(1440)
   server.use(
+    // Hộp xem lấy theo id; các ca ở đây chỉ kiểm dữ liệu từ danh sách.
+    http.get('*/api/v1/announcements/:id', () =>
+      HttpResponse.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 })
+    ),
     http.get('*/api/v1/announcements', ({ request }) => {
       listUrls.push(new URL(request.url))
       return HttpResponse.json({

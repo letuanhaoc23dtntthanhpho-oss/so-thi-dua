@@ -10,16 +10,19 @@ export async function purgeOldAnnouncements(
   now: Date,
   storage?: ObjectStorage
 ): Promise<number> {
-  const where = { createdAt: { lt: announcementRetentionCutoff(now) } }
-  const files = storage
-    ? await db.announcementAttachment.findMany({
-        where: { announcement: where },
-        select: { storageKey: true }
-      })
-    : []
-  const r = await db.announcement.deleteMany({ where })
-  if (storage && files.length > 0) {
-    await storage.deleteMany(files.map((f) => f.storageKey)).catch(() => undefined)
+  const cutoff = announcementRetentionCutoff(now)
+  const where = { createdAt: { lt: cutoff } }
+  // Khóa tệp lấy từ chính câu lệnh xóa (RETURNING): bản PDF vừa chuyển xong cũng được xóa theo.
+  const gone = await db.$queryRaw<{ storageKey: string; previewKey: string | null }[]>`
+    DELETE FROM "AnnouncementAttachment"
+    WHERE "announcementId" IN (SELECT id FROM "Announcement" WHERE "createdAt" < ${cutoff})
+    RETURNING "storageKey", "previewKey"`
+  let r: { count: number }
+  try {
+    r = await db.announcement.deleteMany({ where })
+  } finally {
+    const keys = gone.flatMap((g) => (g.previewKey ? [g.storageKey, g.previewKey] : [g.storageKey]))
+    if (storage && keys.length > 0) await storage.deleteMany(keys).catch(() => undefined)
   }
   return r.count
 }

@@ -438,9 +438,21 @@ model AnnouncementAttachment {
   mimeType       String
   size           Int
   storageKey     String
+  /// Bản PDF để xem Word/Excel/PowerPoint (D-128).
+  previewState    AttachmentPreviewState @default(NONE)
+  previewKey      String?
+  previewAttempts Int                    @default(0)
   createdAt      DateTime     @default(now())
 
   @@index([announcementId])
+  @@index([previewState])
+}
+
+enum AttachmentPreviewState {
+  NONE
+  PENDING
+  READY
+  FAILED
 }
 
 model AnnouncementRead {

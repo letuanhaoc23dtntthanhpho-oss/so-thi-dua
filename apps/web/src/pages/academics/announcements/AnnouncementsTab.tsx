@@ -1,9 +1,10 @@
 ﻿import { App, Button, Form, Input, Modal, Select, Space, Tag, Typography } from 'antd'
 import { DeleteOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PRIORITY_LABEL, type AnnouncementDto, type Priority } from '@sotd/shared'
 import { useAuth } from '../../../auth/AuthProvider'
 import {
+  useAnnouncement,
   useAnnouncements,
   useDeleteAnnouncement,
   useReadAllAnnouncements,
@@ -44,8 +45,44 @@ export function AnnouncementsTab() {
   const readAll = useReadAllAnnouncements()
   const del = useDeleteAnnouncement()
 
-  const fresh = viewing ? list.data?.items.find((a) => a.id === viewing.id) : undefined
+  // Lấy theo id: lọc "Chưa đọc" hay sang trang khác thì thông báo rời danh sách nhưng hộp xem vẫn cần dữ liệu mới.
+  const one = useAnnouncement(viewing?.id, viewOpen)
+  const fresh = viewing
+    ? one.data?.id === viewing.id
+      ? one.data
+      : list.data?.items.find((a) => a.id === viewing.id)
+    : undefined
   if (fresh && fresh !== viewing) setViewing(fresh)
+
+  // Đang xem mà còn tệp Office chờ chuyển ⇒ tự làm tươi: 3 giây/lần trong 1 phút đầu, sau đó 15 giây/lần.
+  const hasPending =
+    viewOpen && (viewing?.attachments.some((a) => a.previewStatus === 'pending') ?? false)
+  const refetchRef = useRef(one.refetch)
+  refetchRef.current = one.refetch
+  useEffect(() => {
+    if (!hasPending) return
+    const startedAt = Date.now()
+    let timer: ReturnType<typeof setTimeout>
+    let stopped = false
+    const tick = () => {
+      const delay = Date.now() - startedAt < 60_000 ? 3000 : 15_000
+      timer = setTimeout(() => {
+        void (async () => {
+          try {
+            await refetchRef.current()
+          } catch {
+            // lỗi mạng tạm thời: vẫn tiếp tục nhịp sau
+          }
+          if (!stopped) tick()
+        })()
+      }, delay)
+    }
+    tick()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [hasPending])
 
   const canManage = me?.capabilities.manageAcademics ?? false
   const unread = list.data?.unreadCount ?? 0
@@ -218,7 +255,7 @@ export function AnnouncementsTab() {
               {`${viewing.className ? `Lớp ${viewing.className}` : 'Cả trường'} · ${viewing.authorName} · ${formatVnDateTime(viewing.createdAt)}`}
             </Typography.Text>
             <div style={{ whiteSpace: 'pre-wrap' }}>{viewing.body}</div>
-            <AttachmentViewerList items={viewing.attachments} onRefresh={() => list.refetch()} />
+            <AttachmentViewerList items={viewing.attachments} onRefresh={() => one.refetch()} />
           </Space>
         )}
       </Modal>

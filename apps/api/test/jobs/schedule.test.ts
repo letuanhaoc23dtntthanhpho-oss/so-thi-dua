@@ -52,4 +52,45 @@ describe('startJobs', () => {
     s.stop()
     expect(s.jobs.every((j) => j.isStopped())).toBe(true)
   })
+
+  it('thêm job attachment-previews mỗi 2 phút CHỈ khi bật chuyển đổi; job gọi drain()', async () => {
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    const base = {
+      prisma: ctx.prisma,
+      clock: ctx.clock,
+      storage: ctx.storage,
+      notifier: { notify: vi.fn() },
+      logger
+    }
+    const off = startJobs({ ...base, previews: { ...stubPreviews(), enabled: false } })
+    expect(off.jobs).toHaveLength(4)
+    off.stop()
+
+    const previews = stubPreviews()
+    const on = startJobs({ ...base, previews })
+    expect(on.jobs.map((j) => j.getPattern())).toEqual([
+      '0 * * * *',
+      '30 0 * * *',
+      '*/5 * * * *',
+      '0 7 * * *',
+      '*/2 * * * *'
+    ])
+    const j = on.jobs[4]!
+    expect(j.name).toBe('attachment-previews')
+    expect(j.nextRun(new Date('2026-12-09T02:01:00Z'))?.toISOString()).toBe(
+      '2026-12-09T02:02:00.000Z'
+    )
+    await j.trigger()
+    expect(previews.drain).toHaveBeenCalledTimes(1)
+    on.stop()
+  })
 })
+
+function stubPreviews() {
+  return {
+    enabled: true,
+    kick: vi.fn(),
+    drain: vi.fn(async () => undefined),
+    stop: vi.fn(async () => undefined)
+  }
+}

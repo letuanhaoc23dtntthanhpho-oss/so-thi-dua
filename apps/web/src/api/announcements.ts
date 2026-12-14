@@ -19,6 +19,15 @@ export function useAnnouncements(params: Record<string, string>, enabled = true)
   })
 }
 
+/** Một thông báo theo id (hộp xem): không phụ thuộc bộ lọc và trang của danh sách. */
+export function useAnnouncement(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...ANNOUNCEMENTS_KEY, 'one', id],
+    queryFn: () => apiFetch<AnnouncementDto>(`/announcements/${id}`),
+    enabled: enabled && id !== undefined
+  })
+}
+
 /** Đánh dấu một thông báo đã đọc; tải lại danh sách để cập nhật chữ đậm và số chưa đọc. */
 export function useReadAnnouncement() {
   const qc = useQueryClient()

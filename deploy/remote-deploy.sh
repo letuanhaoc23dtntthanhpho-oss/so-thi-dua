@@ -129,7 +129,9 @@ rollback() {
   if [ "$RB_OK" = 1 ] && [ "$HAD_PREV" = 1 ]; then
     for img in sotd-api sotd-web; do docker tag "$img:prev" "$img:latest" 2>/dev/null || true; done
     net_sync || true
-    compose up -d --no-build || RB_OK=0
+    compose up -d --no-build --remove-orphans db api web || RB_OK=0
+    # Bản cũ có converter thì bật lại (bản trước D-128 không có dịch vụ này).
+    if compose config --services 2>/dev/null | grep -qx converter; then compose up -d --no-build converter || true; fi
     if [ "$RB_OK" = 1 ] && health_gate 30 && { rc=0; edge_gate 10 || rc=$?; [ "$rc" != 1 ]; }; then
       log "ROLLBACK KHỎE: bản cũ chạy lại bình thường (API + Caddy)."
     else
@@ -151,6 +153,8 @@ MSG
 COMPOSE_DIR="$REL"
 # Kéo bản vá mới của image Postgres (best-effort; mạng lỗi thì dùng bản đang có). Chỉ đổi minor trong 17.x.
 compose pull db || log "Không kéo được image db — dùng bản hiện có."
+# Bộ chuyển đổi Office (D-128): kéo TRƯỚC migration; lỗi thì chỉ cảnh báo, không được làm hỏng bản deploy.
+compose pull converter || log "CẢNH BÁO: không kéo được image converter — dùng bản hiện có nếu có."
 log "Build image (vài phút, --pull cập nhật image nền node/caddy để nhận bản vá bảo mật)"
 compose build --pull || rollback
 net_sync || rollback
@@ -160,7 +164,10 @@ MIG_STARTED=1
 log "Chạy migration (đã áp trước đó: ${MIG_BEFORE:-không đọc được})"
 compose run --rm api pnpm -s db:deploy || rollback
 log "Khởi động"
-compose up -d --remove-orphans || rollback
+compose up -d --remove-orphans db api web || rollback
+# Tách riêng: converter không chạy được thì web vẫn lên, tệp Office chờ chuyển.
+compose up -d converter \
+  || log "CẢNH BÁO: converter chưa chạy — xem Word/Excel/PowerPoint tạm chờ. Xem: docker compose -p sotd logs converter"
 
 # 4. Chờ API khỏe tối đa 90 giây
 health_gate 45 || rollback

@@ -18,12 +18,14 @@ import { sendXlsx } from '../../lib/table'
 import { requireCap } from '../../plugins/auth'
 import type { Notifier } from '../push/notifier'
 import { createAnnouncementService } from './announcements.service'
+import type { AttachmentPreviews } from './attachment-previews'
 
 export function announcementsRoutes(deps: {
   prisma: PrismaClient
   clock: Clock
   notifier: Notifier
   storage: ObjectStorage
+  previews?: AttachmentPreviews
 }): FastifyPluginAsync {
   return async (instance) => {
     await instance.register(multipart, {
@@ -71,6 +73,9 @@ export function announcementsRoutes(deps: {
           ]
         })
       }
+    )
+    app.get('/announcements/:id', { schema: { params }, preHandler: view }, async (req) =>
+      svc.get(req.user!, req.params.id)
     )
     app.post(
       '/announcements/:id/read',

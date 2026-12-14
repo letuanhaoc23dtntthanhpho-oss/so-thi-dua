@@ -3,6 +3,7 @@ import type { PrismaClient } from '../lib/prisma'
 import type { Clock } from '../lib/clock'
 import type { Notifier } from '../modules/push/notifier'
 import type { ObjectStorage } from '../lib/storage'
+import type { AttachmentPreviews } from '../modules/announcements/attachment-previews'
 import { runAppealOverdueJob } from './appeal-overdue'
 import { runRetention } from './retention'
 import { LEAVE_OVERDUE_CRON, runLeaveOverdueJob } from './leave-overdue'
@@ -10,6 +11,7 @@ import { runStaffEvalReminders, STAFF_EVAL_REMINDERS_CRON } from './staff-eval-r
 
 export const APPEAL_OVERDUE_CRON = '0 * * * *'
 export const RETENTION_CRON = '30 0 * * *'
+export const ATTACHMENT_PREVIEWS_CRON = '*/2 * * * *'
 export const JOBS_TIMEZONE = 'Asia/Ho_Chi_Minh'
 
 export type JobsDeps = {
@@ -17,6 +19,8 @@ export type JobsDeps = {
   clock: Clock
   notifier: Notifier
   storage: ObjectStorage
+  /** Có và enabled ⇒ thêm job chuyển bản xem Office (D-128). */
+  previews?: AttachmentPreviews
   logger: {
     info(obj: unknown, msg?: string): void
     warn(obj: unknown, msg?: string): void
@@ -76,6 +80,23 @@ export function startJobs(deps: JobsDeps): { jobs: Cron[]; stop(): void } {
       }
     )
   ]
+  if (deps.previews?.enabled) {
+    const previews = deps.previews
+    jobs.push(
+      new Cron(
+        ATTACHMENT_PREVIEWS_CRON,
+        {
+          name: 'attachment-previews',
+          timezone: JOBS_TIMEZONE,
+          protect: true,
+          catch: (e) => deps.logger.error({ err: e }, 'attachment-previews failed')
+        },
+        async () => {
+          await previews.drain()
+        }
+      )
+    )
+  }
   return {
     jobs,
     stop() {

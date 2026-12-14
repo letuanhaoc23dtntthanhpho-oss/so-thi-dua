@@ -39,11 +39,50 @@ services:
       HOME: /tmp
       STORAGE_DIR: /data/files
       TZ: Asia/Ho_Chi_Minh
+      # Chuyển Word/Excel/PowerPoint sang PDF để xem trong thông báo (D-128). Bỏ dòng này = tắt, web vẫn chạy.
+      GOTENBERG_URL: http://converter:3000
     volumes:
       - /srv/sotd/files:/data/files
+    # Không phụ thuộc `converter`: bộ chuyển đổi hỏng thì API vẫn phải khởi động được.
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - default
+      - convert
+    logging: *default-logging
+
+  # Chuyển tệp Office sang PDF (LibreOffice). Mở tệp do người dùng tải lên nên bị cô lập: không internet,
+  # không thấy DB, không ổ đĩa của máy chủ, hệ tệp chỉ đọc, không đặc quyền, giới hạn RAM/CPU.
+  converter:
+    image: gotenberg/gotenberg:9.13.1-libreoffice@sha256:7b425f6948d86f49c521e486e7777de836e8975b4a195fda6158a9d0c69098ae
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      API_TIMEOUT: 60s
+      API_BODY_LIMIT: 12MB
+      API_DISABLE_DOWNLOAD_FROM: "true"
+      WEBHOOK_DISABLE: "true"
+      LIBREOFFICE_AUTO_START: "true"
+      LIBREOFFICE_DENY_PRIVATE_IPS: "true"
+      LIBREOFFICE_DENY_PUBLIC_IPS: "true"
+      LIBREOFFICE_MAX_MEMORY: 1500MB
+      LOG_LEVEL: warn
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    networks:
+      - convert
     logging: *default-logging
 
   web:
@@ -75,3 +114,6 @@ networks:
       # Card mạng VPS có MTU 1450 (thấp hơn mặc định 1500 của Docker): để 1500 thì gói lớn bị rơi,
       # bắt tay TLS tới máy chủ thư treo chập chờn. Đặt DOCKER_MTU trong .env nếu đổi VPS.
       com.docker.network.driver.mtu: ${DOCKER_MTU:-1450}
+  # Mạng riêng api <-> converter, không có đường ra internet.
+  convert:
+    internal: true

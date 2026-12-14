@@ -65,3 +65,42 @@ test('Quản trị đăng thông báo kèm PDF, học sinh thấy 📎 và tải
   ])
   expect(download.suggestedFilename()).toBe(fileName)
 })
+
+test('Học sinh xem được tệp Word ngay trong thông báo (bộ chuyển đổi giả)', async ({
+  pageAs,
+  manifest,
+  lane
+}) => {
+  const title = `Thông báo có Word ${lane.code} ${Date.now()}`
+  const fileName = `mau-${lane.code.toLowerCase()}.docx`
+
+  const admin = await pageAs(manifest.admin)
+  await admin.goto('/hoc-vu/thong-bao')
+  await admin.getByRole('button', { name: 'Tạo thông báo' }).click()
+  const dialog = admin.getByRole('dialog')
+  await dialog.getByLabel('Tiêu đề').fill(title)
+  await dialog.getByLabel('Nội dung').fill('Xem tệp Word đính kèm.')
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: fileName,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    // Bộ chuyển đổi giả (E2E_FAKE_CONVERTER) không đọc nội dung tệp.
+    buffer: Buffer.from('PK\u0003\u0004 e2e')
+  })
+  await expect(dialog.getByText(fileName)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đăng', exact: true }).click()
+  await expect(admin.getByText('Đã đăng thông báo')).toBeVisible()
+
+  const student = await pageAs(lane.studentResults)
+  await student.goto('/hoc-vu/thong-bao')
+  const item = rowOrCard(student, title)
+  await expect(item).toHaveCount(1)
+  await item.getByRole('button', { name: 'Xem' }).click()
+  const view = student.getByRole('dialog').filter({ hasText: title })
+  await expect(view.getByText(`📎 ${fileName}`)).toBeVisible()
+  // Có thể thấy "Đang chuẩn bị bản xem…" trước; danh sách tự làm tươi rồi hiện trang PDF.
+  await expect(view.getByLabel(`Trang 1/1 của ${fileName}`)).toBeVisible({ timeout: 30_000 })
+  await expect(view.getByText('Tệp Word/Excel/PowerPoint cần tải về để xem')).toHaveCount(0)
+  expect(
+    await student.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  ).toBe(true)
+})

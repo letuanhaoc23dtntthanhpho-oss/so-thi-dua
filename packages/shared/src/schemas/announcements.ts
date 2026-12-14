@@ -87,3 +87,8 @@ export function announcementFileExt(fileName: string): string | null {
 export function isAnnouncementPreviewable(mimeType: string): boolean {
   return mimeType === 'application/pdf' || mimeType === 'image/jpeg' || mimeType === 'image/png'
 }
+
+/** Word, Excel, PowerPoint: xem được sau khi máy chủ chuyển sang PDF (D-128). */
+export function isAnnouncementOffice(fileName: string): boolean {
+  return ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(announcementFileExt(fileName) ?? '')
+}

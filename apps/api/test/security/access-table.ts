@@ -175,6 +175,7 @@ export const ACCESS: Record<string, Access> = {
   [`PUT ${P}/timetable/school`]: ADMINS,
   [`GET ${P}/timetable/teachers`]: ADMINS,
   [`GET ${P}/announcements`]: ACADEMICS_VIEW,
+  [`GET ${P}/announcements/:id`]: ACADEMICS_VIEW, // ngoài phạm vi lớp ⇒ 404 (kiểm riêng)
   [`POST ${P}/announcements/read-all`]: ACADEMICS_VIEW,
   [`POST ${P}/announcements/:id/read`]: ACADEMICS_VIEW,
   [`GET ${P}/announcements/export`]: [...TEACHERS, ...ADMINS], // requireCap(manageAcademics)

@@ -45,6 +45,8 @@ const envSchema = z
       .transform((v) => v === 'true'),
     GOOGLE_CLIENT_ID: z.preprocess(blankToUndefined, z.string().min(1).optional()),
     GOOGLE_CLIENT_SECRET: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+    /** Địa chỉ Gotenberg (chuyển Word/Excel/PowerPoint sang PDF, D-128). Không có = tắt. */
+    GOTENBERG_URL: z.preprocess(blankToUndefined, z.url().optional()),
     MAIL_OUTBOX_DIR: z.string().min(1).optional(),
     PRIVACY_CONTACT: z.string().trim().min(1).max(200).optional(),
     /** Trần gửi OTP (đăng ký + gửi lại) mỗi IP + email mỗi 24 giờ — bảo vệ hạn mức hộp thư miễn phí. */
