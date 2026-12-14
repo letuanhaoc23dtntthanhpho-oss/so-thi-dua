@@ -73,6 +73,8 @@ model User {
   staffEvaluations    StaffEvaluation[]
   staffEvalStages     StaffEvalStage[]
   staffEvalEvents     StaffEvalEvent[]
+  staffEvalSummaries  StaffEvalSummary[]
+  staffEvalAppeals    StaffEvalAppeal[]
 
   @@index([status])
   @@index([classId])
@@ -590,9 +592,10 @@ model StaffEvaluation {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  tasks  StaffEvalTask[]
-  stages StaffEvalStage[]
-  events StaffEvalEvent[]
+  tasks   StaffEvalTask[]
+  stages  StaffEvalStage[]
+  events  StaffEvalEvent[]
+  appeals StaffEvalAppeal[]
 
   @@unique([userId, month])
   @@index([month, departmentId])
@@ -664,4 +667,108 @@ model StaffEvalConfigEvent {
   at        DateTime @default(now())
 
   @@index([at])
+}
+
+// ---------- Xếp loại quý, năm; kiến nghị; nhắc hạn (D-126) ----------
+
+enum StaffEvalRank {
+  EXCELLENT
+  GOOD
+  COMPLETED
+  FAILED
+}
+
+/// Chỉ tiêu và mức của nhà trường theo kỳ (`2026-Q4` hoặc `2026`). Chưa có dòng: 20%.
+model StaffEvalPeriod {
+  periodKey  String         @id @db.VarChar(7)
+  quotaPct   Int            @default(20)
+  quotaNote  String?
+  schoolRank StaffEvalRank?
+  updatedAt  DateTime       @updatedAt
+}
+
+/// Một người trong một kỳ: tự xếp loại (năm) và mức Hiệu trưởng chốt. Họ tên, tổ, vị trí, điểm là bản chụp lúc ghi.
+model StaffEvalSummary {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String?        @db.Uuid
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  periodKey      String         @db.VarChar(7)
+  fullName       String
+  departmentId   String?        @db.Uuid // không FK: bản chụp
+  departmentName String?
+  positionName   String?
+  quotaGroup     String
+  selfRank       StaffEvalRank?
+  selfRankAt     DateTime?
+  /// Khác null = đã chốt; các trường dưới chỉ có nghĩa khi đã chốt.
+  finalRank      StaffEvalRank?
+  finalReason    String?
+  average        Decimal?       @db.Decimal(5, 2)
+  monthCount     Int            @default(0)
+  months         Json           @default("[]") // SummaryMonth[]
+  decidedById    String?        @db.Uuid // không FK
+  decidedByName  String?
+  decidedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  events  StaffEvalSummaryEvent[]
+  appeals StaffEvalAppeal[]
+
+  @@unique([userId, periodKey])
+  @@index([periodKey])
+}
+
+model StaffEvalSummaryEvent {
+  id        String           @id @default(uuid()) @db.Uuid
+  summaryId String           @db.Uuid
+  summary   StaffEvalSummary @relation(fields: [summaryId], references: [id], onDelete: Cascade)
+  actorId   String?          @db.Uuid // không FK
+  actorName String
+  action    String // decided | undecided
+  note      String?
+  at        DateTime         @default(now())
+
+  @@index([summaryId, at])
+}
+
+enum StaffEvalAppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+/// Kiến nghị về đúng một phiếu tháng hoặc một kết quả xếp loại (CHECK trong migration).
+/// Mỗi đối tượng có tối đa một kiến nghị OPEN (chỉ mục riêng trong migration).
+model StaffEvalAppeal {
+  id             String                @id @default(uuid()) @db.Uuid
+  evaluationId   String?               @db.Uuid
+  evaluation     StaffEvaluation?      @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  summaryId      String?               @db.Uuid
+  summary        StaffEvalSummary?     @relation(fields: [summaryId], references: [id], onDelete: Cascade)
+  userId         String?               @db.Uuid
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fullName       String
+  departmentName String?
+  content        String
+  status         StaffEvalAppealStatus @default(OPEN)
+  createdAt      DateTime
+  dueAt          DateTime
+  reply          String?
+  resolvedById   String?               @db.Uuid // không FK
+  resolvedByName String?
+  resolvedAt     DateTime?
+
+  @@index([status, dueAt])
+  @@index([userId])
+  @@index([evaluationId])
+  @@index([summaryId])
+}
+
+/// Mỗi mốc nhắc gửi đúng một lần. `key`: self:<tháng>:<userId> | team:<tháng>:<userId> | appeal:<id>.
+model StaffEvalReminder {
+  key    String   @id
+  sentAt DateTime
+
+  @@index([sentAt])
 }

@@ -66,11 +66,12 @@ export function PrivacyPage() {
       <Typography.Paragraph>
         Với cán bộ, giáo viên và nhân viên, hệ thống lưu phiếu đánh giá hằng tháng: họ tên, tổ, vị
         trí việc làm, các việc được giao, kết quả tự chấm, điểm do tổ và Hiệu trưởng chấm, nhận xét,
-        lý do điều chỉnh và nhật ký thao tác.
+        lý do điều chỉnh và nhật ký thao tác; kết quả xếp loại quý, năm; kiến nghị và câu trả lời.
       </Typography.Paragraph>
       <Typography.Paragraph>
         Chỉ người được đánh giá, tổ trưởng, Phó hiệu trưởng phụ trách tổ và Hiệu trưởng xem được
-        điểm. Quản trị viên chỉ cấu hình và theo dõi tiến độ nộp, không xem điểm.
+        điểm. Kiến nghị chỉ người gửi và Hiệu trưởng đọc được. Quản trị viên chỉ cấu hình và theo
+        dõi tiến độ nộp, không xem điểm.
       </Typography.Paragraph>
       <Typography.Paragraph>
         Phiếu đánh giá được giữ lâu dài để phục vụ xét nâng lương và thi đua, kể cả sau khi tài

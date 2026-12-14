@@ -56,6 +56,8 @@ import { leaveRoutes } from './modules/leave/leave.routes'
 import { createStaffEvalConfigService } from './modules/staff-eval/config.service'
 import { staffEvalConfigRoutes } from './modules/staff-eval/config.routes'
 import { evaluationRoutes } from './modules/staff-eval/evaluations.routes'
+import { summaryRoutes } from './modules/staff-eval/summaries.routes'
+import { staffEvalAppealRoutes } from './modules/staff-eval/appeals.routes'
 import type { PushSender } from './lib/push'
 import type { AssistantModel } from './lib/assistant-model'
 import { createAssistantService } from './modules/assistant/assistant.service'
@@ -304,6 +306,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   })
 
   await app.register(evaluationRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
+
+  await app.register(summaryRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
+    prefix: '/api/v1'
+  })
+
+  await app.register(staffEvalAppealRoutes({ prisma: deps.prisma, clock: deps.clock, notifier }), {
     prefix: '/api/v1'
   })
 

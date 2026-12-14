@@ -32,6 +32,7 @@ export const evaluation = (over: Partial<StaffEvaluationDto> = {}): StaffEvaluat
   departmentName: 'Tự nhiên 1',
   positionName: 'Giáo viên',
   formula: 'STAFF',
+  isPrincipal: false,
   excludedReason: null,
   returnReason: null,
   forcedFailReason: null,

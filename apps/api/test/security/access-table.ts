@@ -235,5 +235,19 @@ export const ACCESS: Record<string, Access> = {
   [`POST ${P}/staff-eval/evaluations/:id/return`]: ['principal'],
   [`PUT ${P}/staff-eval/evaluations/:id/final`]: ['principal'],
   [`POST ${P}/staff-eval/approve`]: ['principal'],
-  [`POST ${P}/staff-eval/evaluations/:id/reopen`]: ['principal']
+  [`POST ${P}/staff-eval/evaluations/:id/reopen`]: ['principal'],
+  // Xếp loại, kiến nghị (D-126): chi tiết theo quan hệ ở test/staff-eval/{summaries,appeals,export}.test.ts.
+  [`GET ${P}/staff-eval/summaries`]: ['principal'],
+  [`GET ${P}/staff-eval/summaries/mine`]: [],
+  [`GET ${P}/staff-eval/summaries/person/:userId`]: ['principal'],
+  [`PUT ${P}/staff-eval/summaries/self`]: [],
+  [`POST ${P}/staff-eval/summaries/decide`]: ['principal'],
+  [`POST ${P}/staff-eval/summaries/undecide`]: ['principal'],
+  [`PUT ${P}/staff-eval/periods/:period`]: ['principal'],
+  [`GET ${P}/staff-eval/export/month`]: ['principal'],
+  [`GET ${P}/staff-eval/export/summary`]: ['principal'],
+  [`GET ${P}/staff-eval/appeals/mine`]: [],
+  [`POST ${P}/staff-eval/appeals`]: [],
+  [`GET ${P}/staff-eval/appeals`]: ['principal'],
+  [`POST ${P}/staff-eval/appeals/:id/resolve`]: ['principal']
 }

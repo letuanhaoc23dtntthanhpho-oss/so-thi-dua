@@ -100,6 +100,28 @@ const dataOf = (b: {
   unityPct: b.unityPct
 })
 
+/**
+ * Lõi của "mở lại": xóa điểm chốt, đưa phiếu về REVIEWED (đã có chặng tổ) hoặc SUBMITTED.
+ * Người gọi ghi `patch` (kèm tăng `revision`) và `events`; dùng chung với kiến nghị được chấp nhận.
+ */
+export async function reopenApproved(
+  tx: Tx,
+  ev: { id: string; status: string; stages: { stage: StaffEvalStageKey }[] },
+  reason: string
+): Promise<Result> {
+  if (ev.status !== 'APPROVED') throw invalidStatus('Chỉ mở lại được phiếu đã duyệt')
+  await tx.staffEvalStage.deleteMany({ where: { evaluationId: ev.id, stage: 'FINAL' } })
+  return {
+    patch: {
+      forcedFailReason: null,
+      status: ev.stages.some((s) => s.stage === 'TEAM') ? 'REVIEWED' : 'SUBMITTED',
+      approvedAt: null,
+      returnReason: reason
+    },
+    events: [{ action: 'reopened', note: reason }]
+  }
+}
+
 export function createEvaluationsService(deps: Deps) {
   const { prisma, clock, notifier } = deps
 
@@ -598,19 +620,9 @@ export function createEvaluationsService(deps: Deps) {
     base: number,
     reason: string
   ) {
-    return write(user, canConfig, id, 'principal', base, async (c) => {
-      if (c.ev.status !== 'APPROVED') throw invalidStatus('Chỉ mở lại được phiếu đã duyệt')
-      await c.tx.staffEvalStage.deleteMany({ where: { evaluationId: c.ev.id, stage: 'FINAL' } })
-      return {
-        patch: {
-          forcedFailReason: null,
-          status: stageOf(c.ev, 'TEAM') ? 'REVIEWED' : 'SUBMITTED',
-          approvedAt: null,
-          returnReason: reason
-        },
-        events: [{ action: 'reopened', note: reason }]
-      }
-    })
+    return write(user, canConfig, id, 'principal', base, async (c) =>
+      reopenApproved(c.tx, c.ev, reason)
+    )
   }
 
   // ---------- Duyệt nhiều phiếu: tất cả hoặc không ----------

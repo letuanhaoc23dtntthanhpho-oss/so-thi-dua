@@ -344,6 +344,10 @@ Mục **Đánh giá nhân sự** (menu trái, hoặc nút Đánh giá ở thanh 
 2. **Tự chấm** (mỗi người): tab **Phiếu của tôi**, chọn tháng. Phần I chọn một trong 5 mức cho từng tiêu chí chung (tối đa 30 điểm). Phần II nhập số việc đã **Hoàn thành**; nếu có sai sót hoặc chậm hạn thì bấm **Có sai sót** hoặc **Chậm hạn** và nhập số việc ở mức 75%, 50%, 25%. Có thể **Đề nghị thêm việc** nếu làm thêm việc chưa được giao. Chấm xong bấm **Nộp phiếu**; chưa ai đánh giá thì bấm **Rút lại** để sửa. Hạn nộp hiện ngay đầu trang (trước ngày 02 tháng sau); nộp trễ vẫn nhận nhưng có nhãn "Nộp trễ".
 3. **Đánh giá của tổ** (tổ trưởng, Phó hiệu trưởng phụ trách): tab **Tổ của tôi**, bấm **Đánh giá** ở dòng người cần chấm, giữ hoặc sửa điểm (sửa thì ghi lý do), rồi **Hoàn tất đánh giá**, hoặc **Trả lại** kèm lý do.
 4. **Duyệt** (Hiệu trưởng): tab **Toàn trường**, mở phiếu rồi bấm **Duyệt**, hoặc tích chọn nhiều phiếu rồi bấm nút **Duyệt … phiếu đã chọn**. Phiếu đã duyệt bị khóa; chỉ Hiệu trưởng **Mở lại** được và phải ghi lý do.
+5. **Xếp loại quý, năm**: điểm quý và điểm năm là trung bình cộng các tháng đã có điểm duyệt (tháng không đánh giá không tính). Mỗi người xem ở tab **Cả năm của tôi**; từ tháng 12 có thể tự xếp loại cả năm. Tổ trưởng và Phó hiệu trưởng xem tổ mình ở tab **Xếp loại quý, năm**; Hiệu trưởng chốt mức ở tab này, có mức gợi ý và bảng chỉ tiêu xuất sắc (không quá 20% số người xếp Hoàn thành tốt).
+6. **Kiến nghị**: không đồng ý với kết quả thì bấm **Gửi kiến nghị** ở **Phiếu của tôi** hoặc **Cả năm của tôi** trong 5 ngày làm việc từ khi có kết quả. Hiệu trưởng trả lời trong 7 ngày làm việc ở tab **Kiến nghị**; chấp nhận thì phiếu được mở lại để sửa.
+7. **In phiếu, xuất Excel**: nút in ở phiếu tháng cho ra Mẫu 01, ở trang cả năm cho ra Mẫu 02, khổ A4 để ký tay. Tổ trưởng, Phó hiệu trưởng và Hiệu trưởng có nút **Xuất Excel**.
+Hệ thống gửi thông báo nhắc vào 7 giờ sáng ngày cuối trước hạn nộp phiếu và hạn tổ đánh giá (cần bật thông báo đẩy).
 Sau khi duyệt, người được đánh giá thấy ba cột điểm (tự chấm, tổ, Hiệu trưởng) và mức xếp loại ở **Phiếu của tôi**. Chỉ cá nhân, tổ trưởng, Phó hiệu trưởng phụ trách tổ và Hiệu trưởng xem được điểm của một người; Quản trị viên chỉ cấu hình tổ, vị trí, danh mục việc và hạn nộp, không xem điểm. Robot không biết và không trả lời điểm của bất kỳ ai; nếu được hỏi điểm của ai đó, hãy nói rằng điểm chỉ xem được ở mục Đánh giá nhân sự.
 
 ### Đăng thông báo
@@ -351,6 +355,7 @@ Ai làm: Giáo viên, GVCN, Quản lý.
 1. `nav.academics` — vào Học vụ.
 2. `academics.announcements-tab` — mở tab Thông báo.
 3. `academics.add-announcement` — bấm Tạo thông báo, nhập tiêu đề, nội dung, phạm vi (cả trường hoặc một lớp), đính kèm tệp nếu cần.
+Người xem bấm biểu tượng con mắt ở dòng thông báo: ảnh và PDF hiện sẵn ngay dưới nội dung, cuộn xuống để đọc; tệp Word, Excel, PowerPoint thì bấm **Tải về**.
 
 ### Bật thông báo đẩy trên điện thoại
 Ai làm: Mọi người đã đăng nhập.

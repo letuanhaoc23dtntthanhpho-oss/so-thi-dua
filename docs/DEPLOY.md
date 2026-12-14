@@ -149,4 +149,6 @@ Quyền riêng tư: chỉ câu hỏi (đã che email và số dài), lịch sử
 
 **Chạy lại bản cũ hơn migration `20261213100000_staff_role` (vai trò `STAFF`).** Bản cũ không biết giá trị `STAFF` của enum `Role`, nên mọi tài khoản đang là Nhân viên phải đổi sang Giáo viên trước khi dựng image cũ (kể cả khi rollback không khôi phục DB): `UPDATE "User" SET "role" = 'TEACHER' WHERE "role" = 'STAFF';`. Nhãn Nhân viên và hồ sơ nhân sự không mất (hồ sơ nằm ở `StaffProfile`), nhưng các tài khoản đó sẽ thấy giao diện giáo viên cho tới khi lên lại bản mới và đổi vai trò về Nhân viên. Migration `20261213200000_staff_eval_review_fixes` chỉ thêm cột và bảng nên bản cũ vẫn chạy được.
 
+**Migration `20261214100000_staff_eval_summary` (D-126)** chỉ thêm bảng mới, không cần chạy lệnh nào sau khi triển khai; bản cũ hơn vẫn chạy được trên DB đã có các bảng này.
+
 **Nạp tổ, vị trí, danh mục việc đánh giá nhân sự.** Chạy `db:seed-staff-eval` một lần, ngay sau khi triển khai bản có migration `20261213100100_staff_evaluation` và **trước** khi tạo vị trí hoặc đổi tên tổ bằng tay (lệnh nhận diện tổ, vị trí theo tên nên tạo trước sẽ sinh bản trùng).

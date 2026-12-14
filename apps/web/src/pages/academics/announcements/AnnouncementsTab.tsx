@@ -22,7 +22,7 @@ import {
 import { errorMessage } from '../../../lib/errors'
 import { formatVnDateTime } from '../../../lib/format'
 import { AnnouncementFormModal } from './AnnouncementFormModal'
-import { AttachmentList } from './attachments'
+import { AttachmentViewerList } from './AttachmentViewer'
 
 const DEFAULTS = { q: '', scope: '', from: '', to: '', important: '', unread: '' }
 type Filters = typeof DEFAULTS
@@ -35,18 +35,24 @@ export function AnnouncementsTab() {
   const { message } = App.useApp()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AnnouncementDto | null>(null)
+  // Hộp xem giữ ảnh chụp cuối của thông báo; dữ liệu mới nhất theo id thay vào mà không đóng/nháy.
   const [viewing, setViewing] = useState<AnnouncementDto | null>(null)
+  const [viewOpen, setViewOpen] = useState(false)
   const table = useTableState<Filters>(DEFAULTS)
   const list = useAnnouncements(table.params)
   const readOne = useReadAnnouncement()
   const readAll = useReadAllAnnouncements()
   const del = useDeleteAnnouncement()
 
+  const fresh = viewing ? list.data?.items.find((a) => a.id === viewing.id) : undefined
+  if (fresh && fresh !== viewing) setViewing(fresh)
+
   const canManage = me?.capabilities.manageAcademics ?? false
   const unread = list.data?.unreadCount ?? 0
 
   const view = (a: AnnouncementDto) => {
     setViewing(a)
+    setViewOpen(true)
     if (!a.read) readOne.mutate(a.id)
   }
 
@@ -196,10 +202,15 @@ export function AnnouncementsTab() {
         />
       </ResultPanel>
       <Modal
-        open={viewing !== null}
+        open={viewOpen}
         title={viewing?.title}
         footer={null}
-        onCancel={() => setViewing(null)}
+        width={viewing && viewing.attachments.length > 0 ? 900 : 520}
+        style={{ top: 16, maxWidth: 'calc(100vw - 16px)' }}
+        styles={{ body: { overflowX: 'hidden', overflowWrap: 'anywhere' } }}
+        destroyOnHidden
+        onCancel={() => setViewOpen(false)}
+        afterClose={() => setViewing(null)}
       >
         {viewing && (
           <Space orientation="vertical" size={4} style={{ width: '100%' }}>
@@ -207,7 +218,7 @@ export function AnnouncementsTab() {
               {`${viewing.className ? `Lớp ${viewing.className}` : 'Cả trường'} · ${viewing.authorName} · ${formatVnDateTime(viewing.createdAt)}`}
             </Typography.Text>
             <div style={{ whiteSpace: 'pre-wrap' }}>{viewing.body}</div>
-            <AttachmentList items={viewing.attachments} />
+            <AttachmentViewerList items={viewing.attachments} onRefresh={() => list.refetch()} />
           </Space>
         )}
       </Modal>

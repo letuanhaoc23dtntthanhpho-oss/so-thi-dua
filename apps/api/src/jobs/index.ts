@@ -6,6 +6,7 @@ import type { ObjectStorage } from '../lib/storage'
 import { runAppealOverdueJob } from './appeal-overdue'
 import { runRetention } from './retention'
 import { LEAVE_OVERDUE_CRON, runLeaveOverdueJob } from './leave-overdue'
+import { runStaffEvalReminders, STAFF_EVAL_REMINDERS_CRON } from './staff-eval-reminders'
 
 export const APPEAL_OVERDUE_CRON = '0 * * * *'
 export const RETENTION_CRON = '30 0 * * *'
@@ -60,6 +61,18 @@ export function startJobs(deps: JobsDeps): { jobs: Cron[]; stop(): void } {
       },
       async () => {
         await runLeaveOverdueJob(deps)
+      }
+    ),
+    new Cron(
+      STAFF_EVAL_REMINDERS_CRON,
+      {
+        name: 'staff-eval-reminders',
+        timezone: JOBS_TIMEZONE,
+        protect: true,
+        catch: (e) => deps.logger.error({ err: e }, 'staff-eval-reminders failed')
+      },
+      async () => {
+        await runStaffEvalReminders(deps)
       }
     )
   ]

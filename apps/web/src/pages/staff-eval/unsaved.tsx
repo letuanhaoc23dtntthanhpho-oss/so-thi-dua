@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useBlocker } from 'react-router'
+import { useBlocker, type BlockerFunction } from 'react-router'
 import { App as AntdApp } from 'antd'
 import { timing } from './saver'
 
@@ -18,7 +18,8 @@ export function LeaveGuard({
   okText = 'Bỏ thay đổi',
   content = 'Rời trang sẽ mất các thay đổi chưa lưu.'
 }: {
-  when: boolean
+  /** `true`, hoặc hàm quyết định theo từng lần chuyển trang (vd. chỉ khi đổi đường dẫn). */
+  when: boolean | BlockerFunction
   flush?: () => Promise<boolean>
   onDiscard(): void
   warnUnload: boolean

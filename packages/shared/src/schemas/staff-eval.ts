@@ -364,6 +364,8 @@ export type StaffEvaluationDto = {
   departmentName: string | null
   positionName: string | null
   formula: StaffEvalFormula
+  /** Phiếu của Hiệu trưởng: cấp trên xếp loại, không có bước duyệt trong hệ thống. */
+  isPrincipal: boolean
   excludedReason: string | null
   /** Lý do lần trả lại / mở lại gần nhất, xóa khi nộp lại. */
   returnReason: string | null

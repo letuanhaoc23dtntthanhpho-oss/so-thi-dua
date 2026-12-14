@@ -168,6 +168,7 @@ export function toEvaluationDto(
     departmentName: ev.departmentName,
     positionName: ev.positionName,
     formula: ev.formula,
+    isPrincipal: ev.user?.role === Role.PRINCIPAL,
     excludedReason: ev.excludedReason,
     returnReason: ev.returnReason,
     forcedFailReason: hidden ? null : ev.forcedFailReason,

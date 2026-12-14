@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   Alert,
   App as AntdApp,
@@ -19,6 +19,7 @@ import { useApprove, useEvalAction, useEvaluation } from '../../api/staff-eval'
 import { QueryErrorResult } from '../../components/QueryState'
 import { formatVnDateTime } from '../../lib/format'
 import { useAuth } from '../../auth/AuthProvider'
+import { AppealSection } from './AppealSection'
 import { ConflictAlert, ManagedOutdatedAlert } from './MyEvaluationPage'
 import { EvaluationForm, ScoreCard } from './EvaluationForm'
 import { ReasonModal } from './ReasonModal'
@@ -213,6 +214,8 @@ function StageForm({
 
 function EvalBody({ ev }: { ev: StaffEvaluationDto }) {
   const { modal } = AntdApp.useApp()
+  const { me } = useAuth()
+  const navigate = useNavigate()
   const [dirty, setDirty] = useState(false)
   const discardRef = useRef<(() => void) | null>(null)
   const a = ev.actions
@@ -248,6 +251,19 @@ function EvalBody({ ev }: { ev: StaffEvaluationDto }) {
             <Typography.Text type="secondary">
               Nộp lúc {formatVnDateTime(ev.submittedAt)}
             </Typography.Text>
+          )}
+          <Button
+            disabled={dirty}
+            onClick={() =>
+              void navigate(`/in/danh-gia/thang?ids=${ev.id}`, {
+                state: { names: { [ev.id]: ev.fullName } }
+              })
+            }
+          >
+            In phiếu (Mẫu 01)
+          </Button>
+          {dirty && (
+            <Typography.Text type="secondary">Lưu phần đang sửa trước khi in</Typography.Text>
           )}
         </Space>
       </Card>
@@ -300,6 +316,9 @@ function EvalBody({ ev }: { ev: StaffEvaluationDto }) {
         onDirty={setDirty}
         discardRef={discardRef}
       />
+      {me?.user.id === ev.userId && (
+        <AppealSection match={{ kind: 'EVALUATION', evaluationId: ev.id }} />
+      )}
       {ev.events.length > 0 && (
         <Card size="small" title="Nhật ký">
           <Timeline

@@ -117,6 +117,8 @@ describe('vòng đời giao → tự chấm → nộp → đánh giá → duyệ
     const chainView = (await w.leadA.api.get(evUrl(ev.id))).json()
     expect(Object.keys(chainView.stages).sort()).toEqual(['SELF', 'TEAM'])
     expect(chainView.events.length).toBeGreaterThan(0)
+    expect(chainView.isPrincipal).toBe(false)
+    expect(mine.isPrincipal).toBe(false)
   })
 
   it('điểm đổi mà thiếu lý do: 400 change_reason_required; có lý do thì lưu', async () => {

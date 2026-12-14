@@ -218,12 +218,12 @@ API: `/leave-requests*` (`POST` tạo, `/:id/approve|reject|cancel`, `/students`
 
 ### 7.3. Thông báo — `/hoc-vu/thong-bao`
 
-Ai xem: mọi người trừ Bảo vệ; ai đăng: Giáo viên, GVCN, Quản lý. Bảng thông báo (nhãn **Mới**, phạm vi Cả trường / một lớp, người đăng, **Ghim**, **Quan trọng**); lọc; **Tạo thông báo** (tiêu đề, nội dung, phạm vi, tệp đính kèm kéo thả), **Sửa**, **Xóa**, đánh dấu đã đọc/đọc hết; xuất Excel.
+Ai xem: mọi người trừ Bảo vệ; ai đăng: Giáo viên, GVCN, Quản lý. Bảng thông báo (nhãn **Mới**, phạm vi Cả trường / một lớp, người đăng, **Ghim**, **Quan trọng**); lọc; **Tạo thông báo** (tiêu đề, nội dung, phạm vi, tệp đính kèm kéo thả), **Sửa**, **Xóa**, đánh dấu đã đọc/đọc hết; xuất Excel. Mở một thông báo: ảnh và PDF hiện sẵn nội dung bên dưới (D-127); Word, Excel, PowerPoint bấm **Tải về**.
 Code: `academics/announcements/`. API: `/announcements*`, `POST /announcements/:id/attachments`, `POST /announcements/:id/read`, `/read-all`.
 
 ---
 
-## 7b. Đánh giá nhân sự — `/danh-gia` (D-125)
+## 7b. Đánh giá nhân sự — `/danh-gia` (D-125, D-126)
 
 Menu **Đánh giá nhân sự**: giáo viên, nhân viên, tổ trưởng, PHT, Hiệu trưởng; học sinh và khách không thấy, API trả 403. Tab theo quyền (`apps/web/src/pages/staff-eval/tabs.ts`):
 
@@ -232,12 +232,18 @@ Menu **Đánh giá nhân sự**: giáo viên, nhân viên, tổ trưởng, PHT, 
 | Phiếu của tôi | `/danh-gia/phieu-cua-toi` | Người có hồ sơ nhân sự | Tự chấm 10 tiêu chí + kết quả việc, nộp, rút lại, đề nghị thêm việc; sau khi duyệt xem 3 cột điểm |
 | Tổ của tôi / Toàn trường | `/danh-gia/to-cua-toi` | Tổ trưởng, PHT phụ trách, Hiệu trưởng | Tiến độ nộp, mở phiếu để đánh giá, duyệt (Hiệu trưởng) |
 | Giao việc | `/danh-gia/giao-viec` | Như trên; chỉ máy tính | Giao số lượng việc từng người mỗi tháng, nhận hoặc từ chối đề nghị thêm việc |
+| Cả năm của tôi | `/danh-gia/ca-nam?nam=` | Người có hồ sơ nhân sự | Điểm 12 tháng, trung bình quý và năm, tự xếp loại năm, kết quả đã chốt, kiến nghị, in Mẫu 02 |
+| Xếp loại quý, năm | `/danh-gia/xep-loai?ky=` | Tổ trưởng, PHT phụ trách (xem); Hiệu trưởng (chốt) | Trung bình, mức gợi ý, chỉ tiêu xuất sắc, chốt và bỏ chốt, xuất Excel |
+| Kiến nghị | `/danh-gia/kien-nghi` | Hiệu trưởng | Đọc và trả lời; chấp nhận thì phiếu tự mở lại |
 | Cấu hình | `/danh-gia/cau-hinh` | Quản trị | Nhân sự (tổ, vị trí), tổ, vị trí và danh mục việc, hạn nộp |
+| In phiếu | `/in/danh-gia/thang?ids=`, `/in/danh-gia/nam?nam=&nguoi=` | Người xem được phiếu | Mẫu 01, Mẫu 02 khổ A4 |
 | Phiếu một người | `/danh-gia/phieu/:id` | Chuỗi đánh giá của người đó | Chấm chặng tổ, duyệt chặng Hiệu trưởng, trả lại, mở lại |
 
 - Code: web `apps/web/src/pages/staff-eval/`; API `apps/api/src/modules/staff-eval/` (`/api/v1/staff-eval`); công thức và 10 tiêu chí `packages/shared/src/staff-eval*.ts`; dữ liệu gốc `apps/api/src/seeds/staff-eval-catalog.ts`.
 - Điểm: Tiêu chí 1 (30) + Tiêu chí 2 (70); STAFF chia 3, Hiệu trưởng/PHT chia 6; xếp loại ≥ 90 / 70 / 50.
 - Quyền xem điểm: cá nhân, tổ trưởng, PHT phụ trách, Hiệu trưởng. Quản trị thấy tiến độ, không thấy điểm.
+- Kỳ: quý và năm = trung bình các tháng có điểm đã duyệt. Chỉ tiêu xuất sắc 20% (25% khi có căn cứ) theo toàn trường và từng nhóm vị trí; hàm thuần ở `packages/shared/src/staff-eval-summary.ts`.
+- Job `staff-eval-reminders` (07:00 hằng ngày) nhắc hạn nộp, hạn tổ đánh giá, hạn trả lời kiến nghị; mỗi mốc một lần (`StaffEvalReminder`).
 - Điểm không gửi cho robot AI, không ghi log.
 - Vai trò mới `STAFF` (Nhân viên): chỉ dùng Thông báo, Thời khóa biểu, Đánh giá, Tài khoản.
 - Dữ liệu mẫu: `pnpm --filter @sotd/api db:seed-demo` tạo 5 tổ, 3 nhân viên (`ketoan@`, `vanthu@`, `yte@`), phiếu tháng trước ở đủ trạng thái và việc đã giao tháng này.

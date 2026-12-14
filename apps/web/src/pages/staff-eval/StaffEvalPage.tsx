@@ -1,10 +1,13 @@
 import type { ComponentType } from 'react'
-import { Grid, Segmented } from 'antd'
+import { Grid, Segmented, Select } from 'antd'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '../../layouts/PageHeader'
 import { useAuth } from '../../auth/AuthProvider'
 import { AssignPage } from './AssignPage'
 import { ConfigPage } from './ConfigPage'
+import { AppealsPage } from './AppealsPage'
+import { MyYearPage } from './MyYearPage'
+import { SummaryPage } from './SummaryPage'
 import { MyEvaluationPage } from './MyEvaluationPage'
 import { TeamPage } from './TeamPage'
 import { ScrollFocus } from './StatusTag'
@@ -14,8 +17,11 @@ const ProgressPage = () => <TeamPage progressOnly />
 
 const PANELS: Record<StaffEvalTabKey, ComponentType> = {
   'phieu-cua-toi': MyEvaluationPage,
+  'ca-nam': MyYearPage,
   'to-cua-toi': TeamPage,
   'giao-viec': AssignPage,
+  'xep-loai': SummaryPage,
+  'kien-nghi': AppealsPage,
   'tien-do': ProgressPage,
   'cau-hinh': ConfigPage
 }
@@ -44,6 +50,15 @@ export function StaffEvalPage() {
               onChange: go,
               items: tabs.map((t) => ({ key: t.key, label: t.label }))
             }}
+          />
+        ) : tabs.length > 4 ? (
+          <Select
+            aria-label="Mục Đánh giá nhân sự"
+            style={{ width: '100%', marginBottom: 12 }}
+            size="large"
+            value={current.key}
+            onChange={go}
+            options={tabs.map((t) => ({ value: t.key, label: t.label }))}
           />
         ) : (
           <Segmented

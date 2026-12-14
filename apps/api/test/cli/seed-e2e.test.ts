@@ -62,6 +62,27 @@ describe('seed-e2e', () => {
     expect(peer.userId).toBe(lane.staffPeer.id)
     expect(peer.status).toBe('DRAFT')
     expect(peer.tasks).toHaveLength(1)
+    // Xếp loại quý: quý trước có 3 tháng đã duyệt cho 5 người của làn, điểm mức Tốt
+    expect(lane.summaryPeriod).toBe('2026-Q3')
+    const approved = await prisma.staffEvaluation.findMany({
+      where: { month: { in: ['2026-07', '2026-08', '2026-09'] }, status: 'APPROVED' },
+      include: { stages: true }
+    })
+    expect(approved.filter((e) => e.departmentId === lane.rankDepartment.id)).toHaveLength(3)
+    expect(approved.filter((e) => e.departmentId === lane.rankDepartmentB.id)).toHaveLength(3)
+    expect(approved.filter((e) => e.departmentId === lane.department.id)).toHaveLength(9)
+    for (const e of approved) {
+      const final = e.stages.find((x) => x.stage === 'FINAL')
+      const total = (final?.totals as { total: number }).total
+      expect(total).toBeGreaterThanOrEqual(70)
+      expect(total).toBeLessThan(90)
+    }
+    const member = approved.find((e) => e.id === lane.approvedEvaluationId)
+    expect(member?.userId).toBe(lane.staffMember.id)
+    expect(member?.month).toBe('2026-09')
+    expect(
+      await prisma.staffProfile.count({ where: { departmentId: lane.rankDepartment.id } })
+    ).toBe(1)
     expect(await loginAs(app, 'admin@e2e.local', 'e2e-matkhau-123')).toContain('sid=')
   })
 })

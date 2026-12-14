@@ -12,7 +12,7 @@ import {
   Typography,
   theme
 } from 'antd'
-import { EditOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined, PrinterOutlined } from '@ant-design/icons'
 import {
   STAFF_EVAL_RANK_LABEL,
   STAFF_EVAL_STATUS_LABEL,
@@ -21,12 +21,14 @@ import {
   type StaffEvalRowDto
 } from '@sotd/shared'
 import { useApprove, useEvalRows } from '../../api/staff-eval'
+import { monthExportUrl } from '../../api/staff-eval-summary'
 import { useAuth } from '../../auth/AuthProvider'
 import { DataTable, type DataColumn } from '../../components/table'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errors'
 import { formatVnDate } from '../../lib/format'
 import { StatusTag } from './StatusTag'
+import { PRINT_MAX } from './print/PrintShell'
 import { fmt, isMonth, monthOptions, pickTeamMonth } from './format'
 
 const submitted = (r: StaffEvalRowDto) => r.status !== null && r.status !== 'DRAFT'
@@ -55,6 +57,17 @@ export function TeamPage({ progressOnly = false }: { progressOnly?: boolean }) {
   const counted = rows.filter((r) => !r.excludedReason)
   const done = counted.filter(submitted).length
   const approvable = rows.filter((r) => r.canApprove && r.evaluationId)
+  const approved = rows.filter((r) => r.status === 'APPROVED' && r.evaluationId)
+  // Trang in nhận tối đa PRINT_MAX phiếu một lượt: nhiều hơn thì tách thành nhiều lượt.
+  const batches = Array.from({ length: Math.ceil(approved.length / PRINT_MAX) }, (_, i) =>
+    approved.slice(i * PRINT_MAX, (i + 1) * PRINT_MAX)
+  )
+  const printBatch = (batch: StaffEvalRowDto[]) =>
+    void navigate(`/in/danh-gia/thang?ids=${batch.map((r) => r.evaluationId).join(',')}`, {
+      state: {
+        names: Object.fromEntries(batch.map((r) => [r.evaluationId as string, r.fullName]))
+      }
+    })
   const setParam = (k: string, v: string | undefined) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -213,6 +226,27 @@ export function TeamPage({ progressOnly = false }: { progressOnly?: boolean }) {
             options={(q.data?.departments ?? []).map((d) => ({ value: d.id, label: d.name }))}
             onChange={(v) => setParam('to', v)}
           />
+          {!progressOnly && (
+            <Button icon={<DownloadOutlined />} href={monthExportUrl(month, departmentId)} download>
+              Xuất Excel
+            </Button>
+          )}
+          {!progressOnly && batches.length <= 1 && (
+            <Button
+              icon={<PrinterOutlined />}
+              disabled={approved.length === 0}
+              onClick={() => batches[0] && printBatch(batches[0])}
+            >
+              In các phiếu đã duyệt{approved.length > 0 ? ` (${approved.length})` : ''}
+            </Button>
+          )}
+          {!progressOnly &&
+            batches.length > 1 &&
+            batches.map((batch, i) => (
+              <Button key={i} icon={<PrinterOutlined />} onClick={() => printBatch(batch)}>
+                In phiếu {i * PRINT_MAX + 1}–{i * PRINT_MAX + batch.length}
+              </Button>
+            ))}
           {q.data && (
             <Typography.Text type="secondary">
               Hạn tổ đánh giá: trước ngày {formatVnDate(q.data.teamDeadline)}

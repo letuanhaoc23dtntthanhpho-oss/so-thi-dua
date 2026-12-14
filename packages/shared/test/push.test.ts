@@ -251,7 +251,11 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
   ],
   [
     'staff_eval_org_changed',
-    { type: 'staff_eval_org_changed', kind: 'lead', text: 'Tổ Tự nhiên 1: trưởng tổ đổi thành Lò Văn An' },
+    {
+      type: 'staff_eval_org_changed',
+      kind: 'lead',
+      text: 'Tổ Tự nhiên 1: trưởng tổ đổi thành Lò Văn An'
+    },
     {
       title: 'Thay đổi người phụ trách tổ',
       body: 'Tổ Tự nhiên 1: trưởng tổ đổi thành Lò Văn An',
@@ -267,6 +271,71 @@ const cases: [string, PushEvent, { title: string; body: string; url: string; tag
       body: 'Phiếu tháng 12/2026 đã được duyệt. Mở phiếu để xem kết quả.',
       url: '/danh-gia/phieu-cua-toi?thang=2026-12',
       tag: 'staff-eval-approved-2026-12'
+    }
+  ],
+  [
+    'staff_eval_due_self',
+    { type: 'staff_eval_due_self', month: '2026-11' },
+    {
+      title: 'Sắp hết hạn nộp phiếu đánh giá',
+      body: 'Phiếu tháng 11/2026 chưa nộp. Hạn nộp là hết hôm nay.',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-11',
+      tag: 'staff-eval-due-self-2026-11'
+    }
+  ],
+  [
+    'staff_eval_due_team',
+    { type: 'staff_eval_due_team', month: '2026-11', count: 3 },
+    {
+      title: 'Sắp hết hạn tổ đánh giá',
+      body: 'Còn 3 phiếu tháng 11/2026 chờ bạn đánh giá. Hạn là hết hôm nay.',
+      url: '/danh-gia/to-cua-toi?thang=2026-11',
+      tag: 'staff-eval-due-team-2026-11'
+    }
+  ],
+  [
+    'staff_eval_ranked (quý)',
+    { type: 'staff_eval_ranked', period: '2026-Q4' },
+    {
+      title: 'Đã có kết quả xếp loại',
+      body: 'Kết quả xếp loại Quý IV năm 2026 đã được công bố. Mở để xem.',
+      url: '/danh-gia/ca-nam?nam=2026',
+      tag: 'staff-eval-ranked-2026-Q4'
+    }
+  ],
+  [
+    'staff_eval_appeal_new',
+    { type: 'staff_eval_appeal_new', appealId: 'k1', personName: 'Lò Văn An' },
+    {
+      title: 'Kiến nghị về kết quả đánh giá',
+      body: 'Lò Văn An vừa gửi kiến nghị',
+      url: '/danh-gia/kien-nghi',
+      tag: 'staff-eval-appeal-k1'
+    }
+  ],
+  [
+    'staff_eval_appeal_due',
+    { type: 'staff_eval_appeal_due', appealId: 'k1', personName: 'Lò Văn An' },
+    {
+      title: 'Kiến nghị sắp hết hạn trả lời',
+      body: 'Kiến nghị của Lò Văn An cần trả lời trong hôm nay',
+      url: '/danh-gia/kien-nghi',
+      tag: 'staff-eval-appeal-k1'
+    }
+  ],
+  [
+    'staff_eval_appeal_resolved',
+    {
+      type: 'staff_eval_appeal_resolved',
+      appealId: 'k1',
+      targetLabel: 'Phiếu tháng 11/2026',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-11'
+    },
+    {
+      title: 'Kiến nghị đã được trả lời',
+      body: 'Phiếu tháng 11/2026: Hiệu trưởng đã trả lời kiến nghị của bạn',
+      url: '/danh-gia/phieu-cua-toi?thang=2026-11',
+      tag: 'staff-eval-appeal-k1'
     }
   ]
 ]

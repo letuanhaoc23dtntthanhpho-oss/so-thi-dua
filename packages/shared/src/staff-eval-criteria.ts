@@ -337,13 +337,12 @@ export const COMMON_CRITERIA: readonly StaffEvalCriterionDef[] = [
   }
 ]
 
-const CRITERIA_BY_KEY = new Map<string, StaffEvalCriterionDef>(
-  COMMON_CRITERIA.map((c) => [c.key, c])
-)
+// Không dựng Map ở cấp module: lời gọi lúc nạp khiến web phải đưa cả 10 tiêu chí vào gói tải đầu.
+const criterionByKey = (key: string) => COMMON_CRITERIA.find((c) => c.key === key)
 
 /** Khóa tồn tại, mức 1..5, điểm nằm trong khoảng của mức và là bội của 0,25. */
 export function isValidCriterionScore(key: string, level: number, score: number): boolean {
-  const def = CRITERIA_BY_KEY.get(key)
+  const def = criterionByKey(key)
   if (!def || !Number.isInteger(level) || level < 1 || level > 5) return false
   const lvl = def.levels[level - 1]
   if (!lvl || !Number.isFinite(score)) return false
@@ -367,7 +366,7 @@ export function computeStaffEvalTotals(input: StaffEvalTotalsInput): StaffEvalTo
 
   // Mỗi khóa tính một lần (lần cuối); khóa lạ bị bỏ.
   const byKey = new Map<string, number>()
-  for (const c of data.criteria) if (CRITERIA_BY_KEY.has(c.key)) byKey.set(c.key, c.score)
+  for (const c of data.criteria) if (criterionByKey(c.key)) byKey.set(c.key, c.score)
   let commonSum = 0
   for (const s of byKey.values()) commonSum += s
   const common = round2(commonSum)

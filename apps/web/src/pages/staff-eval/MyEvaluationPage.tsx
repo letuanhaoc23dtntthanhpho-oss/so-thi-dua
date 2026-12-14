@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
   Alert,
   App as AntdApp,
@@ -28,6 +28,7 @@ import {
 import { useEvalAction, useMyEvaluation, useProposeTask } from '../../api/staff-eval'
 import { useAuth } from '../../auth/AuthProvider'
 import { QtyInput } from './QtyInput'
+import { AppealSection } from './AppealSection'
 import { QueryErrorResult } from '../../components/QueryState'
 import { formatVnDate, formatVnTime } from '../../lib/format'
 import { CatalogPicker, suggestedQty } from './CatalogPicker'
@@ -243,6 +244,7 @@ function History({ data }: { data: MyStaffEvaluationDto }) {
 function MyForm({ ev, data }: { ev: StaffEvaluationDto; data: MyStaffEvaluationDto }) {
   const { modal, message } = AntdApp.useApp()
   const { me } = useAuth()
+  const navigate = useNavigate()
   const act = useEvalAction()
   const { run, busy, conflict, reload } = useRunner()
   const [proposing, setProposing] = useState(false)
@@ -427,6 +429,10 @@ function MyForm({ ev, data }: { ev: StaffEvaluationDto; data: MyStaffEvaluationD
           </>
         )}
         {ev.actions.withdraw && <Button onClick={withdraw}>Rút lại</Button>}
+        {/* Còn phần chưa lưu thì LeaveGuard lưu xong mới chuyển sang trang in. */}
+        <Button onClick={() => void navigate(`/in/danh-gia/thang?ids=${ev.id}`)}>
+          In phiếu (Mẫu 01)
+        </Button>
         {ev.actions.propose && (
           <Button onClick={() => setProposing(true)}>Đề nghị thêm việc</Button>
         )}
@@ -445,6 +451,7 @@ function MyForm({ ev, data }: { ev: StaffEvaluationDto; data: MyStaffEvaluationD
           </Typography.Text>
         )}
       </Space>
+      <AppealSection match={{ kind: 'EVALUATION', evaluationId: ev.id }} />
       {proposing && (
         <ProposeModal
           ev={ev}

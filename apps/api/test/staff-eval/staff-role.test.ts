@@ -247,4 +247,57 @@ describe('xóa hẳn tài khoản vẫn giữ phiếu đánh giá', () => {
       (await prisma.department.findUniqueOrThrow({ where: { id: dept.id } })).leadId
     ).toBeNull()
   })
+
+  it('phiếu, xếp loại, kiến nghị còn lại với userId null khi xóa hẳn tài khoản', async () => {
+    const u = await createUser(prisma, {
+      role: 'STAFF',
+      fullName: 'Trần Thị Kiên',
+      deletedAt: new Date('2025-01-01T00:00:00Z')
+    })
+    const ev = await prisma.staffEvaluation.create({
+      data: {
+        userId: u.id,
+        month: '2026-11',
+        status: 'APPROVED',
+        fullName: 'Trần Thị Kiên',
+        formula: 'STAFF'
+      }
+    })
+    const sum = await prisma.staffEvalSummary.create({
+      data: {
+        userId: u.id,
+        periodKey: '2026-Q4',
+        fullName: 'Trần Thị Kiên',
+        departmentName: 'Hành chính',
+        quotaGroup: 'Nhân viên',
+        finalRank: 'GOOD',
+        average: 80,
+        monthCount: 3,
+        decidedAt: new Date('2026-12-01T00:00:00Z')
+      }
+    })
+    const base = {
+      userId: u.id,
+      fullName: 'Trần Thị Kiên',
+      content: 'Xin xem lại',
+      createdAt: new Date('2026-12-02T00:00:00Z'),
+      dueAt: new Date('2026-12-11T00:00:00Z')
+    }
+    const a1 = await prisma.staffEvalAppeal.create({ data: { ...base, evaluationId: ev.id } })
+    const a2 = await prisma.staffEvalAppeal.create({ data: { ...base, summaryId: sum.id } })
+
+    const deps = { prisma, storage, clock, logger: { info: vi.fn(), warn: vi.fn() } }
+    expect(await deletedAccountsStep.run(deps, clock.now())).toBe(1)
+
+    expect(await prisma.user.count({ where: { id: u.id } })).toBe(0)
+    expect(
+      (await prisma.staffEvaluation.findUniqueOrThrow({ where: { id: ev.id } })).userId
+    ).toBeNull()
+    const s = await prisma.staffEvalSummary.findUniqueOrThrow({ where: { id: sum.id } })
+    expect(s).toMatchObject({ userId: null, fullName: 'Trần Thị Kiên', finalRank: 'GOOD' })
+    for (const id of [a1.id, a2.id]) {
+      const a = await prisma.staffEvalAppeal.findUniqueOrThrow({ where: { id } })
+      expect(a).toMatchObject({ userId: null, fullName: 'Trần Thị Kiên', status: 'OPEN' })
+    }
+  })
 })

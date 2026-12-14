@@ -1,3 +1,5 @@
+import { periodLabel } from './staff-eval-summary'
+
 export type PushMessage = { title: string; body: string; url: string; tag: string }
 
 export const PUSH_BODY_MAX = 180
@@ -62,6 +64,18 @@ export type PushEvent =
   | { type: 'staff_eval_submitted'; month: string; personName: string }
   | { type: 'staff_eval_returned'; month: string }
   | { type: 'staff_eval_approved'; month: string }
+  // Đợt 2 (D-126)
+  | { type: 'staff_eval_due_self'; month: string }
+  | { type: 'staff_eval_due_team'; month: string; count: number }
+  | { type: 'staff_eval_ranked'; period: string }
+  | { type: 'staff_eval_appeal_new'; appealId: string; personName: string }
+  | { type: 'staff_eval_appeal_due'; appealId: string; personName: string }
+  | {
+      type: 'staff_eval_appeal_resolved'
+      appealId: string
+      targetLabel: string
+      url: string
+    }
   | { type: 'staff_eval_org_changed'; kind: 'lead' | 'overseer' | 'member'; text: string }
 
 /** 'YYYY-MM-DD' -> 'DD/MM' */
@@ -207,6 +221,48 @@ function compose(e: PushEvent): PushMessage {
         body: `Phiếu tháng ${my(e.month)} cần chỉnh sửa. Mở phiếu để xem lý do.`,
         url: `/danh-gia/phieu-cua-toi?thang=${e.month}`,
         tag: `staff-eval-returned-${e.month}`
+      }
+    case 'staff_eval_due_self':
+      return {
+        title: 'Sắp hết hạn nộp phiếu đánh giá',
+        body: `Phiếu tháng ${my(e.month)} chưa nộp. Hạn nộp là hết hôm nay.`,
+        url: `/danh-gia/phieu-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-due-self-${e.month}`
+      }
+    case 'staff_eval_due_team':
+      return {
+        title: 'Sắp hết hạn tổ đánh giá',
+        body: `Còn ${e.count} phiếu tháng ${my(e.month)} chờ bạn đánh giá. Hạn là hết hôm nay.`,
+        url: `/danh-gia/to-cua-toi?thang=${e.month}`,
+        tag: `staff-eval-due-team-${e.month}`
+      }
+    case 'staff_eval_ranked':
+      return {
+        title: 'Đã có kết quả xếp loại',
+        body: `Kết quả xếp loại ${periodLabel(e.period)} đã được công bố. Mở để xem.`,
+        url: `/danh-gia/ca-nam?nam=${e.period.slice(0, 4)}`,
+        tag: `staff-eval-ranked-${e.period}`
+      }
+    case 'staff_eval_appeal_new':
+      return {
+        title: 'Kiến nghị về kết quả đánh giá',
+        body: `${e.personName} vừa gửi kiến nghị`,
+        url: '/danh-gia/kien-nghi',
+        tag: `staff-eval-appeal-${e.appealId}`
+      }
+    case 'staff_eval_appeal_due':
+      return {
+        title: 'Kiến nghị sắp hết hạn trả lời',
+        body: `Kiến nghị của ${e.personName} cần trả lời trong hôm nay`,
+        url: '/danh-gia/kien-nghi',
+        tag: `staff-eval-appeal-${e.appealId}`
+      }
+    case 'staff_eval_appeal_resolved':
+      return {
+        title: 'Kiến nghị đã được trả lời',
+        body: `${e.targetLabel}: Hiệu trưởng đã trả lời kiến nghị của bạn`,
+        url: e.url,
+        tag: `staff-eval-appeal-${e.appealId}`
       }
     case 'staff_eval_org_changed':
       return {

@@ -1,12 +1,26 @@
 import { expect, test } from '../support/fixtures'
 import { rowOrCard } from '../support/pages'
 
-// PDF tối thiểu hợp lệ (đủ để qua kiểm tra đuôi/loại tệp).
-const PDF = Buffer.from(
-  '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
-    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n' +
-    'trailer<</Root 1 0 R/Size 4>>\n%%EOF\n'
-)
+// PDF tối thiểu hợp lệ (có bảng xref) để pdf.js dựng được trang.
+function minimalPdf(): Buffer {
+  const objs = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>'
+  ]
+  let s = '%PDF-1.1\n'
+  const offsets = objs.map((o, i) => {
+    const at = s.length
+    s += `${i + 1} 0 obj\n${o}\nendobj\n`
+    return at
+  })
+  const xref = s.length
+  s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`
+  s += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')
+  s += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(s, 'latin1')
+}
+const PDF = minimalPdf()
 
 test('Quản trị đăng thông báo kèm PDF, học sinh thấy 📎 và tải được', async ({
   pageAs,
@@ -39,6 +53,12 @@ test('Quản trị đăng thông báo kèm PDF, học sinh thấy 📎 và tải
   await item.getByRole('button', { name: 'Xem' }).click()
   const view = student.getByRole('dialog').filter({ hasText: title })
   await expect(view.getByText(`📎 ${fileName}`)).toBeVisible()
+  // Nội dung tệp hiện sẵn bên dưới (không cần bấm Xem trước): mỗi trang là một canvas có nhãn truy cập.
+  await expect(view.getByLabel(`Trang 1/1 của ${fileName}`)).toBeVisible()
+  await expect(view.getByRole('link', { name: /Xem trước/ })).toHaveCount(0)
+  expect(
+    await student.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  ).toBe(true)
   const [download] = await Promise.all([
     student.waitForEvent('download'),
     view.getByRole('link', { name: /Tải về/ }).click()

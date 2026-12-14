@@ -2,7 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { vnDayKey, vnMonthKey, weekStartOf } from '@sotd/shared'
+import {
+  COMMON_CRITERIA,
+  addMonths,
+  computeStaffEvalTotals,
+  monthsOf,
+  quarterOf,
+  vnDayKey,
+  vnMonthKey,
+  weekStartOf,
+  type StaffEvalStageData
+} from '@sotd/shared'
 import type { Prisma, Role } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password'
 import { seedStaffEvalCatalog } from '../seeds/staff-eval-seed'
@@ -36,6 +46,11 @@ export async function resetE2eDatabase(prisma: PrismaClient): Promise<void> {
 }
 
 const H = 3_600_000
+
+/** Quý đã kết thúc gần nhất: luôn chốt được, không phụ thuộc ngày chạy. */
+export function e2ePreviousQuarter(now: Date): string {
+  return quarterOf(addMonths(monthsOf(quarterOf(vnMonthKey(now)))[0]!, -1))
+}
 
 export async function seedE2e(
   prisma: PrismaClient,
@@ -291,6 +306,45 @@ export async function seedE2e(
       }
     })
 
+    // Xếp loại quý (D-126): các tháng của quý trước đã duyệt, điểm trong khoảng 70–89 (mức Tốt) để
+    // gợi ý không phụ thuộc chỉ tiêu xuất sắc của các làn khác. Hai người ở tổ riêng để thử chốt.
+    const summaryPeriod = e2ePreviousQuarter(now)
+    const rankDept = await prisma.department.create({
+      data: { name: `Xếp loại A E2E-${code}`, sortOrder: 200 + laneNo }
+    })
+    const rankDeptB = await prisma.department.create({
+      data: { name: `Xếp loại B E2E-${code}`, sortOrder: 300 + laneNo }
+    })
+    const staffRankA = await actor('rank-a', `Cô Xếp Loại A ${code}`, 'TEACHER')
+    const staffRankB = await actor('rank-b', `Thầy Xếp Loại B ${code}`, 'TEACHER')
+    await prisma.staffProfile.createMany({
+      data: [
+        { userId: staffRankA.id, departmentId: rankDept.id, positionId: giaoVien.id },
+        { userId: staffRankB.id, departmentId: rankDeptB.id, positionId: giaoVien.id }
+      ]
+    })
+    let approvedEvaluationId = ''
+    for (const [pi, who] of [
+      { u: staffMember, d: dept },
+      { u: staffPeer, d: dept },
+      { u: staffLead, d: dept },
+      { u: staffRankA, d: rankDept },
+      { u: staffRankB, d: rankDeptB }
+    ].entries()) {
+      for (const [mi, month] of monthsOf(summaryPeriod).entries()) {
+        const id = await createApprovedEval(prisma, {
+          userId: who.u.id,
+          fullName: who.u.fullName,
+          dept: who.d,
+          position: giaoVien,
+          month,
+          done: 6 + ((pi + mi) % 3),
+          approvedAt: new Date(`${addMonths(month, 1)}-03T05:00:00.000Z`)
+        })
+        if (pi === 0 && mi === 2) approvedEvaluationId = id
+      }
+    }
+
     const lane: E2eLane = {
       code,
       classId: cls.id,
@@ -313,11 +367,101 @@ export async function seedE2e(
       staffLead,
       staffMember,
       staffPeer,
-      peerEvaluationId: peerEval.id
+      peerEvaluationId: peerEval.id,
+      summaryPeriod,
+      rankDepartment: { id: rankDept.id, name: rankDept.name },
+      rankDepartmentB: { id: rankDeptB.id, name: rankDeptB.name },
+      staffRankA,
+      staffRankB,
+      approvedEvaluationId
     }
     manifest.lanes[code] = lane
   }
   return manifest
+}
+
+type DeptRef = { id: string; name: string }
+
+/** Phiếu tháng đã duyệt có đủ 3 chặng, một việc giao 10, hoàn thành `done`, mọi tiêu chí mức 1. */
+async function createApprovedEval(
+  prisma: PrismaClient,
+  o: {
+    userId: string
+    fullName: string
+    dept: DeptRef
+    position: { id: string; name: string; formula: 'STAFF' | 'MANAGER' }
+    month: string
+    done: number
+    approvedAt: Date
+  }
+): Promise<string> {
+  const ev = await prisma.staffEvaluation.create({
+    data: {
+      userId: o.userId,
+      month: o.month,
+      status: 'APPROVED',
+      revision: 3,
+      fullName: o.fullName,
+      departmentId: o.dept.id,
+      departmentName: o.dept.name,
+      positionId: o.position.id,
+      positionName: o.position.name,
+      formula: o.position.formula,
+      strengths: 'Hoàn thành đúng hạn các việc được giao.',
+      weaknesses: '',
+      submittedAt: new Date(o.approvedAt.getTime() - 3 * 86_400_000),
+      approvedAt: o.approvedAt
+    }
+  })
+  const task = await prisma.staffEvalTask.create({
+    data: {
+      evaluationId: ev.id,
+      section: 'Nhiệm vụ khác',
+      name: 'Việc xếp loại kiểm thử',
+      unit: 'việc',
+      coefficient: 1,
+      assigned: 10
+    }
+  })
+  const data: StaffEvalStageData = {
+    criteria: COMMON_CRITERIA.map((c) => ({ key: c.key, level: 1, score: c.levels[0]!.min })),
+    tasks: [
+      {
+        taskId: task.id,
+        done: o.done,
+        q100: o.done,
+        q75: 0,
+        q50: 0,
+        q25: 0,
+        p100: o.done,
+        p75: 0,
+        p50: 0,
+        p25: 0,
+        evidenceUrl: null
+      }
+    ],
+    orgPct: null,
+    unityPct: null
+  }
+  const totals = computeStaffEvalTotals({
+    formula: 'STAFF',
+    data,
+    tasks: [{ id: task.id, coefficient: 1, assigned: 10 }],
+    d: null
+  })
+  await prisma.staffEvalStage.createMany({
+    data: (['SELF', 'TEAM', 'FINAL'] as const).map((stage) => ({
+      evaluationId: ev.id,
+      stage,
+      data: data as unknown as Prisma.InputJsonValue,
+      totals: totals as unknown as Prisma.InputJsonValue,
+      comment: stage === 'SELF' ? '' : 'Đồng ý.',
+      changeReason: null,
+      savedByName: stage === 'FINAL' ? 'Hiệu Trưởng E2E' : o.fullName,
+      savedAt: new Date(o.approvedAt.getTime() - 86_400_000)
+    }))
+  })
+  return ev.id
 }
 
 function parseArgs(argv: string[]): { out?: string; lanes: LaneCode[] } {

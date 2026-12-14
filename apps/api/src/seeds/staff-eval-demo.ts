@@ -1,10 +1,18 @@
 import {
+  APPEAL_REPLY_DAYS,
   COMMON_CRITERIA,
   addMonths,
+  averageOf,
   computeStaffEvalTotals,
+  monthsOf,
+  quarterOf,
+  staffEvalRank,
   suggestedMonthly,
   vnMonthKey,
-  type StaffEvalStageData
+  workingDaysDeadline,
+  type StaffEvalRank,
+  type StaffEvalStageData,
+  type SummaryMonth
 } from '@sotd/shared'
 import type { Prisma } from '../generated/prisma/client.js'
 import type { PrismaClient } from '../lib/prisma'
@@ -23,6 +31,9 @@ export type StaffEvalDemoSummary = {
   profiles: number
   evaluations: number
   tasks: number
+  /** Dòng xếp loại quý trước đã chốt. */
+  summaries: number
+  appeals: number
 }
 
 const STATUS_CYCLE = ['APPROVED', 'REVIEWED', 'SUBMITTED', 'DRAFT'] as const
@@ -68,6 +79,20 @@ export async function seedStaffEvalDemo(
 
   const thisMonth = vnMonthKey(o.now)
   const lastMonth = addMonths(thisMonth, -1)
+  // Các tháng trước trong quý hiện tại và cả quý trước: phiếu đã duyệt, điểm rải để thử xếp loại quý/năm.
+  const thisQuarter = quarterOf(thisMonth)
+  const prevQuarter = quarterOf(addMonths(monthsOf(thisQuarter)[0]!, -1))
+  const olderMonths = [
+    ...monthsOf(prevQuarter),
+    ...monthsOf(thisQuarter).filter((m) => m < lastMonth)
+  ]
+  /** Điểm cuối (FINAL) từng người theo tháng, dùng để chốt quý trước. */
+  const finalTotals = new Map<string, Map<string, number | null>>()
+  const setFinal = (userId: string, month: string, total: number | null): void => {
+    const m = finalTotals.get(userId) ?? new Map<string, number | null>()
+    m.set(month, total)
+    finalTotals.set(userId, m)
+  }
   let evaluations = 0
   let tasks = 0
 
@@ -76,14 +101,27 @@ export async function seedStaffEvalDemo(
     if (!position) continue
     const department = p.department ? dep(p.department) : undefined
     const items = position.workItems.slice(0, 3)
-    for (const month of [lastMonth, thisMonth]) {
-      const status: Status = month === thisMonth ? 'DRAFT' : STATUS_CYCLE[i % STATUS_CYCLE.length]!
-      const withResults = month === lastMonth && status !== 'DRAFT'
+    for (const month of [...olderMonths, lastMonth, thisMonth]) {
+      const older = olderMonths.indexOf(month)
+      const status: Status =
+        month === thisMonth
+          ? 'DRAFT'
+          : older >= 0
+            ? 'APPROVED'
+            : STATUS_CYCLE[i % STATUS_CYCLE.length]!
+      // Một người nghỉ cả một tháng của quý trước: không đánh giá, không tính vào trung bình.
+      const excludedReason =
+        older >= 0 && i === 2 && month === olderMonths[1] ? 'Nghỉ ốm dài ngày' : null
+      const withResults = month !== thisMonth && status !== 'DRAFT' && excludedReason === null
+      // Điểm rải khoảng 65–97 giữa người và tháng (null: giữ cách tính cũ của tháng liền trước).
+      const spread = older >= 0 ? (i * 7 + older * 3) % 11 : null
+      const monthEnd = new Date(`${addMonths(month, 1)}-05T05:00:00.000Z`)
       const ev = await prisma.staffEvaluation.create({
         data: {
           userId: p.id,
           month,
           status,
+          excludedReason,
           revision: withResults ? 3 : 1,
           fullName: p.fullName,
           departmentId: department?.id ?? null,
@@ -93,8 +131,17 @@ export async function seedStaffEvalDemo(
           formula: position.formula,
           strengths: withResults ? 'Hoàn thành đúng hạn các việc được giao.' : '',
           weaknesses: withResults ? 'Cần chủ động hơn trong phối hợp.' : '',
-          submittedAt: withResults ? new Date(o.now.getTime() - 7 * 86_400_000) : null,
-          approvedAt: status === 'APPROVED' ? new Date(o.now.getTime() - 3 * 86_400_000) : null
+          submittedAt: withResults
+            ? older >= 0
+              ? new Date(monthEnd.getTime() - 3 * 86_400_000)
+              : new Date(o.now.getTime() - 7 * 86_400_000)
+            : null,
+          approvedAt:
+            withResults && status === 'APPROVED'
+              ? older >= 0
+                ? monthEnd
+                : new Date(o.now.getTime() - 3 * 86_400_000)
+              : null
         }
       })
       evaluations++
@@ -127,16 +174,33 @@ export async function seedStaffEvalDemo(
           at: new Date(o.now.getTime() - 20 * 86_400_000)
         }
       })
-      if (!withResults) continue
+      if (!withResults) {
+        if (older >= 0) setFinal(p.id, month, null)
+        continue
+      }
 
       const selfData: StaffEvalStageData = {
         criteria: COMMON_CRITERIA.map((c, ci) => {
-          const level = ci === 2 && i % 2 === 0 ? 2 : 1
+          const level =
+            spread === null
+              ? ci === 2 && i % 2 === 0
+                ? 2
+                : 1
+              : Math.min(
+                  4,
+                  1 + Math.floor(((spread + ci) % 7) / 3) + (spread > 8 && ci < 4 ? 1 : 0)
+                )
           return { key: c.key, level, score: c.levels[level - 1]!.min }
         }),
         tasks: created.map((t, k) => {
           const assigned = t.assigned.toNumber()
-          const done = k === 0 && assigned > 1 ? assigned - 1 : assigned
+          const fraction = spread === null ? 1 : 1 - (spread % 6) * 0.07
+          const done =
+            spread === null
+              ? k === 0 && assigned > 1
+                ? assigned - 1
+                : assigned
+              : Math.max(1, Math.round(assigned * fraction))
           const slip = k === 0 && done > 1 ? 1 : 0
           return {
             taskId: t.id,
@@ -181,7 +245,10 @@ export async function seedStaffEvalDemo(
         comment,
         changeReason,
         savedByName: by,
-        savedAt: new Date(o.now.getTime() - 6 * 86_400_000)
+        savedAt:
+          older >= 0
+            ? new Date(monthEnd.getTime() - 3 * 86_400_000)
+            : new Date(o.now.getTime() - 6 * 86_400_000)
       })
       const rows = [stage('SELF', selfData, p.fullName)]
       if (status === 'REVIEWED' || status === 'APPROVED') {
@@ -200,7 +267,10 @@ export async function seedStaffEvalDemo(
             'Điều chỉnh theo biên bản họp tổ'
           )
         )
-        if (status === 'APPROVED') rows.push(stage('FINAL', teamData, 'Hiệu trưởng', 'Đồng ý.'))
+        if (status === 'APPROVED') {
+          rows.push(stage('FINAL', teamData, 'Hiệu trưởng', 'Đồng ý.'))
+          if (older >= 0) setFinal(p.id, month, totalsOf(teamData).total)
+        }
       }
       await prisma.staffEvalStage.createMany({ data: rows })
       await prisma.staffEvalEvent.create({
@@ -214,5 +284,93 @@ export async function seedStaffEvalDemo(
       })
     }
   }
-  return { profiles: o.people.length, evaluations, tasks }
+
+  // Quý trước chốt một phần: người ở vị trí chẵn (không kể Hiệu trưởng) có mức đã chốt.
+  const prevMonths = monthsOf(prevQuarter)
+  const candidates = o.people
+    .filter((p) => p.position !== 'hieu_truong')
+    .map((p) => {
+      const months: SummaryMonth[] = prevMonths.map((month) => {
+        const total = finalTotals.get(p.id)?.get(month) ?? null
+        return {
+          month,
+          state: total !== null ? 'APPROVED' : 'EXCLUDED',
+          total,
+          rank: total !== null ? staffEvalRank(total) : null
+        }
+      })
+      return { p, months, ...averageOf(months.map((m) => m.total)) }
+    })
+    .filter((r) => r.average !== null)
+  const decidedAt = new Date(o.now.getTime() - 3 * 86_400_000)
+  let seenExcellent = false
+  let summaries = 0
+  const decided: { id: string; userId: string; fullName: string; dept: string | null }[] = []
+  for (const r of candidates.filter((_, i) => i % 2 === 0)) {
+    let rank: StaffEvalRank = staffEvalRank(r.average!)
+    let reason: string | null = null
+    if (rank === 'EXCELLENT') {
+      // Chỉ tiêu: một người xuất sắc, những người cùng mức còn lại hạ xuống tốt.
+      if (seenExcellent) {
+        rank = 'GOOD'
+        reason = 'Hết chỉ tiêu xuất sắc'
+      }
+      seenExcellent = true
+    }
+    const department = r.p.department ? dep(r.p.department) : undefined
+    const position = pos(r.p.position)
+    const row = await prisma.staffEvalSummary.create({
+      data: {
+        userId: r.p.id,
+        periodKey: prevQuarter,
+        fullName: r.p.fullName,
+        departmentId: department?.id ?? null,
+        departmentName: department?.name ?? null,
+        positionName: position?.name ?? null,
+        quotaGroup: position?.quotaGroup ?? 'Khác',
+        finalRank: rank,
+        finalReason: reason,
+        average: r.average,
+        monthCount: r.count,
+        months: r.months as unknown as Prisma.InputJsonValue,
+        decidedByName: 'Hiệu trưởng',
+        decidedAt,
+        events: {
+          create: {
+            actorName: 'Hiệu trưởng',
+            action: 'decided',
+            note: reason ? `${rank}: ${reason}` : rank,
+            at: decidedAt
+          }
+        }
+      }
+    })
+    summaries++
+    decided.push({
+      id: row.id,
+      userId: r.p.id,
+      fullName: r.p.fullName,
+      dept: department?.name ?? null
+    })
+  }
+  // Một kiến nghị đang chờ trả lời về kết quả quý trước.
+  let appeals = 0
+  const target = decided[1] ?? decided[0]
+  if (target) {
+    const createdAt = new Date(o.now.getTime() - 86_400_000)
+    await prisma.staffEvalAppeal.create({
+      data: {
+        summaryId: target.id,
+        userId: target.userId,
+        fullName: target.fullName,
+        departmentName: target.dept,
+        content: 'Tháng nghỉ ốm của tôi đã có giấy xác nhận, đề nghị xem lại điểm trung bình quý.',
+        status: 'OPEN',
+        createdAt,
+        dueAt: workingDaysDeadline(createdAt, APPEAL_REPLY_DAYS)
+      }
+    })
+    appeals++
+  }
+  return { profiles: o.people.length, evaluations, tasks, summaries, appeals }
 }

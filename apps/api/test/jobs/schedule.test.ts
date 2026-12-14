@@ -23,7 +23,12 @@ describe('startJobs', () => {
       notifier: { notify: vi.fn() },
       logger
     })
-    expect(s.jobs.map((j) => j.getPattern())).toEqual(['0 * * * *', '30 0 * * *', '*/5 * * * *'])
+    expect(s.jobs.map((j) => j.getPattern())).toEqual([
+      '0 * * * *',
+      '30 0 * * *',
+      '*/5 * * * *',
+      '0 7 * * *'
+    ])
     expect(s.jobs[0]!.nextRun(new Date('2026-12-09T02:10:00Z'))?.toISOString()).toBe(
       '2026-12-09T03:00:00.000Z'
     )
@@ -35,6 +40,9 @@ describe('startJobs', () => {
     )
     expect(s.jobs[2]!.nextRun(new Date('2026-12-09T02:01:00Z'))?.toISOString()).toBe(
       '2026-12-09T02:05:00.000Z'
+    )
+    expect(s.jobs[3]!.nextRun(new Date('2026-12-09T00:30:00Z'))?.toISOString()).toBe(
+      '2026-12-10T00:00:00.000Z'
     )
     await s.jobs[1]!.trigger()
     expect(logger.info).toHaveBeenCalledWith(

@@ -347,6 +347,7 @@ export function fillPath(method: string, url: string, ids: Record<string, string
   let first = true
   return url.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) => {
     if (name === 'kind') return 'targets' // /import/:kind/* (quyền manageCriteria)
+    if (name === 'period') return '2026-Q4'
     if (SECOND_PARAM[name]) return ids[SECOND_PARAM[name]]!
     if (first && key) {
       first = false
@@ -486,6 +487,23 @@ export function sampleBody(
     'POST /api/v1/staff-eval/evaluations/:id/return': { baseRevision: 0, reason: 'Bổ sung' },
     'PUT /api/v1/staff-eval/evaluations/:id/final': { baseRevision: 0, criteria: [], tasks: [] },
     'POST /api/v1/staff-eval/evaluations/:id/reopen': { baseRevision: 0, reason: 'Xem lại' },
+    'PUT /api/v1/staff-eval/summaries/self': { year: '2026', rank: 'GOOD' },
+    'POST /api/v1/staff-eval/summaries/decide': {
+      period: '2026-Q4',
+      items: [{ userId: ANY_ID, rank: 'GOOD', average: 80, reason: null }],
+      acceptOverQuota: false
+    },
+    'POST /api/v1/staff-eval/summaries/undecide': {
+      period: '2026-Q4',
+      userId: ANY_ID,
+      reason: 'Xem lại'
+    },
+    'PUT /api/v1/staff-eval/periods/:period': { quotaPct: 20, quotaNote: null, schoolRank: null },
+    'POST /api/v1/staff-eval/appeals': {
+      target: { kind: 'EVALUATION', evaluationId: ANY_ID },
+      content: 'Đề nghị xem lại'
+    },
+    'POST /api/v1/staff-eval/appeals/:id/resolve': { accepted: false, reply: 'Giữ nguyên' },
     'POST /api/v1/staff-eval/approve': { items: [{ id: ANY_ID, baseRevision: 0 }] },
     'PUT /api/v1/staff-eval/assignments': {
       month: '2026-12',
@@ -513,7 +531,12 @@ export function sampleQuery(method: string, url: string): string {
     'GET /api/v1/criteria/list/export': `?categoryId=${ANY_ID}`,
     'GET /api/v1/staff-eval/mine': '?month=2026-12',
     'GET /api/v1/staff-eval/rows': '?month=2026-12',
-    'GET /api/v1/staff-eval/assignments': '?month=2026-12'
+    'GET /api/v1/staff-eval/assignments': '?month=2026-12',
+    'GET /api/v1/staff-eval/summaries': '?period=2026-Q4',
+    'GET /api/v1/staff-eval/summaries/mine': '?year=2026',
+    'GET /api/v1/staff-eval/summaries/person/:userId': '?year=2026',
+    'GET /api/v1/staff-eval/export/month': '?month=2026-12',
+    'GET /api/v1/staff-eval/export/summary': '?period=2026-Q4'
   }
   return q[k] ?? ''
 }

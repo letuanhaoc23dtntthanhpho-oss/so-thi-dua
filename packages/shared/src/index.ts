@@ -35,3 +35,4 @@ export * from './staff-eval'
 export * from './schemas/staff-eval'
 
 export * from './staff-eval-criteria'
+export * from './staff-eval-summary'

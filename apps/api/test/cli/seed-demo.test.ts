@@ -141,7 +141,31 @@ describe('seed-demo', () => {
     expect(
       await prisma.staffEvaluation.count({ where: { month: '2026-12', status: 'DRAFT' } })
     ).toBe(16)
-    expect(s.staffEvaluations).toBe(32)
+    // 6 tháng mỗi người: 3 tháng quý trước, tháng 10, tháng 11 và tháng 12
+    expect(s.staffEvaluations).toBe(16 * 6)
+    expect(
+      await prisma.staffEvaluation.count({
+        where: { month: { in: ['2026-07', '2026-08', '2026-09', '2026-10'] }, status: 'APPROVED' }
+      })
+    ).toBe(16 * 4)
+    expect(await prisma.staffEvaluation.count({ where: { excludedReason: { not: null } } })).toBe(1)
+    const finals = await prisma.staffEvalStage.findMany({
+      where: {
+        stage: 'FINAL',
+        evaluation: { month: { in: ['2026-07', '2026-08', '2026-09', '2026-10'] } }
+      }
+    })
+    const scores = finals.map((f) => (f.totals as { total: number }).total)
+    expect(Math.min(...scores)).toBeGreaterThanOrEqual(55)
+    expect(Math.min(...scores)).toBeLessThan(75)
+    expect(Math.max(...scores)).toBeGreaterThan(90)
+    expect(Math.max(...scores)).toBeLessThanOrEqual(100)
+    // Quý trước chốt một phần, một kiến nghị đang chờ
+    const decided = await prisma.staffEvalSummary.findMany({ where: { periodKey: '2026-Q3' } })
+    expect(decided.length).toBeGreaterThan(3)
+    expect(decided.length).toBeLessThan(15)
+    expect(decided.every((d) => d.finalRank !== null && d.monthCount >= 2)).toBe(true)
+    expect(await prisma.staffEvalAppeal.count({ where: { status: 'OPEN' } })).toBe(1)
     expect(await prisma.staffEvalStage.count({ where: { stage: 'FINAL' } })).toBeGreaterThan(0)
 
     await expect(seedDemo(prisma, { password: 'demo123', now })).rejects.toThrow('demo_exists')

@@ -32,6 +32,15 @@ export type E2eLane = {
   staffPeer: E2eActor
   /** Phiếu tháng này của staffPeer (DRAFT, đã giao 1 việc). */
   peerEvaluationId: string
+  /** Xếp loại quý (D-126): quý đã kết thúc gần nhất, luôn chốt được. */
+  summaryPeriod: string
+  /** Hai tổ riêng, mỗi tổ một người (staffRankA, staffRankB): tháng của quý trước đã duyệt, điểm mức Tốt. */
+  rankDepartment: { id: string; name: string }
+  rankDepartmentB: { id: string; name: string }
+  staffRankA: E2eActor
+  staffRankB: E2eActor
+  /** Phiếu tháng cuối quý trước của staffMember (đã duyệt, đủ 3 chặng). */
+  approvedEvaluationId: string
 }
 
 export type E2eManifest = {

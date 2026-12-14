@@ -98,6 +98,15 @@ export const appRoutes: RouteObject[] = [
     hydrateFallbackElement,
     element: <RequireStage stage="app" />,
     children: [
+      // Trang in A4: không có khung menu.
+      {
+        path: '/in/danh-gia/thang',
+        lazy: lazyPage(() => import('./pages/staff-eval/print/PrintMonthPage'), 'PrintMonthPage')
+      },
+      {
+        path: '/in/danh-gia/nam',
+        lazy: lazyPage(() => import('./pages/staff-eval/print/PrintYearPage'), 'PrintYearPage')
+      },
       {
         element: <AppLayout />,
         children: [

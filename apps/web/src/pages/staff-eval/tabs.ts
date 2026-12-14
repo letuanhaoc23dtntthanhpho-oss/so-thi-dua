@@ -1,6 +1,14 @@
 import type { Capabilities } from '@sotd/shared'
 
-export type StaffEvalTabKey = 'phieu-cua-toi' | 'to-cua-toi' | 'giao-viec' | 'tien-do' | 'cau-hinh'
+export type StaffEvalTabKey =
+  | 'phieu-cua-toi'
+  | 'ca-nam'
+  | 'to-cua-toi'
+  | 'giao-viec'
+  | 'xep-loai'
+  | 'kien-nghi'
+  | 'tien-do'
+  | 'cau-hinh'
 
 interface TabDef {
   key: StaffEvalTabKey
@@ -11,12 +19,15 @@ interface TabDef {
 /** Thứ tự mảng = thứ tự hiển thị. */
 export const STAFF_EVAL_TABS: readonly TabDef[] = [
   { key: 'phieu-cua-toi', label: () => 'Phiếu của tôi', visible: (c) => c.selfEvaluate },
+  { key: 'ca-nam', label: () => 'Cả năm của tôi', visible: (c) => c.selfEvaluate },
   {
     key: 'to-cua-toi',
     label: (c) => (c.approveStaffEval ? 'Toàn trường' : 'Tổ của tôi'),
     visible: (c) => c.reviewStaff
   },
   { key: 'giao-viec', label: () => 'Giao việc', visible: (c) => c.reviewStaff },
+  { key: 'xep-loai', label: () => 'Xếp loại quý, năm', visible: (c) => c.reviewStaff },
+  { key: 'kien-nghi', label: () => 'Kiến nghị', visible: (c) => c.approveStaffEval },
   {
     key: 'tien-do',
     label: () => 'Tiến độ nộp',

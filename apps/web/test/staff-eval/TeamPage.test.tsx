@@ -88,3 +88,48 @@ it('Tiến độ nộp (chỉ quyền cấu hình): bỏ cột điểm, xếp lo
   expect(screen.queryByRole('button', { name: 'Đánh giá' })).toBeNull()
   expect(screen.getByText('Đã nộp 3/4')).toBeInTheDocument()
 })
+
+it('có nút Xuất Excel theo tháng và tổ đang chọn; Tiến độ nộp không có', async () => {
+  const me = meWith('TEACHER', { reviewStaff: true })
+  const { unmount } = renderWithProviders(<TeamPage />, { me })
+  await screen.findByText('An')
+  const link = screen.getByRole('link', { name: /Xuất Excel/ })
+  expect(link.getAttribute('href')).toMatch(
+    /^\/api\/v1\/staff-eval\/export\/month\?month=\d{4}-\d{2}$/
+  )
+  unmount()
+  renderWithProviders(<TeamPage progressOnly />, { me })
+  await screen.findByText('An')
+  expect(screen.queryByRole('link', { name: /Xuất Excel/ })).toBeNull()
+})
+
+it('hơn 60 phiếu đã duyệt: tách thành nhiều lượt in', async () => {
+  server.use(
+    http.get('*/api/v1/staff-eval/rows', () =>
+      HttpResponse.json({
+        month: '2026-12',
+        departments: [],
+        teamDeadline: '2027-01-04T17:00:00.000Z',
+        rows: Array.from({ length: 100 }, (_, i) =>
+          row({
+            userId: `u${i}`,
+            fullName: `Người ${i}`,
+            evaluationId: `e${i}`,
+            status: 'APPROVED'
+          })
+        )
+      })
+    )
+  )
+  const { router, user } = renderWithProviders(<TeamPage />, {
+    me: meWith('PRINCIPAL', { reviewStaff: true, approveStaffEval: true })
+  })
+  await screen.findByText('Người 0')
+  expect(screen.queryByRole('button', { name: /In các phiếu đã duyệt/ })).toBeNull()
+  expect(await screen.findByRole('button', { name: /In phiếu 1–60/ })).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: /In phiếu 61–100/ }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/in/danh-gia/thang'))
+  const ids = new URLSearchParams(router.state.location.search).get('ids')!.split(',')
+  expect(ids).toHaveLength(40)
+  expect(ids[0]).toBe('e60')
+})
