@@ -33,9 +33,10 @@ export async function loadCandidates(
 ): Promise<Candidate[]> {
   const [profiles, evals] = await Promise.all([
     db.staffProfile.findMany({
+      // Tài khoản đã khóa (nghỉ việc) chỉ còn hiện ở tháng đã có phiếu, lấy từ danh sách phiếu bên dưới.
       where: {
         OR: [{ departmentId: { not: null } }, { positionId: { not: null } }],
-        user: { status: 'ACTIVE', deletedAt: null, role: { not: 'STUDENT' } }
+        user: { status: 'ACTIVE', deletedAt: null, lockedAt: null, role: { not: 'STUDENT' } }
       },
       select: {
         userId: true,

@@ -157,6 +157,20 @@ describe('hai người sửa cùng lúc', () => {
   })
 })
 
+describe('tài khoản đã khóa (nghỉ việc)', () => {
+  it('không còn trong danh sách giao việc và tiến độ, nhưng tháng đã có phiếu vẫn hiện', async () => {
+    await assignAndGet(w.leadA.api, w.gv1.api, w.gv1.user.id)
+    await prisma.user.update({ where: { id: w.gv1.user.id }, data: { lockedAt: new Date() } })
+    const names = async (path: string, month: string) => {
+      const r = j(await w.leadA.api.get(`/staff-eval/${path}?month=${month}`))
+      return ((r.rows ?? r.members) as any[]).map((x) => x.fullName)
+    }
+    expect(await names('rows', MONTH)).toEqual(['GV Một'])
+    expect(await names('rows', '2026-12')).toEqual([])
+    expect(await names('assignments', '2026-12')).toEqual([])
+  })
+})
+
 describe('giao việc', () => {
   it('tháng không có việc và không loại trừ: không tạo phiếu; loại trừ: có phiếu, không nộp được', async () => {
     expect((await assign(w.leadA.api, w.gv1.user.id, [])).statusCode).toBe(200)

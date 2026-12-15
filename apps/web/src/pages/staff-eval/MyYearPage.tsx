@@ -17,7 +17,7 @@ import { errorMessage } from '../../lib/errors'
 import { AppealSection } from './AppealSection'
 import { StatusTag } from './StatusTag'
 import { fmt, monthLabel } from './format'
-import { MONTH_STATE_LABEL, selfRankOptions } from './summary-model'
+import { MONTH_STATE_LABEL, RANK_SHORT_LABEL, selfRankOptions } from './summary-model'
 
 const isYear = (s: string | null): s is string => !!s && /^\d{4}$/.test(s)
 
@@ -156,7 +156,7 @@ export function MyYearPage() {
                     key: 'r',
                     render: (_v, m) => {
                       const r = monthOf(m)?.rank
-                      return r ? STAFF_EVAL_RANK_LABEL[r] : '–'
+                      return r ? RANK_SHORT_LABEL[r] : '–'
                     }
                   }
                 ]}

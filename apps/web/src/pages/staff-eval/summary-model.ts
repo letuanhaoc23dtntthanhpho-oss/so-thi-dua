@@ -218,7 +218,7 @@ export const closeMonthLabel = (months: readonly string[]): string => {
   return `${last.slice(5)}/${last.slice(0, 4)}`
 }
 
-/** Nhãn mức rút gọn cho bảng chật; hộp thoại, phiếu in, màn cá nhân dùng tên đầy đủ. */
+/** Nhãn mức rút gọn cho các bảng (điện thoại không đủ chỗ); kết quả, hộp thoại, phiếu in dùng tên đầy đủ. */
 export const RANK_SHORT_LABEL: Record<StaffEvalRank, string> = {
   EXCELLENT: 'Xuất sắc',
   GOOD: 'Tốt',

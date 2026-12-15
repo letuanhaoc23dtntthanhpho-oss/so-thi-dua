@@ -338,7 +338,14 @@ export function createSummariesService(deps: {
       ? suggestAll(table, depts, setting.quotaPct)
       : new Map<string, Suggestion>()
 
-    const rows: StaffEvalSummaryRowDto[] = table
+    // Điểm cao lên trước để chọn xuất sắc; bằng điểm thì theo tên (không có thì thứ tự đổi sau mỗi lần ghi).
+    const byScore = [...table].sort(
+      (a, b) =>
+        (b.average ?? -1) - (a.average ?? -1) ||
+        a.fullName.localeCompare(b.fullName, 'vi') ||
+        a.key.localeCompare(b.key)
+    )
+    const rows: StaffEvalSummaryRowDto[] = byScore
       .filter(
         (p) =>
           (relationOf(actor, subjectOf(p), depts) === 'CHAIN' ||

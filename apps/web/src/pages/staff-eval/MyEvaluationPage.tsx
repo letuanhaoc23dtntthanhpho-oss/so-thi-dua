@@ -18,12 +18,12 @@ import {
   Typography
 } from 'antd'
 import {
-  STAFF_EVAL_RANK_LABEL,
   STAFF_EVAL_STATUS_LABEL,
   vnMonthKey,
   type MyStaffEvaluationDto,
   type StaffEvaluationDto,
-  type WorkItemDto
+  type WorkItemDto,
+  type StaffEvalRank
 } from '@sotd/shared'
 import { useEvalAction, useMyEvaluation, useProposeTask } from '../../api/staff-eval'
 import { useAuth } from '../../auth/AuthProvider'
@@ -42,6 +42,7 @@ import { DraftNotice } from './DraftNotice'
 import { useEvalSave, type EvalSave } from './useEvalSave'
 import { useRunner } from './useRunner'
 import { LeaveGuard } from './unsaved'
+import { RANK_SHORT_LABEL } from './summary-model'
 
 export function ManagedOutdatedAlert() {
   return (
@@ -232,8 +233,7 @@ function History({ data }: { data: MyStaffEvaluationDto }) {
           {
             title: 'Xếp loại',
             dataIndex: 'rank',
-            render: (r: keyof typeof STAFF_EVAL_RANK_LABEL | null) =>
-              r ? STAFF_EVAL_RANK_LABEL[r] : '–'
+            render: (r: StaffEvalRank | null) => (r ? RANK_SHORT_LABEL[r] : '–')
           }
         ]}
       />

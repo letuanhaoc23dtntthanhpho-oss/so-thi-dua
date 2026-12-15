@@ -40,6 +40,18 @@ describe('kỳ quý, năm', () => {
     expect(averageOf([null, null])).toEqual({ average: null, count: 0 })
     expect(averageOf([0, 100])).toEqual({ average: 50, count: 2 })
   })
+  it('rơi đúng nửa thì làm tròn lên, không lệch vì số thực', () => {
+    // So với phép cộng số nguyên (điểm × 100) trên mọi cặp điểm quanh các ngưỡng xếp loại
+    const wrong: string[] = []
+    for (const base of [4950, 6950, 8950])
+      for (let x = base; x < base + 100; x++)
+        for (let y = base; y < base + 100; y++) {
+          const want = Math.floor((x + y + 1) / 2) / 100
+          const got = averageOf([x / 100, y / 100]).average
+          if (got !== want) wrong.push(`${x / 100} + ${y / 100}: ${got}, đúng ${want}`)
+        }
+    expect(wrong.slice(0, 5)).toEqual([])
+  })
 })
 
 describe('chỉ tiêu xuất sắc', () => {

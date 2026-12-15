@@ -120,6 +120,16 @@ describe('quyền từng endpoint', () => {
 })
 
 describe('tính điểm kỳ', () => {
+  it('xếp điểm cao lên trước, bằng điểm theo tên, chưa có điểm ở cuối; chốt xong thứ tự giữ nguyên', async () => {
+    await mkEval(prisma, w, w.leadA, '2026-10', 93)
+    await mkEval(prisma, w, w.leadB, '2026-12', null, { status: 'DRAFT' })
+    const want = ['GV Hai', 'Trưởng tổ A', 'GV Một', 'Trưởng tổ B']
+    expect((await rowsOf()).map((r) => r.fullName)).toEqual(want)
+    clock.set('2026-12-20T03:00:00Z')
+    expect((await decide([item(w.gv1.user.id, 'GOOD', 85)])).statusCode).toBeLessThan(300)
+    expect((await rowsOf()).map((r) => r.fullName)).toEqual(want)
+  })
+
   it('kỳ chỉ có 1 tháng có điểm; tháng nghỉ không làm giảm trung bình', async () => {
     await mkEval(prisma, w, w.leadA, '2026-10', 77)
     await mkEval(prisma, w, w.leadA, '2026-11', null, {

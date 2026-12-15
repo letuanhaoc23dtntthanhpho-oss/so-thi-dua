@@ -279,3 +279,39 @@ describe('missingForSubmit', () => {
     expect(missingForSubmit('STAFF', data, ['a']).manager).toEqual([])
   })
 })
+
+describe('điểm công việc rơi đúng nửa', () => {
+  it('khớp phép tính bằng số nguyên với mọi số lượng nhỏ', () => {
+    const none = { l100: 0, l75: 0, l50: 0, l25: 0 }
+    const wrong: string[] = []
+    for (let assigned = 1; assigned <= 60; assigned++)
+      for (let done = 0; done <= assigned; done++)
+        for (const [q75, p50] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [2, 1]
+        ] as const) {
+          if (done < 2) continue
+          const r = taskRatios([
+            {
+              coefficient: 1.35,
+              assigned,
+              done,
+              quality: { ...none, l100: done - q75, l75: q75 },
+              progress: { ...none, l100: done - p50, l50: p50 }
+            }
+          ])!
+          // a + b + c theo phần trăm của một đơn vị, mẫu số chung là số được giao
+          const sum = 300 * done - 25 * q75 - 50 * p50
+          const staff = Math.floor((2 * 70 * sum + 3 * assigned) / (6 * assigned)) / 100
+          const m = { d: 50, org: 100, unity: 50 }
+          const all = sum + 200 * assigned
+          const manager = Math.floor((2 * 70 * all + 6 * assigned) / (12 * assigned)) / 100
+          if (workScore(r) !== staff) wrong.push(`${done}/${assigned}: ${workScore(r)} ≠ ${staff}`)
+          if (workScore(r, m) !== manager)
+            wrong.push(`quản lý ${done}/${assigned}: ${workScore(r, m)} ≠ ${manager}`)
+        }
+    expect(wrong.slice(0, 5)).toEqual([])
+  })
+})

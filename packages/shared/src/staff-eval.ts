@@ -27,8 +27,9 @@ export type TaskRatios = { a: number; b: number; c: number }
 /** d, đ, e theo thứ tự Điều 4 khoản 2 của Quy định. */
 export type ManagerRatios = { d: number; org: number; unity: number }
 
+/** Làm tròn 2 số, nửa thì lên. Bỏ sai số của số thực trước (90,545 có thể được lưu là 90,54499…). */
 export function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100
+  return Math.round(Number((n * 100).toPrecision(12))) / 100
 }
 
 const weighted = (q: LevelQuantities) => q.l100 + 0.75 * q.l75 + 0.5 * q.l50 + 0.25 * q.l25
