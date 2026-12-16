@@ -227,7 +227,8 @@ function History({ data }: { data: MyStaffEvaluationDto }) {
           {
             title: 'Trạng thái',
             dataIndex: 'status',
-            render: (s: keyof typeof STAFF_EVAL_STATUS_LABEL) => STAFF_EVAL_STATUS_LABEL[s]
+            render: (s: keyof typeof STAFF_EVAL_STATUS_LABEL, h: MyStaffEvaluationDto['history'][number]) =>
+              h.excluded ? 'Không đánh giá' : STAFF_EVAL_STATUS_LABEL[s]
           },
           { title: 'Tổng điểm', dataIndex: 'total', render: (v: number | null) => fmt(v) },
           {

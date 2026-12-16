@@ -155,3 +155,35 @@ it('lưu nháp gửi baseRevision và số thật', async () => {
   expect(body.baseRevision).toBe(3)
   expect(body.tasks[0]).toMatchObject({ done: 90, q100: 90 })
 })
+
+it('lịch sử: tháng không đánh giá ghi "Không đánh giá", không ghi "Chưa nộp"', async () => {
+  server.use(
+    http.get('*/api/v1/staff-eval/mine', () =>
+      HttpResponse.json(
+        mine(evaluation(), {
+          history: [
+            { id: 'h1', month: '2026-12', status: 'DRAFT', excluded: false, total: null, rank: null },
+            { id: 'h2', month: '2026-07', status: 'DRAFT', excluded: true, total: null, rank: null }
+          ]
+        })
+      )
+    )
+  )
+  renderWithProviders(<MyEvaluationPage />, { me })
+  const table = within((await screen.findByText('Lịch sử các tháng')).closest('.ant-card') as HTMLElement)
+  const july = table.getByRole('link', { name: 'Tháng 07/2026' }).closest('tr') as HTMLElement
+  expect(july).toHaveTextContent('Không đánh giá')
+  expect(july).not.toHaveTextContent('Chưa nộp')
+  const dec = table.getByRole('link', { name: 'Tháng 12/2026' }).closest('tr') as HTMLElement
+  expect(dec).toHaveTextContent('Chưa nộp')
+})
+
+it('phiếu quản lý: mục đ, e chưa chọn thì ghi rõ đang tạm tính 100%', async () => {
+  serve(evaluation({ formula: 'MANAGER', managedPct: null }))
+  const { user } = renderWithProviders(<MyEvaluationPage />, { me })
+  const org = await screen.findByText(/đ\) Khả năng tổ chức triển khai/)
+  expect(org).toHaveTextContent('chưa chọn, điểm tạm tính coi như 100%')
+  await user.click(within(screen.getByRole('radiogroup', { name: /Khả năng tổ chức triển khai/ })).getByLabelText('50%'))
+  expect(screen.getByText(/đ\) Khả năng tổ chức triển khai/)).not.toHaveTextContent('chưa chọn')
+  expect(screen.getByText(/e\) Năng lực tập hợp/)).toHaveTextContent('chưa chọn')
+})

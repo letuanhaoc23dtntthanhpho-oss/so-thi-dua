@@ -215,6 +215,7 @@ export function createEvaluationsService(deps: Deps) {
           userId: true,
           formula: true,
           forcedFailReason: true,
+          excludedReason: true,
           tasks: { where: { status: 'ASSIGNED' } },
           stages: { select: { stage: true, totals: true, data: true } }
         }
@@ -246,6 +247,7 @@ export function createEvaluationsService(deps: Deps) {
             id: h.id,
             month: h.month,
             status: h.status,
+            excluded: h.excludedReason !== null,
             total: t?.total ?? null,
             rank: t?.rank ?? null
           }

@@ -121,10 +121,12 @@ describe('so với chặng trước', () => {
 })
 
 describe('tháng mặc định', () => {
-  const cur = (status: 'DRAFT' | 'SUBMITTED' | null) =>
+  const cur = (status: 'DRAFT' | 'SUBMITTED' | null, excluded = false) =>
     mine(null, {
       month: '2026-12',
-      history: status ? [{ id: 'x', month: '2026-11', status, total: null, rank: null }] : []
+      history: status
+        ? [{ id: 'x', month: '2026-11', status, excluded, total: null, rank: null }]
+        : []
     })
   // selfDeadline của tháng 12 = 00:00 ngày 02/01/2027 giờ VN => selfDay 2 => hạn tháng 11 = 02/12 00:00 VN.
   const dec1 = new Date('2026-12-01T10:00:00+07:00')
@@ -135,6 +137,8 @@ describe('tháng mặc định', () => {
   it('quá hạn => tháng này', () => expect(pickDefaultMonth(dec3, cur('DRAFT'))).toBe('2026-12'))
   it('không có phiếu tháng trước => tháng này', () =>
     expect(pickDefaultMonth(dec1, cur(null))).toBe('2026-12'))
+  it('tháng trước để "Không đánh giá" => tháng này dù phiếu còn nháp', () =>
+    expect(pickDefaultMonth(dec1, cur('DRAFT', true))).toBe('2026-12'))
 })
 
 import { pickTeamMonth } from '../../src/pages/staff-eval/format'

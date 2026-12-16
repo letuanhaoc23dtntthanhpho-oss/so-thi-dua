@@ -396,6 +396,8 @@ export type MyStaffEvaluationDto = {
     id: string
     month: string
     status: StaffEvalStatus
+    /** Tháng được để "Không đánh giá" (nghỉ hè, nghỉ dài ngày…): không tính vào trung bình. */
+    excluded: boolean
     total: number | null
     rank: StaffEvalRank | null
   }[]

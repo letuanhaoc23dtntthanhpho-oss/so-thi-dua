@@ -111,7 +111,12 @@ export function EvaluationForm({ ev, mode, h, readOnly }: EvaluationFormProps) {
   const isManager = ev.formula === 'MANAGER'
   const managerField = (key: 'orgPct' | 'unityPct', label: string) => (
     <div>
-      <div id={`mgr-${key}`}>{label}</div>
+      <div id={`mgr-${key}`}>
+        {label}
+        {!readOnly && draft[key] == null && (
+          <Typography.Text type="secondary"> (chưa chọn, điểm tạm tính coi như 100%)</Typography.Text>
+        )}
+      </div>
       <Radio.Group
         aria-labelledby={`mgr-${key}`}
         disabled={readOnly}

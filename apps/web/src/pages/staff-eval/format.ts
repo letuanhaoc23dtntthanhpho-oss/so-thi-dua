@@ -35,7 +35,7 @@ export function pickDefaultMonth(now: Date, cur: MyStaffEvaluationDto): string {
   const prev = addMonths(month, -1)
   const deadline = nextMonthDeadline(prev, dayOf(cur.selfDeadline))
   const item = cur.history.find((h) => h.month === prev)
-  return now < deadline && item?.status === 'DRAFT' ? prev : month
+  return now < deadline && item?.status === 'DRAFT' && !item.excluded ? prev : month
 }
 
 /** Ngày trong tháng theo giờ VN. */

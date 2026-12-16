@@ -327,6 +327,15 @@ describe('10. nộp trễ', () => {
     const rows2 = j(await w.ht.api.get(`/staff-eval/rows?month=${MONTH}`)).rows as any[]
     expect(rows2.find((r) => r.userId === w.gv2.user.id).isLate).toBe(true)
   })
+
+  it('lịch sử tháng của cá nhân đánh dấu tháng không đánh giá', async () => {
+    await assign(w.leadA.api, w.gv1.user.id, [], { excludedReason: 'Nghỉ hè' })
+    await assign(w.leadB.api, w.gv2.user.id, [task()])
+    const h1 = j(await w.gv1.api.get(`/staff-eval/mine?month=${MONTH}`)).history as any[]
+    expect(h1.find((h) => h.month === MONTH)).toMatchObject({ status: 'DRAFT', excluded: true })
+    const h2 = j(await w.gv2.api.get(`/staff-eval/mine?month=${MONTH}`)).history as any[]
+    expect(h2.find((h) => h.month === MONTH)).toMatchObject({ status: 'DRAFT', excluded: false })
+  })
 })
 
 describe('14. trưởng tổ / PHT không còn hợp lệ coi như không có', () => {
